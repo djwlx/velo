@@ -1,7 +1,8 @@
 import { ErrorCode } from '@velo/shared';
 import type { Context, Handler } from 'hono';
 
-import { Pan115Sdk } from '../../../libs/pan115/index.js';
+import type { FileInfo } from '../../../libs/pan115/index.js';
+import { Client115 } from '../../../libs/pan115/index.js';
 import { randomInt } from '../../../utils/number.js';
 import { fail, success } from '../../../utils/response.js';
 import { formatLocalDate } from '../../../utils/time.js';
@@ -16,16 +17,87 @@ import {
 } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
 import { createCacheHandler, createClearHandler } from './cache.js';
+import { is115LocalProxyEnabled, redirectTo115 } from './download.js';
 
 const VIDEO_CACHE_LOCK_KEY = 'pan115-video-cache';
 const VIDEO_STREAM_PATH = '/api/115/video/random';
-const HLS_MIME = 'application/vnd.apple.mpegurl';
-const HLS_URI_ATTRIBUTE = /(URI=")([^"]+)(")/g;
 const MAX_EXCLUDED_PICK_CODES = 500;
 const PICK_CODE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const DOWNLOAD_INFO_CACHE_TTL_MS = 30 * 60 * 1000;
+const DOWNLOAD_INFO_CACHE_MAX_ENTRIES = 500;
 
 type HonoContext = Context<Pan115Env>;
-type BuildProxyUrl = (url: string) => string;
+
+type CachedDownloadInfo = {
+  fileInfo: FileInfo;
+  expiresAt: number;
+};
+
+const downloadInfoCache = new Map<string, CachedDownloadInfo>();
+const downloadInfoInflight = new Map<string, Promise<FileInfo>>();
+
+function downloadInfoKey(client: Client115, pickCode: string): string {
+  return `${client.userAgent}\n${pickCode}`;
+}
+
+function pruneDownloadInfoCache(now: number): void {
+  for (const [key, entry] of downloadInfoCache) {
+    if (entry.expiresAt <= now) downloadInfoCache.delete(key);
+  }
+  while (downloadInfoCache.size >= DOWNLOAD_INFO_CACHE_MAX_ENTRIES) {
+    const oldestKey = downloadInfoCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    downloadInfoCache.delete(oldestKey);
+  }
+}
+
+function invalidateDownloadInfo(client: Client115, pickCode: string): void {
+  const key = downloadInfoKey(client, pickCode);
+  downloadInfoCache.delete(key);
+  downloadInfoInflight.delete(key);
+}
+
+/**
+ * 缓存 115 下载直链，避免播放器每次拖动进度都重新请求 downurl。
+ *
+ * OpenList 的 115 驱动使用 LinkCacheUA，即按文件 + User-Agent 缓存约 30 分钟。
+ * 这里做同样的事情，并用 inflight Promise 合并并发请求。
+ */
+async function resolveDownloadInfo(client: Client115, pickCode: string): Promise<FileInfo> {
+  const key = downloadInfoKey(client, pickCode);
+  const now = Date.now();
+  const cached = downloadInfoCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.fileInfo;
+  if (cached) downloadInfoCache.delete(key);
+
+  const inflight = downloadInfoInflight.get(key);
+  if (inflight) return inflight;
+
+  const pending = client.download
+    .getUrl({ pickCode })
+    .then((fileInfo) => {
+      const cachedAt = Date.now();
+      pruneDownloadInfoCache(cachedAt);
+      downloadInfoCache.set(key, {
+        fileInfo,
+        expiresAt: cachedAt + DOWNLOAD_INFO_CACHE_TTL_MS,
+      });
+      return fileInfo;
+    })
+    .finally(() => {
+      downloadInfoInflight.delete(key);
+    });
+
+  downloadInfoInflight.set(key, pending);
+  return pending;
+}
+
+function createClient115(c: HonoContext): Client115 {
+  return new Client115({
+    cookie: c.get('cookie115'),
+    userAgent: c.req.header('User-Agent'),
+  });
+}
 
 export function parseExcludedPickCodes(values: string[]): string[] {
   return [
@@ -38,69 +110,44 @@ export function parseExcludedPickCodes(values: string[]): string[] {
   ].slice(0, MAX_EXCLUDED_PICK_CODES);
 }
 
-export function isAllowed115VideoUrl(value: string): URL | undefined {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:') return undefined;
-    if (url.hostname !== '115.com' && !url.hostname.endsWith('.115.com')) return undefined;
-    return url;
-  } catch {
-    return undefined;
+const VIDEO_RESPONSE_HEADERS = [
+  'accept-ranges',
+  'content-length',
+  'content-range',
+  'etag',
+  'last-modified',
+] as const;
+
+export function createVideoResponseHeaders(upstream: Headers, mime?: string): Headers {
+  const headers = new Headers();
+  const contentType =
+    mime ||
+    upstream.get('content-type')?.split(';')[0]?.trim() ||
+    'application/octet-stream';
+  headers.set('Content-Type', contentType);
+  headers.set('Cache-Control', 'private, no-store');
+
+  for (const name of VIDEO_RESPONSE_HEADERS) {
+    const value = upstream.get(name);
+    if (value) headers.set(name, value);
   }
+  if (!headers.has('Accept-Ranges')) headers.set('Accept-Ranges', 'bytes');
+
+  return headers;
 }
 
-const toProxyUrl = (pickCode: string, url: string): string => {
-  const params = new URLSearchParams({ pickCode, url });
-  return `${VIDEO_STREAM_PATH}?${params.toString()}`;
-};
-
-const resolveAllowedUrl = (value: string, baseUrl: string): string | undefined => {
-  try {
-    const resolved = new URL(value, baseUrl);
-    return isAllowed115VideoUrl(resolved.toString())?.toString();
-  } catch {
-    return undefined;
-  }
-};
-
-export function rewriteHlsPlaylist(
-  playlist: string,
-  sourceUrl: string,
-  pickCode: string,
-  buildProxyUrl: BuildProxyUrl = (url) => toProxyUrl(pickCode, url),
-): string {
-  return playlist
-    .split('\n')
-    .map((line) => {
-      const trimmed = line.trim();
-      if (!trimmed) return line;
-
-      if (trimmed.startsWith('#')) {
-        return line.replace(
-          HLS_URI_ATTRIBUTE,
-          (match: string, prefix: string, uri: string, suffix: string) => {
-            const resolved = resolveAllowedUrl(uri, sourceUrl);
-            return resolved ? `${prefix}${buildProxyUrl(resolved)}${suffix}` : match;
-          },
-        );
-      }
-
-      const resolved = resolveAllowedUrl(trimmed, sourceUrl);
-      return resolved ? buildProxyUrl(resolved) : line;
-    })
-    .join('\n');
-}
-
-const isPlaylistUrl = (url: string): boolean =>
-  new URL(url).pathname.toLowerCase().endsWith('.m3u8');
-
+/**
+ * 将 115 CDN 的文件流原样代理给浏览器。
+ *
+ * 这里按 OpenList 的方式实现：播放地址使用普通下载直链，通过透传
+ * `Range` / `If-Range` 实现拖动进度；不依赖 115 的 `/files/video` 转码接口。
+ */
 const proxyUpstream = async (
   c: HonoContext,
+  client115: Client115,
   url: string,
-  pickCode: string,
-  buildProxyUrl: BuildProxyUrl = (resourceUrl) => toProxyUrl(pickCode, resourceUrl),
+  mime?: string,
 ): Promise<Response> => {
-  const client115 = new Pan115Sdk(c.get('cookie115'), c.req.header('User-Agent'));
   const headers: Record<string, string> = {
     Accept: '*/*',
     Cookie: c.get('cookie115'),
@@ -109,43 +156,41 @@ const proxyUpstream = async (
   };
   const range = c.req.header('Range');
   if (range) headers.Range = range;
+  const ifRange = c.req.header('If-Range');
+  if (ifRange) headers['If-Range'] = ifRange;
 
-  const upstream = await fetch(url, { headers });
-  if (!upstream.ok || !upstream.body) {
+  const method = c.req.method === 'HEAD' ? 'HEAD' : 'GET';
+  const upstream = await fetch(url, { method, headers });
+  if (upstream.status !== 416 && (!upstream.ok || (method !== 'HEAD' && !upstream.body))) {
     throw new Error(`115 video stream request failed: ${upstream.status}`);
   }
 
-  if (isPlaylistUrl(url)) {
-    const playlist = await upstream.text();
-    return new Response(rewriteHlsPlaylist(playlist, url, pickCode, buildProxyUrl), {
-      status: upstream.status,
-      headers: {
-        'Cache-Control': 'private, no-store',
-        'Content-Type': HLS_MIME,
-      },
-    });
-  }
-
-  const contentType = upstream.headers.get('content-type')?.split(';')[0]?.trim();
   return new Response(upstream.body, {
     status: upstream.status,
-    headers: {
-      'Accept-Ranges': upstream.headers.get('Accept-Ranges') ?? 'bytes',
-      'Cache-Control': 'private, no-store',
-      'Content-Type': contentType || 'application/octet-stream',
-      ...(upstream.headers.get('Content-Length')
-        ? { 'Content-Length': upstream.headers.get('Content-Length')! }
-        : {}),
-      ...(upstream.status === 206 && upstream.headers.get('Content-Range')
-        ? { 'Content-Range': upstream.headers.get('Content-Range')! }
-        : {}),
-    },
+    headers: createVideoResponseHeaders(upstream.headers, mime),
   });
 };
 
+async function proxyResolvedVideo(
+  c: HonoContext,
+  client115: Client115,
+  pickCode: string,
+  fileInfo: FileInfo,
+): Promise<Response> {
+  if (!is115LocalProxyEnabled()) return redirectTo115(c, fileInfo.url);
+
+  try {
+    return await proxyUpstream(c, client115, fileInfo.url, fileInfo.mime);
+  } catch (error) {
+    // 缓存的直链可能已经过期，失效后重新获取一次。
+    invalidateDownloadInfo(client115, pickCode);
+    const refreshed = await resolveDownloadInfo(client115, pickCode);
+    return proxyUpstream(c, client115, refreshed.url, refreshed.mime);
+  }
+}
+
 export const getRandomVideo: Handler<Pan115Env> = async (c) => {
   const pickCode = c.req.query('pickCode')?.trim();
-  const upstreamUrl = c.req.query('url')?.trim();
   const excluded = parseExcludedPickCodes([
     ...(c.req.queries('exclude') ?? []),
     ...(c.req.query('exclude')?.split(',') ?? []),
@@ -168,19 +213,8 @@ export const getRandomVideo: Handler<Pan115Env> = async (c) => {
       return c.json(fail('noCachedVideo', ErrorCode.ResourceNotFound), 404);
     }
 
-    if (upstreamUrl) {
-      if (!pickCode) {
-        return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-      }
-      const allowedUrl = isAllowed115VideoUrl(upstreamUrl);
-      if (!allowedUrl) {
-        return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-      }
-      return await proxyUpstream(c, allowedUrl.toString(), pickCode);
-    }
-
-    const client115 = new Pan115Sdk(c.get('cookie115'), c.req.header('User-Agent'));
-    const videoInfo = await client115.getVideo(video.pc_code);
+    const client115 = createClient115(c);
+    const fileInfo = await resolveDownloadInfo(client115, video.pc_code);
     if (!pickCode) {
       incrementDailyStatistic(RANDOM_VIDEO_ACCESS_METRIC, formatLocalDate());
     }
@@ -189,15 +223,15 @@ export const getRandomVideo: Handler<Pan115Env> = async (c) => {
       return c.json(
         success({
           pickCode: video.pc_code,
-          name: videoInfo.file_name || video.name,
-          mime: HLS_MIME,
-          sizeBytes: videoInfo.file_size || video.size_bytes,
+          name: fileInfo.file_name || video.name,
+          mime: fileInfo.mime,
+          sizeBytes: fileInfo.file_size || video.size_bytes,
           url: `${VIDEO_STREAM_PATH}?pickCode=${encodeURIComponent(video.pc_code)}`,
         }),
       );
     }
 
-    return await proxyUpstream(c, videoInfo.video_url, video.pc_code);
+    return await proxyResolvedVideo(c, client115, video.pc_code, fileInfo);
   } catch (error) {
     c.get('logger').error({ err: error, pickCode }, 'random 115 video failed');
     return c.json(fail('download115FileFailed', ErrorCode.ExternalServiceFailed), 502);
@@ -210,27 +244,10 @@ export const getVideoStream: Handler<Pan115Env> = async (c) => {
     return c.json(fail('pickCodeRequired', ErrorCode.ValidationFailed), 400);
   }
 
-  const streamPath = `/api/115/video/stream/${encodeURIComponent(pickCode)}`;
-  const token = c.req.query('token');
-  const buildProxyUrl = (url: string): string => {
-    const params = new URLSearchParams({ url });
-    if (token) params.set('token', token);
-    return `${streamPath}?${params.toString()}`;
-  };
-
   try {
-    const upstreamUrl = c.req.query('url')?.trim();
-    if (upstreamUrl) {
-      const allowedUrl = isAllowed115VideoUrl(upstreamUrl);
-      if (!allowedUrl) {
-        return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-      }
-      return await proxyUpstream(c, allowedUrl.toString(), pickCode, buildProxyUrl);
-    }
-
-    const client115 = new Pan115Sdk(c.get('cookie115'), c.req.header('User-Agent'));
-    const videoInfo = await client115.getVideo(pickCode);
-    return await proxyUpstream(c, videoInfo.video_url, pickCode, buildProxyUrl);
+    const client115 = createClient115(c);
+    const fileInfo = await resolveDownloadInfo(client115, pickCode);
+    return await proxyResolvedVideo(c, client115, pickCode, fileInfo);
   } catch (error) {
     c.get('logger').error({ err: error, pickCode }, '115 video stream failed');
     return c.json(fail('download115FileFailed', ErrorCode.ExternalServiceFailed), 502);

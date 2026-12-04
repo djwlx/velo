@@ -164,6 +164,16 @@ export type FileResponse = {
   data: string;
 };
 
+/** 115 通用操作响应，例如删除文件 */
+export type BasicResponse = {
+  state?: boolean | number;
+  error?: string;
+  errno?: number | string;
+  errNo?: number;
+  errtype?: string;
+  msg?: string;
+};
+
 export type FileInfo = {
   file_name: string;
   file_size: string;
@@ -171,12 +181,156 @@ export type FileInfo = {
   mime: string;
 };
 
+/** 115 视频清晰度列表，key 为清晰度标识，value 为清晰度名称 */
+export type VideoDefinitionList = Record<string, string>;
+
+/** 115 视频清晰度索引，key 为清晰度标识，value 为清晰度序号 */
+export type VideoDefinitionIndex = Record<string, number>;
+
+/** 115 视频多音轨信息 */
+export type VideoMultitrackInfo = {
+  /** 音轨标题 */
+  title: string;
+  /** 是否为上次选中的音轨，1：是 */
+  is_selected: string | number;
+  /** 音轨同步时间 */
+  sync_time?: string | number;
+};
+
+/** 115 视频字幕信息 */
+export type VideoSubtitleInfo = {
+  /** 字幕 ID */
+  sid: string;
+  /** 字幕语言 */
+  language: string;
+  /** 字幕标题 */
+  title: string;
+  /** 字幕地址 */
+  url: string;
+  /** 字幕类型 */
+  type: string;
+  /** 字幕文件 SHA1 */
+  sha1: string;
+  /** 字幕文件 ID */
+  file_id: string;
+  /** 字幕文件名 */
+  file_name: string;
+  /** 字幕文件提取码 */
+  pick_code: string;
+  /** 字幕映射 ID */
+  caption_map_id: string;
+  /** 是否为字幕映射，0：否；1：是 */
+  is_caption_map: number;
+  /** 字幕同步时间 */
+  sync_time: number;
+};
+
+/** 115 视频大纲信息（示例中为空数组，具体字段以实际返回为准） */
+export type VideoOutlineInfo = Record<string, unknown>;
+
+/** 115 视频清晰度权限信息 */
+export type VideoQualityAccess = {
+  /** 清晰度值 */
+  definition: number;
+  /** 清晰度标识 */
+  quality: string;
+  /** 清晰度名称 */
+  name: string;
+  /** 是否允许播放，1：是 */
+  allowed: number;
+  /** 不可播放时的提示 */
+  play_tip: string | null;
+};
+
+/**
+ * 115 `/files/video` 接口的完整响应。
+ *
+ * 该类型描述 115 原始返回的数据，字段会随 115 接口调整而变化；
+ * SDK 对外返回的 {@link VideoInfo} 只保留业务需要的字段。
+ */
+export type VideoResponse = {
+  state: boolean;
+  /** 是否开启内嵌字幕 */
+  inlay_power: number;
+  /** 是否已提交视频加速转码 */
+  video_push_state: boolean;
+  /** 下载地址列表 */
+  download_url: string[];
+  /** 文件状态 */
+  file_status: number;
+  /** 视频缩略图 */
+  thumb_url: string;
+  /** 视频高度 */
+  height: string;
+  /** 视频宽度 */
+  width: string;
+  /** 在线播放地址 */
+  video_url: string;
+  /** 在线播放地址（demo） */
+  video_url_demo: string;
+  /** 清晰度列表，key 为清晰度值，value 为清晰度名称 */
+  definition_list: VideoDefinitionList;
+  /** 多音轨列表 */
+  multitrack_list: VideoMultitrackInfo[];
+  /** 视频时长（秒） */
+  play_long: string;
+  /** 清晰度索引，key 为清晰度值，value 为清晰度序号 */
+  definition_index: VideoDefinitionIndex;
+  /** 字幕列表 */
+  subtitle_info: VideoSubtitleInfo[];
+  /** 视频大纲列表 */
+  outline_info: VideoOutlineInfo[];
+  /** 文件提取码 */
+  pick_code: string;
+  /** 文件名 */
+  file_name: string;
+  /** 文件大小（字节） */
+  file_size: string;
+  /** 父目录 ID */
+  parent_id: string;
+  /** 文件 ID */
+  file_id: string;
+  /** 是否收藏，0：否；1：是 */
+  is_mark: string;
+  /** 文件 SHA1 */
+  sha1: string;
+  /** 是否 Dolby Vision，-1：未知；0：否；1：是 */
+  is_dolby_vision: number;
+  /** 是否 HDR，-1：未知；0：否；1：是 */
+  is_hdr: number;
+  /** HDR 类型 */
+  hdr_type: string;
+  /** Dolby Vision profile */
+  dv_profile: string;
+  /** 音频列表 */
+  audio_list: string;
+  /** 记忆的清晰度 */
+  user_def: string;
+  /** 记忆的视频旋转角度 */
+  user_rotate: number;
+  /** 视频翻转方向，0：不翻转；1：水平翻转；2：垂直翻转 */
+  user_turn: number;
+  /** 原文件播放地址 */
+  origin_file_url: string;
+  /** 是否优先使用原文件，0：否；1：是 */
+  prefer_origin_file: number;
+  /** 清晰度播放权限列表 */
+  play_quality_access: VideoQualityAccess[];
+  /** 默认播放的清晰度 */
+  play_default_definition: number;
+  /** 视频正在转码时返回的排队地址 */
+  queue_url?: string;
+  /** 失败原因 */
+  error?: string;
+};
+
+/** SDK 对外返回的视频信息，只保留业务需要的字段 */
 export type VideoInfo = {
   file_name: string;
   file_size: string;
   video_url: string;
   video_url_demo?: string;
-  definition_list?: Record<string, string>;
+  definition_list?: VideoDefinitionList;
 };
 
 export const qrTokenResponseSchema = z.object({

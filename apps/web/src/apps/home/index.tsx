@@ -24,11 +24,11 @@ const entries = [
     external: false,
   },
   {
-    href: '/api/115/pic/random',
+    href: '/random-pic',
     title: '随机图片',
-    description: '随机看一张图',
+    description: '全屏看图，支持缩放',
     icon: Image,
-    external: true,
+    external: false,
   },
 ];
 

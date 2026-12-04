@@ -24,11 +24,9 @@ function Pan115VideoPage() {
         </CardHeader>
         <CardContent>
           {isValidPickCode ? (
-            <VideoPlayer
-              src={getVideoStreamUrl(pickCode)}
-              type="application/vnd.apple.mpegurl"
-              autoPlay
-            />
+            // 115 返回的是普通文件流，由服务端 Content-Type 决定类型；
+            // 不能声明成 HLS，否则播放器会按 m3u8 解析并导致无法播放/拖动。
+            <VideoPlayer src={getVideoStreamUrl(pickCode)} autoPlay />
           ) : (
             <p className="text-sm text-muted-foreground">视频地址无效。</p>
           )}

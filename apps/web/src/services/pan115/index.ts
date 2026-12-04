@@ -51,6 +51,26 @@ export const getFileDownloadUrl = (pickCode: string): string => {
   return `${API_BASE_URL}/115/file/${encodeURIComponent(normalizedPickCode)}`;
 };
 
+export type RandomPicInfo = {
+  pickCode: string;
+  /** 图片所在 115 文件夹 ID（本地缓存库中的 pid） */
+  pid: string | null;
+  name: string;
+  mime: string;
+  sizeBytes: number | string;
+  /** 115 CDN 原始地址 */
+  url: string;
+};
+
+export const getRandomPic = async (): Promise<RandomPicInfo> => {
+  const params = new URLSearchParams({ mode: 'json', t: String(Date.now()) });
+  const response = await request<RandomPicInfo>(
+    `/115/pic/random?${params.toString()}`,
+    { toast: false }
+  );
+  return response.data;
+};
+
 export type RandomVideoInfo = {
   pickCode: string;
   name: string;

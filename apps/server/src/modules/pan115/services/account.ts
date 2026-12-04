@@ -4,12 +4,13 @@ import { ErrorCode } from '@velo/shared';
 import type { Handler } from 'hono';
 import { z } from 'zod';
 
-import { encrypt } from '../../../libs/crypto.js';
-import { Pan115Sdk } from '../../../libs/pan115/index.js';
+import { Client115 } from '../../../libs/pan115/index.js';
 import { fail, success } from '../../../utils/response.js';
-import { setConfig, deleteConfig } from '../../config/repository.js';
-import { getConfigValue } from '../../config/service.js';
-import { ConfigKey } from '../../config/types.js';
+import {
+  deleteAccount,
+  get115Cookie,
+  saveAccount,
+} from '../../accounts/repository.js';
 import type { Pan115Env } from '../types.js';
 
 const QR_SESSION_TTL_MS = 10 * 60 * 1000;
@@ -38,11 +39,11 @@ function preventCaching(c: Parameters<Handler<Pan115Env>>[0]): void {
 
 export const get115AccountStatus: Handler<Pan115Env> = (c) => {
   preventCaching(c);
-  const cookie = getConfigValue(ConfigKey.cookie115);
+  const cookie = get115Cookie();
   if (!cookie) return c.json(success({ bound: false, profile: null, profileAvailable: true }));
 
-  return new Pan115Sdk(cookie)
-    .getUserInfo()
+  return new Client115({ cookie })
+    .user.getInfo()
     .then((profile) =>
       c.json(success({ bound: true, profile, profileAvailable: profile !== null })),
     )
@@ -62,7 +63,7 @@ export const start115QrLogin: Handler<Pan115Env> = async (c) => {
 
   qrLoginStartInProgress = true;
   try {
-    const qr = await new Pan115Sdk('').getQrCode();
+    const qr = await new Client115({ cookie: '' }).user.getQrCode();
     const sessionId = randomUUID();
     const expiresAt = Date.now() + QR_SESSION_TTL_MS;
     qrLoginSessions.clear();
@@ -102,8 +103,8 @@ export const poll115QrLogin: Handler<Pan115Env> = async (c) => {
 
   session.processing = true;
   try {
-    const sdk = new Pan115Sdk('');
-    const status = await sdk.getQrStatus(session.token);
+    const client = new Client115({ cookie: '' });
+    const status = await client.user.getQrStatus(session.token);
     if (session.expiresAt <= Date.now()) {
       qrLoginSessions.delete(sessionId);
       return c.json(success({ status: 'expired' as const }));
@@ -113,8 +114,8 @@ export const poll115QrLogin: Handler<Pan115Env> = async (c) => {
       return c.json(success({ status: session.status }));
     }
     if (status === 2) {
-      const cookie = await sdk.loginWithQrCode(session.token.uid);
-      setConfig(ConfigKey.cookie115, encrypt(cookie));
+      const cookie = await client.user.loginWithQrCode(session.token.uid);
+      saveAccount('115', { cookie });
       qrLoginSessions.delete(sessionId);
       c.get('logger').info('115 account QR login completed');
       return c.json(success({ status: 'authorized' as const }));
@@ -137,7 +138,7 @@ export const poll115QrLogin: Handler<Pan115Env> = async (c) => {
 export const remove115Account: Handler<Pan115Env> = (c) => {
   preventCaching(c);
   qrLoginSessions.clear();
-  deleteConfig(ConfigKey.cookie115);
+  deleteAccount('115');
   c.get('logger').info('115 account disconnected');
   return c.json(success({ bound: false }));
 };

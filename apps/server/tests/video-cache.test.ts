@@ -3,9 +3,8 @@ import { test } from 'node:test';
 
 import { parseCacheIdsRequest } from '../src/modules/pan115/services/cache-ids.js';
 import {
-  isAllowed115VideoUrl,
+  createVideoResponseHeaders,
   parseExcludedPickCodes,
-  rewriteHlsPlaylist,
 } from '../src/modules/pan115/services/video.js';
 
 test('accepts a single cid with the default delay', () => {
@@ -41,52 +40,27 @@ test('deduplicates and validates excluded pick codes', () => {
   assert.equal(parseExcludedPickCodes(Array(600).fill('pc1')).length, 1);
 });
 
-test('only allows 115 hosts for proxied HLS resources', () => {
-  assert.ok(isAllowed115VideoUrl('https://115.com/api/video/master.m3u8'));
-  assert.ok(isAllowed115VideoUrl('https://cpats01.115.com/seg1.ts'));
-  assert.equal(isAllowed115VideoUrl('http://115.com/seg1.ts'), undefined);
-  assert.equal(isAllowed115VideoUrl('https://evil.com/115.com/seg1.ts'), undefined);
-  assert.equal(isAllowed115VideoUrl('not a url'), undefined);
+test('passes range response headers through to the browser', () => {
+  const headers = createVideoResponseHeaders(
+    new Headers({
+      'accept-ranges': 'bytes',
+      'content-length': '1024',
+      'content-range': 'bytes 0-1023/4096',
+      'content-type': 'video/mp4',
+    }),
+    'video/mp4',
+  );
+
+  assert.equal(headers.get('Accept-Ranges'), 'bytes');
+  assert.equal(headers.get('Content-Length'), '1024');
+  assert.equal(headers.get('Content-Range'), 'bytes 0-1023/4096');
+  assert.equal(headers.get('Content-Type'), 'video/mp4');
 });
 
-test('keeps authentication token in custom HLS proxy URLs', () => {
-  const rewritten = rewriteHlsPlaylist(
-    '#EXTM3U\n/seg1.ts',
-    'https://cpats01.115.com/hls/master.m3u8',
-    'pc123',
-    (url) => `/api/115/video/stream/pc123?${new URLSearchParams({ url, token: 'jwt-token' })}`,
-  );
-  const proxy = new URL(rewritten.split('\n')[1]!, 'http://localhost');
+test('defaults to byte ranges when the upstream omits Accept-Ranges', () => {
+  const headers = createVideoResponseHeaders(new Headers(), 'video/mp4');
 
-  assert.equal(proxy.searchParams.get('token'), 'jwt-token');
-  assert.equal(proxy.searchParams.get('url'), 'https://cpats01.115.com/seg1.ts');
-});
-
-test('rewrites HLS playlist URLs through the local proxy', () => {
-  const playlist = [
-    '#EXTM3U',
-    '#EXT-X-KEY:METHOD=AES-128,URI="https://cpats01.115.com/key.bin"',
-    '/seg1.ts',
-    'https://cpats01.115.com/seg2.ts',
-  ].join('\n');
-  const rewritten = rewriteHlsPlaylist(
-    playlist,
-    'https://cpats01.115.com/hls/master.m3u8',
-    'pc123',
-  ).split('\n');
-
-  const keyLine = new URL(
-    rewritten[1]!.replace('#EXT-X-KEY:METHOD=AES-128,URI="', '').replace('"', ''),
-    'http://localhost',
-  );
-  assert.equal(keyLine.searchParams.get('pickCode'), 'pc123');
-  assert.equal(keyLine.searchParams.get('url'), 'https://cpats01.115.com/key.bin');
-
-  const relativeSegment = new URL(rewritten[2]!, 'http://localhost');
-  assert.equal(relativeSegment.searchParams.get('pickCode'), 'pc123');
-  assert.equal(relativeSegment.searchParams.get('url'), 'https://cpats01.115.com/seg1.ts');
-
-  const absoluteSegment = new URL(rewritten[3]!, 'http://localhost');
-  assert.equal(absoluteSegment.searchParams.get('pickCode'), 'pc123');
-  assert.equal(absoluteSegment.searchParams.get('url'), 'https://cpats01.115.com/seg2.ts');
+  assert.equal(headers.get('Accept-Ranges'), 'bytes');
+  assert.equal(headers.get('Content-Type'), 'video/mp4');
+  assert.equal(headers.get('Content-Range'), null);
 });

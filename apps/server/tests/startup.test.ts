@@ -98,8 +98,9 @@ test('fresh startup initializes one private key and skips completed migrations o
   assert.deepEqual(first.appliedMigrations, [
     '0001-persist-app-secret',
     '0002-initialize-app-secret',
+    '0003-migrate-provider-accounts',
   ]);
-  assert.equal(recordCount(directory), 2);
+  assert.equal(recordCount(directory), 3);
   if (process.platform !== 'win32') assert.equal(statSync(keyPath(directory)).mode & 0o777, 0o600);
   for (const folder of ['uploads', 'files', 'logs'])
     assert.ok(statSync(path.join(directory, 'data', folder)).isDirectory());
@@ -147,11 +148,32 @@ test('already migrated data retains its exact key, encrypted Cookie and signed l
   });
   assert.deepEqual(initializeServer({ workingDirectory: directory }).appliedMigrations, [
     '0002-initialize-app-secret',
+    '0003-migrate-provider-accounts',
   ]);
   assert.equal(readAppSecret(path.join(directory, 'data')), secret);
   assert.equal(statSync(keyPath(directory)).ino, before.ino);
   assert.equal(statSync(keyPath(directory)).mtimeMs, before.mtimeMs);
-  assert.equal(recordCount(directory), 2);
+  assert.equal(recordCount(directory), 3);
+
+  withDatabase(directory, (sqlite) => {
+    const provider = sqlite
+      .prepare('SELECT id, provider, name, credentials FROM velo_provider WHERE provider = ?')
+      .get('115') as {
+      id: number;
+      provider: string;
+      name: string;
+      credentials: string;
+    };
+    assert.equal(typeof provider.id, 'number');
+    assert.ok(provider.id > 0);
+    assert.equal(provider.provider, '115');
+    assert.equal(provider.name, '115 网盘');
+    assert.equal(JSON.stringify(provider.credentials).includes('synthetic-cookie'), false);
+    assert.equal(
+      sqlite.prepare("SELECT 1 FROM velo_config WHERE key = 'cookie115'").get(),
+      undefined,
+    );
+  });
 
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(
@@ -222,7 +244,7 @@ test('missing, empty, oversized and invalid UTF-8 keys stop startup without repl
     if (value === undefined) unlinkSync(keyPath(directory));
     else writeFileSync(keyPath(directory), value);
     assert.throws(() => initializeServer({ workingDirectory: directory }), /app-secret/);
-    assert.equal(recordCount(directory), 2);
+    assert.equal(recordCount(directory), 3);
     if (value === undefined) assert.equal(existsSync(keyPath(directory)), false);
   }
 });
@@ -318,7 +340,7 @@ test('an interruption after publishing a key retries without regenerating it', (
   initializeServer({ workingDirectory: directory });
   assert.equal(readAppSecret(path.join(directory, 'data')), secret);
   assert.equal(statSync(keyPath(directory)).ino, inode);
-  assert.equal(recordCount(directory), 2);
+  assert.equal(recordCount(directory), 3);
 });
 
 test('an interrupted temporary write is discarded before initializing a complete key', () => {
@@ -339,7 +361,7 @@ test('failed migrations roll back pending database changes and completion record
         runAppMigrations({ sqlite, dataDirectory: path.join(directory, 'data') }, [
           ...loadAppMigrations(),
           {
-            id: '0003-synthetic-write',
+            id: '0004-synthetic-write',
             checksum: 'a'.repeat(64),
             up() {
               sqlite
@@ -350,18 +372,18 @@ test('failed migrations roll back pending database changes and completion record
             },
           },
           {
-            id: '0004-synthetic-failure',
+            id: '0005-synthetic-failure',
             checksum: 'b'.repeat(64),
             up() {
               throw new Error('synthetic failure');
             },
           },
         ]),
-      /0004-synthetic-failure failed/,
+      /0005-synthetic-failure failed/,
     );
     assert.equal(sqlite.prepare('SELECT 1 FROM velo_config WHERE key = ?').get('probe'), undefined);
   });
-  assert.equal(recordCount(directory), 2);
+  assert.equal(recordCount(directory), 3);
 });
 
 test('edited and unknown completed migrations are rejected without changing the key', () => {

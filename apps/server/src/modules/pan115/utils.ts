@@ -1,4 +1,4 @@
-import type { FileListItem, Pan115Sdk } from '../../libs/pan115/index.js';
+import type { Client115, FileListItem } from '../../libs/pan115/index.js';
 
 export type TraversePage = {
   parentCid: string;
@@ -16,7 +16,7 @@ function sleep(ms: number): Promise<void> {
 }
 
 export async function fetchRecursively(
-  sdk: Pan115Sdk,
+  client: Client115,
   rootCid: string,
   onRequest: (page: TraversePage) => void | Promise<void>,
   options: TraverseOptions = {},
@@ -28,10 +28,13 @@ export async function fetchRecursively(
 
   while (queue.length) {
     const cid = queue.shift() as string;
-    const firstPage = await sdk.getFileList(0, PAGE_SIZE, cid);
+    const firstPage = await client.files.list({ cid, offset: 0, limit: PAGE_SIZE });
     const totalPages = Math.max(Math.ceil(firstPage.count / PAGE_SIZE), 1);
     for (let i = 0; i < totalPages; i++) {
-      const page = i === 0 ? firstPage : await sdk.getFileList(i * PAGE_SIZE, PAGE_SIZE, cid);
+      const page =
+        i === 0
+          ? firstPage
+          : await client.files.list({ cid, offset: i * PAGE_SIZE, limit: PAGE_SIZE });
       for (const item of page.data) {
         if (!item.fid && !visited.has(item.cid)) {
           visited.add(item.cid);

@@ -1,4 +1,13 @@
-export { Pan115Sdk } from './client.js';
+export { Client115 } from './client.js';
+export { DownloadAPI } from './download.js';
+export type { DownloadUrlOptions } from './download.js';
+export { FilesAPI } from './files.js';
+export type { FileDeleteOptions, FileListOptions, FileSearchOptions } from './files.js';
+export { HttpClient } from './http.js';
+export type { ClientOptions } from './http.js';
+export { UserAPI } from './user.js';
+export { VideoAPI } from './video.js';
+export type { VideoInfoOptions } from './video.js';
 export {
   qrLoginResponseSchema,
   qrStatusResponseSchema,
@@ -6,6 +15,7 @@ export {
   userInfoResponseSchema,
 } from './types.js';
 export type {
+  BasicResponse,
   DirItem,
   DownloadMeta,
   DownloadMetaResponse,
@@ -20,5 +30,12 @@ export type {
   QrTokenResponse,
   RequestOptions,
   UserInfoResponse,
+  VideoDefinitionIndex,
+  VideoDefinitionList,
   VideoInfo,
+  VideoMultitrackInfo,
+  VideoOutlineInfo,
+  VideoQualityAccess,
+  VideoResponse,
+  VideoSubtitleInfo,
 } from './types.js';

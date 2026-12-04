@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { up as initializeAppSecret } from './steps/0002-initialize-app-secret.js';
+import { up as migrateProviderAccounts } from './steps/0003-migrate-provider-accounts.js';
 import type { AppMigration } from './types.js';
 
 // Append migrations here; never edit an already released step.
@@ -10,6 +11,14 @@ const migrations = [
     id: '0002-initialize-app-secret',
     source: new URL('../../src/migrations/steps/0002-initialize-app-secret.ts', import.meta.url),
     up: initializeAppSecret,
+  },
+  {
+    id: '0003-migrate-provider-accounts',
+    source: new URL(
+      '../../src/migrations/steps/0003-migrate-provider-accounts.ts',
+      import.meta.url,
+    ),
+    up: migrateProviderAccounts,
   },
 ];
 

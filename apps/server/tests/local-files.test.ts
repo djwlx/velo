@@ -95,6 +95,71 @@ test('the obsolete file roots endpoint is no longer exposed', async () => {
   assert.equal(response.status, 404);
 });
 
+test('account configuration stores secrets without exposing them', async () => {
+  const initial = await request('/api/accounts');
+  assert.equal(initial.status, 200);
+  const initialData = (await initial.json()).data;
+  assert.ok(initialData.providers.some((provider: { id: string }) => provider.id === '115'));
+  assert.equal(
+    initialData.accounts.find((account: { provider: string }) => account.provider === '115')
+      ?.configured,
+    false,
+  );
+
+  const save = await request('/api/accounts/115', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      config: { cookie: 'UID=1; CID=2; SEID=3', localProxy: true },
+    }),
+  });
+  assert.equal(save.status, 200);
+  const saved = (await save.json()).data;
+  assert.equal(saved.configured, true);
+  assert.deepEqual(saved.config, { localProxy: true });
+  assert.deepEqual(saved.configuredFields, ['cookie']);
+  assert.equal(JSON.stringify(saved).includes('UID=1'), false);
+
+  const after = await request('/api/accounts');
+  const account = (await after.json()).data.accounts.find(
+    (item: { provider: string }) => item.provider === '115',
+  );
+  assert.equal(account.configured, true);
+  assert.equal(account.config.localProxy, true);
+
+  const { db } = await import('../src/libs/db/index.js');
+  const { providerAccounts } = await import('../src/modules/accounts/schema.js');
+  const row = db
+    .select()
+    .from(providerAccounts)
+    .all()
+    .find((item) => item.provider === '115');
+  assert.ok(row);
+  assert.equal(row.provider, '115');
+  assert.equal(row.name, '115 网盘');
+  assert.deepEqual(row.settings, { localProxy: true });
+  const credentials = row.credentials as Record<string, string>;
+  assert.equal(typeof credentials.cookie, 'string');
+  assert.notEqual(credentials.cookie, 'UID=1; CID=2; SEID=3');
+
+  const { is115LocalProxyEnabled } = await import(
+    '../src/modules/pan115/services/download.js'
+  );
+  assert.equal(is115LocalProxyEnabled(), true);
+
+  const remove = await request('/api/accounts/115', { method: 'DELETE' });
+  assert.equal(remove.status, 200);
+  assert.equal(
+    db
+      .select()
+      .from(providerAccounts)
+      .all()
+      .some((item) => item.provider === '115'),
+    false,
+  );
+  assert.equal(is115LocalProxyEnabled(), false);
+});
+
 test('missing and empty local roots return an empty list', async () => {
   const backup = `${filesDirectory}-backup`;
   await rename(filesDirectory, backup);

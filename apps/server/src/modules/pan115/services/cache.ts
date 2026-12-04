@@ -5,7 +5,7 @@ import type { MessageKey } from '../../../i18n/index.js';
 import { isRunning, runExclusive } from '../../../libs/async-lock.js';
 import { rootLogger } from '../../../libs/logger.js';
 import type { FileItem } from '../../../libs/pan115/index.js';
-import { Pan115Sdk } from '../../../libs/pan115/index.js';
+import { Client115 } from '../../../libs/pan115/index.js';
 import { fail, success } from '../../../utils/response.js';
 import { bulkUpsertFiles, clearFilesByClass } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
@@ -27,7 +27,7 @@ export function createCacheHandler(
       return c.json(fail('invalidRequest', ErrorCode.InvalidRequest), 400);
     }
     const { cids, delayMs } = parsed;
-    const client115 = new Pan115Sdk(c.get('cookie115'));
+    const client115 = new Client115({ cookie: c.get('cookie115') });
 
     let total = 0;
     void runExclusive(async () => {

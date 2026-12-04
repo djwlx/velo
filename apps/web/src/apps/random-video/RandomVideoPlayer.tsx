@@ -10,13 +10,7 @@ interface RandomVideoPlayerProps {
 export function RandomVideoPlayer({ src, name }: RandomVideoPlayerProps) {
   return (
     <div className="random-video-player h-full w-full">
-      <VideoPlayer
-        className="h-full w-full"
-        src={src}
-        type="application/vnd.apple.mpegurl"
-        title={name}
-        autoPlay
-      />
+      <VideoPlayer className="h-full w-full" src={src} title={name} autoPlay />
     </div>
   );
 }

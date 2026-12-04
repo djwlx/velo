@@ -1,10 +1,11 @@
 import { ErrorCode } from '@velo/shared';
 import type { Handler } from 'hono';
 
-import { Pan115Sdk } from '../../../libs/pan115/index.js';
+import { Client115 } from '../../../libs/pan115/index.js';
 import { fail, success } from '../../../utils/response.js';
 import { buildContentDisposition } from '../../../utils/string.js';
 import type { Pan115Env } from '../types.js';
+import { is115LocalProxyEnabled, redirectTo115 } from './download.js';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 50;
@@ -28,12 +29,15 @@ export const getFiles: Handler<Pan115Env> = async (c) => {
   }
 
   try {
-    const sdk = new Pan115Sdk(c.get('cookie115'), c.req.header('User-Agent'));
+    const client = new Client115({
+      cookie: c.get('cookie115'),
+      userAgent: c.req.header('User-Agent'),
+    });
     const offset = (page - 1) * pageSize;
     if (!Number.isSafeInteger(offset)) {
       return c.json(fail('pageTooLarge', ErrorCode.ValidationFailed), 400);
     }
-    const result = await sdk.getFileList(offset, pageSize, cid);
+    const result = await client.files.list({ cid, offset, limit: pageSize });
 
     const items = result.data.map((item) => ({
       id: item.fid ?? item.cid,
@@ -82,10 +86,15 @@ export const getFile: Handler<Pan115Env> = async (c) => {
   }
 
   try {
-    const sdk = new Pan115Sdk(c.get('cookie115'), c.req.header('User-Agent'));
-    const fileInfo = await sdk.getFile(pickCode);
+    const client = new Client115({
+      cookie: c.get('cookie115'),
+      userAgent: c.req.header('User-Agent'),
+    });
+    const fileInfo = await client.download.getUrl({ pickCode });
+    if (!is115LocalProxyEnabled()) return redirectTo115(c, fileInfo.url);
+
     const range = c.req.header('Range');
-    const headers: Record<string, string> = { 'User-Agent': sdk.userAgent };
+    const headers: Record<string, string> = { 'User-Agent': client.userAgent };
     if (range) headers.Range = range;
     const response = await fetch(fileInfo.url, { headers });
 
