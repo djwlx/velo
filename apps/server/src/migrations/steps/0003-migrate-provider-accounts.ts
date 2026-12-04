@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
-import { readAppSecret } from '../../config/app-secret.js';
 import { getAccountProvider } from '../../modules/accounts/providers.js';
+import { readAppSecret } from '../../config/app-secret.js';
 import type { MigrationContext } from '../types.js';
 import { MigrationError } from '../types.js';
 
@@ -47,7 +47,9 @@ function decryptOrRaw(value: string, secret: string): string {
 
 export function up({ sqlite, dataDirectory }: MigrationContext): undefined {
   const rows = sqlite
-    .prepare("SELECT key, value, created_at, updated_at FROM velo_config WHERE key = 'cookie115'")
+    .prepare(
+      "SELECT key, value, created_at, updated_at FROM velo_config WHERE key = 'cookie115'",
+    )
     .all() as LegacyRow[];
   if (rows.length === 0) return;
 
@@ -80,5 +82,7 @@ export function up({ sqlite, dataDirectory }: MigrationContext): undefined {
   }
 
   // Remove the legacy key-value account storage.
-  sqlite.prepare("DELETE FROM velo_config WHERE key IN ('cookie115', 'accounts')").run();
+  sqlite
+    .prepare("DELETE FROM velo_config WHERE key IN ('cookie115', 'accounts')")
+    .run();
 }
