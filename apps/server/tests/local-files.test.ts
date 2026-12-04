@@ -142,9 +142,7 @@ test('account configuration stores secrets without exposing them', async () => {
   assert.equal(typeof credentials.cookie, 'string');
   assert.notEqual(credentials.cookie, 'UID=1; CID=2; SEID=3');
 
-  const { is115LocalProxyEnabled } = await import(
-    '../src/modules/pan115/services/download.js'
-  );
+  const { is115LocalProxyEnabled } = await import('../src/modules/pan115/services/download.js');
   assert.equal(is115LocalProxyEnabled(), true);
 
   const remove = await request('/api/accounts/115', { method: 'DELETE' });

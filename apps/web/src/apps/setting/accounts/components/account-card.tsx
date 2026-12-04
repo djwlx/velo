@@ -34,7 +34,10 @@ export interface AccountCardProps {
   onQrLogin?: () => void;
 }
 
-function formatSummary(provider: AccountProvider, account?: AccountView): string {
+function formatSummary(
+  provider: AccountProvider,
+  account?: AccountView
+): string {
   if (!account?.configured) return '';
 
   return provider.fields
@@ -139,13 +142,12 @@ export function AccountCard({
               <Settings2 data-icon="inline-start" />
               设置
             </Button>
-            <Button
-              variant="destructive"
-              onClick={onRemove}
-              disabled={pending}
-            >
+            <Button variant="destructive" onClick={onRemove} disabled={pending}>
               {pending ? (
-                <LoaderCircle className="animate-spin" data-icon="inline-start" />
+                <LoaderCircle
+                  className="animate-spin"
+                  data-icon="inline-start"
+                />
               ) : (
                 <LogOut data-icon="inline-start" />
               )}

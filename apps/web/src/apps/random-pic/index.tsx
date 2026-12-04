@@ -59,7 +59,8 @@ type LoadStatus = 'loading' | 'ready' | 'error';
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(Math.max(value, min), max);
 
-const pointDistance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+const pointDistance = (a: Point, b: Point): number =>
+  Math.hypot(a.x - b.x, a.y - b.y);
 
 const pointMidpoint = (a: Point, b: Point): Point => ({
   x: (a.x + b.x) / 2,
@@ -108,9 +109,18 @@ export function RandomPicPage() {
       return;
     }
 
-    const fit = Math.min(view.viewWidth / view.imageWidth, view.viewHeight / view.imageHeight);
-    const maxX = Math.max(0, (view.imageWidth * fit * view.scale - view.viewWidth) / 2);
-    const maxY = Math.max(0, (view.imageHeight * fit * view.scale - view.viewHeight) / 2);
+    const fit = Math.min(
+      view.viewWidth / view.imageWidth,
+      view.viewHeight / view.imageHeight
+    );
+    const maxX = Math.max(
+      0,
+      (view.imageWidth * fit * view.scale - view.viewWidth) / 2
+    );
+    const maxY = Math.max(
+      0,
+      (view.imageHeight * fit * view.scale - view.viewHeight) / 2
+    );
     view.x = clamp(view.x, -maxX, maxX);
     view.y = clamp(view.y, -maxY, maxY);
   }, []);
@@ -141,7 +151,7 @@ export function RandomPicPage() {
       clampView();
       applyTransform();
     },
-    [applyTransform, clampView],
+    [applyTransform, clampView]
   );
 
   const zoomCenter = useCallback(
@@ -149,7 +159,7 @@ export function RandomPicPage() {
       const view = viewRef.current;
       zoomAt(factor, view.viewWidth / 2, view.viewHeight / 2);
     },
-    [zoomAt],
+    [zoomAt]
   );
 
   const loadRandomPic = useCallback(async () => {
@@ -238,34 +248,43 @@ export function RandomPicPage() {
     return () => image.removeEventListener('wheel', handleWheel);
   }, [pic, zoomAt]);
 
-  const handlePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+  const handlePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
 
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      pointersRef.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
 
-    if (pointersRef.current.size >= 2) {
-      const points = [...pointersRef.current.values()];
-      const a = points[0]!;
-      const b = points[1]!;
-      pinchRef.current = {
-        distance: pointDistance(a, b),
-        midpoint: pointMidpoint(a, b),
+      if (pointersRef.current.size >= 2) {
+        const points = [...pointersRef.current.values()];
+        const a = points[0]!;
+        const b = points[1]!;
+        pinchRef.current = {
+          distance: pointDistance(a, b),
+          midpoint: pointMidpoint(a, b),
+        };
+        dragRef.current = null;
+        return;
+      }
+
+      dragRef.current = {
+        pointerId: event.pointerId,
+        point: { x: event.clientX, y: event.clientY },
       };
-      dragRef.current = null;
-      return;
-    }
-
-    dragRef.current = {
-      pointerId: event.pointerId,
-      point: { x: event.clientX, y: event.clientY },
-    };
-  }, []);
+    },
+    []
+  );
 
   const handlePointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!pointersRef.current.has(event.pointerId)) return;
-      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      pointersRef.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
 
       const view = viewRef.current;
 
@@ -278,7 +297,11 @@ export function RandomPicPage() {
 
         const distance = pointDistance(a, b);
         const midpoint = pointMidpoint(a, b);
-        const nextScale = clamp(view.scale * (distance / previous.distance), MIN_SCALE, MAX_SCALE);
+        const nextScale = clamp(
+          view.scale * (distance / previous.distance),
+          MIN_SCALE,
+          MAX_SCALE
+        );
         const applied = nextScale / view.scale;
 
         const previousX = previous.midpoint.x - view.viewWidth / 2;
@@ -306,26 +329,29 @@ export function RandomPicPage() {
       clampView();
       applyTransform();
     },
-    [applyTransform, clampView],
+    [applyTransform, clampView]
   );
 
-  const handlePointerEnd = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    pointersRef.current.delete(event.pointerId);
-    if (pointersRef.current.size < 2) pinchRef.current = null;
+  const handlePointerEnd = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      pointersRef.current.delete(event.pointerId);
+      if (pointersRef.current.size < 2) pinchRef.current = null;
 
-    if (pointersRef.current.size === 0) {
-      dragRef.current = null;
-      return;
-    }
+      if (pointersRef.current.size === 0) {
+        dragRef.current = null;
+        return;
+      }
 
-    const next = pointersRef.current.entries().next();
-    if (!next.done) {
-      dragRef.current = {
-        pointerId: next.value[0],
-        point: next.value[1],
-      };
-    }
-  }, []);
+      const next = pointersRef.current.entries().next();
+      if (!next.done) {
+        dragRef.current = {
+          pointerId: next.value[0],
+          point: next.value[1],
+        };
+      }
+    },
+    []
+  );
 
   const handleDoubleClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -335,7 +361,7 @@ export function RandomPicPage() {
         zoomAt(DOUBLE_CLICK_SCALE, event.clientX, event.clientY);
       }
     },
-    [reset, zoomAt],
+    [reset, zoomAt]
   );
 
   const handleImageLoad = useCallback(
@@ -352,7 +378,7 @@ export function RandomPicPage() {
       applyTransform();
       setStatus('ready');
     },
-    [applyTransform],
+    [applyTransform]
   );
 
   const folderPath = pic?.pid ? getFileDirectoryLocation('115', pic.pid) : null;
@@ -437,7 +463,9 @@ export function RandomPicPage() {
             onClick={() => void loadRandomPic()}
             aria-label={status === 'loading' ? '加载中' : '换一张'}
           >
-            <RefreshCw className={status === 'loading' ? 'animate-spin' : undefined} />
+            <RefreshCw
+              className={status === 'loading' ? 'animate-spin' : undefined}
+            />
           </Button>
         </div>
       </div>

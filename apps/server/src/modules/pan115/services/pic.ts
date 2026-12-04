@@ -9,11 +9,7 @@ import { buildContentDisposition, escapeHtml } from '../../../utils/string.js';
 import { formatLocalDate } from '../../../utils/time.js';
 import { RANDOM_PIC_ACCESS_METRIC } from '../../statistics/metrics.js';
 import { incrementDailyStatistic } from '../../statistics/repository.js';
-import {
-  getFileByIndex,
-  getFileByPickCode,
-  getFileCount,
-} from '../repositories/files.js';
+import { getFileByIndex, getFileByPickCode, getFileCount } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
 import { createCacheHandler, createClearHandler } from './cache.js';
 import { is115LocalProxyEnabled, redirectTo115 } from './download.js';
@@ -50,10 +46,7 @@ function pruneDownloadInfoCache(now: number): void {
  * 缓存图片下载直链，主要避免 JSON 选图后紧接着的图片请求重复调用 downurl。
  * 随机图片本身每次不同，但这两个请求使用的是同一个 pickCode。
  */
-async function resolveDownloadInfo(
-  client115: Client115,
-  pickCode: string,
-): Promise<FileInfo> {
+async function resolveDownloadInfo(client115: Client115, pickCode: string): Promise<FileInfo> {
   const key = downloadInfoKey(client115, pickCode);
   const now = Date.now();
   const cached = downloadInfoCache.get(key);

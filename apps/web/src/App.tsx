@@ -25,7 +25,8 @@ function App() {
   const [location] = useLocation();
 
   if (location === '/random-video' || location === '/random-pic') {
-    const FullscreenApp = location === '/random-video' ? RandomVideo : RandomPic;
+    const FullscreenApp =
+      location === '/random-video' ? RandomVideo : RandomPic;
     return (
       <Suspense
         fallback={

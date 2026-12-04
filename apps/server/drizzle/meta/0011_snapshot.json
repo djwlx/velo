@@ -27,23 +27,16 @@
         "velo_role_permissions_role_id_velo_roles_id_fk": {
           "name": "velo_role_permissions_role_id_velo_roles_id_fk",
           "tableFrom": "velo_role_permissions",
-          "columnsFrom": [
-            "role_id"
-          ],
+          "columnsFrom": ["role_id"],
           "tableTo": "velo_roles",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "velo_role_permissions_role_id_permission_code_pk": {
-          "columns": [
-            "role_id",
-            "permission_code"
-          ],
+          "columns": ["role_id", "permission_code"],
           "name": "velo_role_permissions_role_id_permission_code_pk"
         }
       },
@@ -92,9 +85,7 @@
       "indexes": {
         "velo_roles_code_unique": {
           "name": "velo_roles_code_unique",
-          "columns": [
-            "code"
-          ],
+          "columns": ["code"],
           "isUnique": true
         }
       },
@@ -126,36 +117,25 @@
         "velo_user_roles_user_id_velo_users_id_fk": {
           "name": "velo_user_roles_user_id_velo_users_id_fk",
           "tableFrom": "velo_user_roles",
-          "columnsFrom": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
           "tableTo": "velo_users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
         "velo_user_roles_role_id_velo_roles_id_fk": {
           "name": "velo_user_roles_role_id_velo_roles_id_fk",
           "tableFrom": "velo_user_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
+          "columnsFrom": ["role_id"],
           "tableTo": "velo_roles",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "velo_user_roles_user_id_role_id_pk": {
-          "columns": [
-            "user_id",
-            "role_id"
-          ],
+          "columns": ["user_id", "role_id"],
           "name": "velo_user_roles_user_id_role_id_pk"
         }
       },
@@ -228,9 +208,7 @@
       "indexes": {
         "velo_users_email_unique": {
           "name": "velo_users_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "isUnique": true
         }
       },
@@ -281,9 +259,7 @@
       "indexes": {
         "velo_config_key_unique": {
           "name": "velo_config_key_unique",
-          "columns": [
-            "key"
-          ],
+          "columns": ["key"],
           "isUnique": true
         }
       },
@@ -313,9 +289,7 @@
       "indexes": {
         "velo_files_local_entries_path_unique": {
           "name": "velo_files_local_entries_path_unique",
-          "columns": [
-            "path"
-          ],
+          "columns": ["path"],
           "isUnique": true
         }
       },
@@ -380,17 +354,12 @@
       "indexes": {
         "velo_files_local_storage_key_unique": {
           "name": "velo_files_local_storage_key_unique",
-          "columns": [
-            "storage_key"
-          ],
+          "columns": ["storage_key"],
           "isUnique": true
         },
         "velo_files_local_uploader_created_at_idx": {
           "name": "velo_files_local_uploader_created_at_idx",
-          "columns": [
-            "uploader_id",
-            "created_at"
-          ],
+          "columns": ["uploader_id", "created_at"],
           "isUnique": false
         }
       },
@@ -398,13 +367,9 @@
         "velo_files_local_uploader_id_velo_users_id_fk": {
           "name": "velo_files_local_uploader_id_velo_users_id_fk",
           "tableFrom": "velo_files_local",
-          "columnsFrom": [
-            "uploader_id"
-          ],
+          "columnsFrom": ["uploader_id"],
           "tableTo": "velo_users",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -448,9 +413,7 @@
       "indexes": {
         "velo_files_115_pc_code_unique": {
           "name": "velo_files_115_pc_code_unique",
-          "columns": [
-            "pc_code"
-          ],
+          "columns": ["pc_code"],
           "isUnique": true
         }
       },
@@ -487,10 +450,7 @@
       "indexes": {
         "velo_string_map_namespace_value_unique": {
           "name": "velo_string_map_namespace_value_unique",
-          "columns": [
-            "namespace",
-            "value"
-          ],
+          "columns": ["namespace", "value"],
           "isUnique": true
         }
       },

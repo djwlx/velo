@@ -14,7 +14,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:3000',
     },
-    allowedHosts:['5173.djwl.top']
+    allowedHosts: ['5173.djwl.top'],
   },
   build: {
     rollupOptions: {

@@ -121,9 +121,7 @@ const VIDEO_RESPONSE_HEADERS = [
 export function createVideoResponseHeaders(upstream: Headers, mime?: string): Headers {
   const headers = new Headers();
   const contentType =
-    mime ||
-    upstream.get('content-type')?.split(';')[0]?.trim() ||
-    'application/octet-stream';
+    mime || upstream.get('content-type')?.split(';')[0]?.trim() || 'application/octet-stream';
   headers.set('Content-Type', contentType);
   headers.set('Cache-Control', 'private, no-store');
 

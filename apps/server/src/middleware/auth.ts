@@ -36,7 +36,10 @@ export const requirePermission =
   (...permissions: [Permission, ...Permission[]]): MiddlewareHandler =>
   async (c, next) => {
     const userPermissions = c.get('permissions');
-    if (!userPermissions.has(ADMIN_ROLE) && permissions.some((permission) => !userPermissions.has(permission))) {
+    if (
+      !userPermissions.has(ADMIN_ROLE) &&
+      permissions.some((permission) => !userPermissions.has(permission))
+    ) {
       return c.json(fail('permissionDenied', ErrorCode.PermissionDenied), 403);
     }
     await next();

@@ -34,9 +34,13 @@ function createFormValues(
   const values: FormValues = {};
   for (const field of provider.fields) {
     if (field.type === 'boolean') {
-      values[field.key] = Boolean(account?.config[field.key] ?? field.default ?? false);
+      values[field.key] = Boolean(
+        account?.config[field.key] ?? field.default ?? false
+      );
     } else {
-      values[field.key] = String(account?.config[field.key] ?? field.default ?? '');
+      values[field.key] = String(
+        account?.config[field.key] ?? field.default ?? ''
+      );
     }
   }
   return values;
@@ -115,12 +119,17 @@ export function AccountConfigDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {account?.configured ? `设置 ${provider.name}` : `添加 ${provider.name}`}
+            {account?.configured
+              ? `设置 ${provider.name}`
+              : `添加 ${provider.name}`}
           </DialogTitle>
           <DialogDescription>{provider.description}</DialogDescription>
         </DialogHeader>
 
-        <form className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit(event)}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => void handleSubmit(event)}
+        >
           {provider.fields.map((field) => {
             const configuredSecret =
               field.secret && account?.configuredFields.includes(field.key);
@@ -133,7 +142,9 @@ export function AccountConfigDialog({
                 >
                   <Checkbox
                     checked={Boolean(values[field.key])}
-                    onCheckedChange={(checked) => updateValue(field.key, Boolean(checked))}
+                    onCheckedChange={(checked) =>
+                      updateValue(field.key, Boolean(checked))
+                    }
                   />
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="text-sm font-medium">{field.label}</span>
@@ -149,9 +160,14 @@ export function AccountConfigDialog({
 
             return (
               <div key={field.key} className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium" htmlFor={`account-field-${field.key}`}>
+                <label
+                  className="text-sm font-medium"
+                  htmlFor={`account-field-${field.key}`}
+                >
                   {field.label}
-                  {field.required ? <span className="text-destructive"> *</span> : null}
+                  {field.required ? (
+                    <span className="text-destructive"> *</span>
+                  ) : null}
                 </label>
                 <Input
                   id={`account-field-${field.key}`}
@@ -164,13 +180,19 @@ export function AccountConfigDialog({
                   }
                   value={String(values[field.key] ?? '')}
                   placeholder={
-                    configuredSecret ? '已配置，留空保持不变' : field.placeholder
+                    configuredSecret
+                      ? '已配置，留空保持不变'
+                      : field.placeholder
                   }
-                  onChange={(event) => updateValue(field.key, event.target.value)}
+                  onChange={(event) =>
+                    updateValue(field.key, event.target.value)
+                  }
                   required={field.required && !configuredSecret}
                 />
                 {field.description ? (
-                  <p className="text-xs text-muted-foreground">{field.description}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {field.description}
+                  </p>
                 ) : null}
               </div>
             );
@@ -186,7 +208,12 @@ export function AccountConfigDialog({
               取消
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : null}
+              {saving ? (
+                <LoaderCircle
+                  className="animate-spin"
+                  data-icon="inline-start"
+                />
+              ) : null}
               保存
             </Button>
           </DialogFooter>

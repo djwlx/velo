@@ -52,7 +52,9 @@ export function RoleFormDialog({
     form.reset({
       code: role?.code ?? '',
       name: role?.name ?? '',
-      permissionCodes: isAdmin ? permissions.map((item) => item.code) : (role?.permissionCodes ?? []),
+      permissionCodes: isAdmin
+        ? permissions.map((item) => item.code)
+        : (role?.permissionCodes ?? []),
     });
   }, [open, role, permissions, isAdmin, form]);
 

@@ -359,8 +359,8 @@ export function RandomVideoPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>删除视频</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从
-              115 网盘中移除。
+              确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从 115
+              网盘中移除。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

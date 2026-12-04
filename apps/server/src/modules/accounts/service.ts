@@ -19,10 +19,7 @@ export type AccountView = {
   updatedAt: string | null;
 };
 
-function toAccountView(
-  providerId: string,
-  account: StoredAccount | undefined,
-): AccountView {
+function toAccountView(providerId: string, account: StoredAccount | undefined): AccountView {
   const provider = getAccountProvider(providerId);
   if (!account || !provider) {
     return {
@@ -124,11 +121,7 @@ export const saveAccountHandler: Handler = async (c) => {
   }
 
   const body = await c.req.json<{ config?: unknown }>();
-  if (
-    !body.config ||
-    typeof body.config !== 'object' ||
-    Array.isArray(body.config)
-  ) {
+  if (!body.config || typeof body.config !== 'object' || Array.isArray(body.config)) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
 

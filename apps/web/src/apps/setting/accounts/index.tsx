@@ -25,9 +25,8 @@ function AccountConfigPage() {
   const { data, loading, refetch } = useRequestQuery(getAccounts);
   const { data: statusData, refetch: refetchStatus } =
     useRequestQuery(get115AccountStatus);
-  const [editingProvider, setEditingProvider] = useState<AccountProvider | null>(
-    null
-  );
+  const [editingProvider, setEditingProvider] =
+    useState<AccountProvider | null>(null);
   const [qrLoginOpen, setQrLoginOpen] = useState(false);
   const [removingProvider, setRemovingProvider] = useState<string | null>(null);
 

@@ -66,8 +66,7 @@ export function DeleteButton({ items, onDeleted }: DeleteButtonProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>删除文件</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除选中的 {items.length} 项吗？删除后将从 115
-              网盘中移除。
+              确定要删除选中的 {items.length} 项吗？删除后将从 115 网盘中移除。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -78,7 +77,10 @@ export function DeleteButton({ items, onDeleted }: DeleteButtonProps) {
               onClick={() => void handleDelete()}
             >
               {deleting ? (
-                <LoaderCircle className="animate-spin" data-icon="inline-start" />
+                <LoaderCircle
+                  className="animate-spin"
+                  data-icon="inline-start"
+                />
               ) : null}
               {deleting ? '删除中' : '删除'}
             </AlertDialogAction>

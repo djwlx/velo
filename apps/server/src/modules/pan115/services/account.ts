@@ -6,11 +6,7 @@ import { z } from 'zod';
 
 import { Client115 } from '../../../libs/pan115/index.js';
 import { fail, success } from '../../../utils/response.js';
-import {
-  deleteAccount,
-  get115Cookie,
-  saveAccount,
-} from '../../accounts/repository.js';
+import { deleteAccount, get115Cookie, saveAccount } from '../../accounts/repository.js';
 import type { Pan115Env } from '../types.js';
 
 const QR_SESSION_TTL_MS = 10 * 60 * 1000;
@@ -42,8 +38,8 @@ export const get115AccountStatus: Handler<Pan115Env> = (c) => {
   const cookie = get115Cookie();
   if (!cookie) return c.json(success({ bound: false, profile: null, profileAvailable: true }));
 
-  return new Client115({ cookie })
-    .user.getInfo()
+  return new Client115({ cookie }).user
+    .getInfo()
     .then((profile) =>
       c.json(success({ bound: true, profile, profileAvailable: profile !== null })),
     )

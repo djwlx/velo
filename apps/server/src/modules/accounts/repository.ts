@@ -18,11 +18,7 @@ export type StoredAccount = {
 };
 
 function isConfigValue(value: unknown): value is AccountConfigValue {
-  return (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  );
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
 
 function decryptCredential(value: unknown): string | undefined {
@@ -34,9 +30,7 @@ function decryptCredential(value: unknown): string | undefined {
   }
 }
 
-function rowToAccount(
-  row: typeof providerAccounts.$inferSelect,
-): StoredAccount {
+function rowToAccount(row: typeof providerAccounts.$inferSelect): StoredAccount {
   const provider = getAccountProvider(row.provider);
   const config: AccountConfig = {};
 
@@ -78,10 +72,7 @@ export function listStoredAccounts(): StoredAccount[] {
   return db.select().from(providerAccounts).all().map(rowToAccount);
 }
 
-export function saveAccount(
-  providerId: string,
-  config: AccountConfig,
-): StoredAccount {
+export function saveAccount(providerId: string, config: AccountConfig): StoredAccount {
   const provider = getAccountProvider(providerId);
   if (!provider) throw new Error(`Unknown provider: ${providerId}`);
 
@@ -128,10 +119,7 @@ export function saveAccount(
 
 export function deleteAccount(providerId: string): boolean {
   return (
-    db
-      .delete(providerAccounts)
-      .where(eq(providerAccounts.provider, providerId))
-      .run().changes > 0
+    db.delete(providerAccounts).where(eq(providerAccounts.provider, providerId)).run().changes > 0
   );
 }
 

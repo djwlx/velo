@@ -162,10 +162,7 @@ function FileList115() {
                       />
                     </>
                   ) : null}
-                  <DeleteButton
-                    items={selectedItems}
-                    onDeleted={refresh}
-                  />
+                  <DeleteButton items={selectedItems} onDeleted={refresh} />
                 </>
               );
             },
