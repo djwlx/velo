@@ -175,6 +175,8 @@ export type BasicResponse = {
 };
 
 export type FileInfo = {
+  /** 115 文件 ID（下载元数据中的 key） */
+  file_id: string;
   file_name: string;
   file_size: string;
   url: string;

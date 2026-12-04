@@ -1,4 +1,4 @@
-import { and, count, eq, notInArray, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 
 import { db } from '../../../libs/db/index.js';
 import { files115 } from '../schema.js';
@@ -82,4 +82,22 @@ export function bulkUpsertFiles(files: NewCached115File[]): number {
 
 export function clearFilesByClass(fileClass: string): number {
   return db.delete(files115).where(eq(files115.class, fileClass)).run().changes;
+}
+
+/**
+ * 删除本地缓存中已从 115 删除的文件。
+ *
+ * 文件用 pickCode 匹配；文件夹用 cid 匹配其直接子项的缓存记录。
+ */
+export function deleteCachedFiles(pickCodes: string[], cids: string[]): number {
+  if (!pickCodes.length && !cids.length) return 0;
+
+  const where =
+    pickCodes.length && cids.length
+      ? or(inArray(files115.pc_code, pickCodes), inArray(files115.cid, cids))
+      : pickCodes.length
+        ? inArray(files115.pc_code, pickCodes)
+        : inArray(files115.cid, cids);
+
+  return db.delete(files115).where(where).run().changes;
 }

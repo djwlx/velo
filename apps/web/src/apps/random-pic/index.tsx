@@ -7,12 +7,23 @@ import {
   type PointerEvent as ReactPointerEvent,
   type SyntheticEvent,
 } from 'react';
-import { ArrowLeft, FolderOpen, RefreshCw } from 'lucide-react';
+import { ArrowLeft, FolderOpen, RefreshCw, Trash2 } from 'lucide-react';
 import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/files/utils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { getRandomPic } from '@/services/pan115';
+import { toast } from '@/components/ui/toast';
+import { delete115Files, getRandomPic } from '@/services/pan115';
 import type { RandomPicInfo } from '@/services/pan115';
 
 const MIN_SCALE = 1;
@@ -69,6 +80,8 @@ export function RandomPicPage() {
   const [, navigate] = useLocation();
   const [pic, setPic] = useState<RandomPicInfo | null>(null);
   const [status, setStatus] = useState<LoadStatus>('loading');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const imageRef = useRef<HTMLImageElement>(null);
   const viewRef = useRef<View>(createView());
@@ -158,6 +171,22 @@ export function RandomPicPage() {
     void loadRandomPic();
   }, [loadRandomPic]);
 
+  const handleDelete = async () => {
+    if (!pic || deleting) return;
+
+    setDeleting(true);
+    try {
+      await delete115Files({ ids: [pic.fileId], pickCodes: [pic.pickCode] });
+      toast.add({ type: 'success', title: '删除成功' });
+      setDeleteOpen(false);
+      await loadRandomPic();
+    } catch {
+      // 请求层已经提示错误，保持对话框打开以便重试。
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   useEffect(() => {
     const handleResize = () => {
       const view = viewRef.current;
@@ -171,7 +200,7 @@ export function RandomPicPage() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (deleteOpen || event.metaKey || event.ctrlKey || event.altKey) return;
 
       if (event.key === 'Escape') {
         navigate('/');
@@ -192,7 +221,7 @@ export function RandomPicPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [loadRandomPic, navigate, reset, zoomCenter]);
+  }, [deleteOpen, loadRandomPic, navigate, reset, zoomCenter]);
 
   useEffect(() => {
     const image = imageRef.current;
@@ -390,6 +419,17 @@ export function RandomPicPage() {
               <FolderOpen />
             </Button>
           ) : null}
+          {pic ? (
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              className="bg-black/40 text-white hover:bg-black/60 hover:text-white"
+              onClick={() => setDeleteOpen(true)}
+              aria-label="删除这张图片"
+            >
+              <Trash2 />
+            </Button>
+          ) : null}
           <Button
             variant="ghost"
             size="icon-lg"
@@ -401,6 +441,28 @@ export function RandomPicPage() {
           </Button>
         </div>
       </div>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除图片</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除「{pic?.name || '这张图片'}」吗？删除后将从 115
+              网盘中移除。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void handleDelete()}
+            >
+              {deleting ? '删除中…' : '删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

@@ -32,6 +32,7 @@ export const zhCN = {
   fetch115FilesFailed: '获取 115 文件列表失败',
   pickCodeRequired: 'pickCode 不能为空',
   download115FileFailed: '下载 115 文件失败',
+  delete115FileFailed: '删除 115 文件失败',
   fileRequired: '请选择要上传的文件',
   fileTooLarge: '文件大小不能超过 50 MiB',
   invalidFileId: '文件 ID 无效',

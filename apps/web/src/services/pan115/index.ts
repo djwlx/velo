@@ -53,6 +53,8 @@ export const getFileDownloadUrl = (pickCode: string): string => {
 
 export type RandomPicInfo = {
   pickCode: string;
+  /** 115 文件 ID，用于删除 */
+  fileId: string;
   /** 图片所在 115 文件夹 ID（本地缓存库中的 pid） */
   pid: string | null;
   name: string;
@@ -73,6 +75,10 @@ export const getRandomPic = async (): Promise<RandomPicInfo> => {
 
 export type RandomVideoInfo = {
   pickCode: string;
+  /** 115 文件 ID，用于删除 */
+  fileId: string;
+  /** 视频所在 115 文件夹 ID（本地缓存库中的 pid） */
+  pid: string | null;
   name: string;
   mime: string;
   sizeBytes: number | string;
@@ -117,6 +123,22 @@ export const getVideoStreamUrl = (pickCode: string): string => {
   if (token) url.searchParams.set('token', token);
   return url.toString();
 };
+
+export type Delete115FilesPayload = {
+  /** 要删除的 115 文件 / 文件夹 ID */
+  ids: string[];
+  /** 文件对应的 pickCode，用于同步清理本地缓存 */
+  pickCodes?: string[];
+  /** 文件夹对应的 cid，用于同步清理本地缓存 */
+  cids?: string[];
+};
+
+export const delete115Files = (payload: Delete115FilesPayload) =>
+  request<{ deleted: number }>('/115/files', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 
 export const get115AccountStatus = () =>
   request<{

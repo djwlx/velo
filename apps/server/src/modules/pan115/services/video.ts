@@ -223,6 +223,8 @@ export const getRandomVideo: Handler<Pan115Env> = async (c) => {
       return c.json(
         success({
           pickCode: video.pc_code,
+          fileId: fileInfo.file_id,
+          pid: video.cid ?? null,
           name: fileInfo.file_name || video.name,
           mime: fileInfo.mime,
           sizeBytes: fileInfo.file_size || video.size_bytes,

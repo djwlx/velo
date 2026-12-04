@@ -3,6 +3,7 @@ import {
   isPreviewableFileName,
 } from '@/apps/files/components/file-name';
 import { CacheButton } from './components/CacheButton';
+import { DeleteButton } from './components/DeleteButton';
 import {
   FileListTable,
   type FileListTableColumn,
@@ -138,24 +139,32 @@ function FileList115() {
           onRowClick={activate}
           selection={{
             getKey: (item) => item.id,
-            renderActions: (selectedItems) => {
+            renderActions: (selectedItems, { refresh }) => {
               const allFolders = selectedItems.every(
                 (item) => item.isDir && item.cid && /^\d+$/.test(item.cid)
               );
 
-              if (!allFolders) return null;
-
-              const cids = selectedItems.map((item) => item.cid ?? '');
+              const cids = allFolders
+                ? selectedItems.map((item) => item.cid ?? '')
+                : [];
               const selectionKey = cids.join(',');
 
               return (
                 <>
-                  <CacheButton key={`pic-${selectionKey}`} cids={cids} />
-                  <CacheButton
-                    key={`video-${selectionKey}`}
-                    cids={cids}
-                    label="缓存视频"
-                    cache={cacheVideos}
+                  {allFolders ? (
+                    <>
+                      <CacheButton key={`pic-${selectionKey}`} cids={cids} />
+                      <CacheButton
+                        key={`video-${selectionKey}`}
+                        cids={cids}
+                        label="缓存视频"
+                        cache={cacheVideos}
+                      />
+                    </>
+                  ) : null}
+                  <DeleteButton
+                    items={selectedItems}
+                    onDeleted={refresh}
                   />
                 </>
               );

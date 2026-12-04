@@ -7,6 +7,7 @@ import type { FileTableBreadcrumbItem } from './components/TableHeader';
 import type { FileListTableProps } from './types';
 
 export type {
+  FileListTableActionControls,
   FileListTableColumn,
   FileListTableLoadParams,
   FileListTableLoadResult,
@@ -131,6 +132,11 @@ export function FileListTable<T>(props: FileListTableProps<T>) {
     void fetchPage(cid, 1, false);
   }, [cid, fetchPage]);
 
+  const refresh = useCallback(() => {
+    setSelectedItems(new Map());
+    void fetchPage(cid, 1, false);
+  }, [cid, fetchPage]);
+
   const loadMore = useCallback(() => {
     if (loadMoreInFlight.current) return;
     loadMoreInFlight.current = true;
@@ -219,7 +225,9 @@ export function FileListTable<T>(props: FileListTableProps<T>) {
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
           <div className="pointer-events-auto flex items-center gap-3 rounded-xl border bg-popover px-4 py-3 text-popover-foreground shadow-lg">
             <span className="text-sm">已选 {selectedItems.size} 项</span>
-            {props.selection.renderActions([...selectedItems.values()])}
+            {props.selection.renderActions([...selectedItems.values()], {
+              refresh,
+            })}
           </div>
         </div>
       ) : null}

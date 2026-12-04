@@ -8,7 +8,7 @@ import {
   remove115Account,
   start115QrLogin,
 } from './services/account.js';
-import { getFile, getFiles } from './services/files.js';
+import { deleteFiles, getFile, getFiles } from './services/files.js';
 import { cacheFileIdInDB, clearPicsHandler, getRandomPic } from './services/pic.js';
 import {
   cacheVideoFileIdInDB,
@@ -32,6 +32,7 @@ pan115Route.use(injectCookie);
 
 pan115Route.get('/pic/random', getRandomPic);
 pan115Route.get('/video/random', getRandomVideo);
+pan115Route.delete('/files', requirePermission('file:write'), deleteFiles);
 
 pan115Route.use('*', requirePermission('admin'));
 

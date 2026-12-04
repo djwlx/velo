@@ -1,10 +1,10 @@
 import type { Context } from 'hono';
 
-import { getAccountConfig } from '../../accounts/repository.js';
+import { get115LocalProxyEnabled } from '../../accounts/repository.js';
 import type { Pan115Env } from '../types.js';
 
 export function is115LocalProxyEnabled(): boolean {
-  return getAccountConfig('115').localProxy === true;
+  return get115LocalProxyEnabled();
 }
 
 export function redirectTo115(c: Context<Pan115Env>, url: string): Response {

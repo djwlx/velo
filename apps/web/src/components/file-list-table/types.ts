@@ -15,9 +15,17 @@ export interface FileListTableLoadResult<T> {
   path?: FileTableBreadcrumbItem[];
 }
 
+export interface FileListTableActionControls {
+  /** 重新加载当前目录并清空选择 */
+  refresh: () => void;
+}
+
 export interface FileListTableSelection<T> {
   getKey: (item: T) => string;
-  renderActions: (selectedItems: readonly T[]) => ReactNode;
+  renderActions: (
+    selectedItems: readonly T[],
+    controls: FileListTableActionControls
+  ) => ReactNode;
 }
 
 export interface FileListTableProps<T> extends Pick<

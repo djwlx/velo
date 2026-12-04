@@ -208,7 +208,7 @@
   box-sizing: border-box;
   display: block;
   height: 56px;
-  padding: 16px 16px 0 64px;
+  padding: 16px 112px 0 64px;
   overflow: hidden;
   line-height: 40px;
   white-space: nowrap;
@@ -218,7 +218,7 @@
 /* Touch layouts keep room on the right for the fullscreen control. */
 @media (pointer: coarse) {
   .random-video-player .media-title {
-    padding-right: 64px;
+    padding-right: 112px;
   }
 }
 

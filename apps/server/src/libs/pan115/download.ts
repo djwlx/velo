@@ -36,8 +36,10 @@ export class DownloadAPI {
     }
     try {
       const meta = JSON.parse(decoded) as DownloadMetaResponse;
-      const entry = Object.values(meta)[0];
+      // 115 下载元数据以文件 ID 作为 key，删除文件时需要用到它。
+      const [fileId, entry] = Object.entries(meta)[0];
       return {
+        file_id: fileId,
         file_name: entry.file_name,
         file_size: entry.file_size,
         url: entry.url.url,

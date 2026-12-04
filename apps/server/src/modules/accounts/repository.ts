@@ -143,3 +143,17 @@ export function get115Cookie(): string | undefined {
 export function getAccountConfig(providerId: string): AccountConfig {
   return getStoredAccount(providerId)?.config ?? {};
 }
+
+/**
+ * 只读取 115 的 settings，不解密 credentials。
+ * 下载链路每次请求都会判断这个开关，避免无谓的 Cookie 解密开销。
+ */
+export function get115LocalProxyEnabled(): boolean {
+  const row = db
+    .select({ settings: providerAccounts.settings })
+    .from(providerAccounts)
+    .where(eq(providerAccounts.provider, '115'))
+    .get();
+  const settings = (row?.settings ?? {}) as Record<string, unknown>;
+  return settings.localProxy === true;
+}

@@ -102,6 +102,7 @@ export const getRandomPic: Handler<Pan115Env> = async (c) => {
   const imageUrl = localProxy ? streamUrl : fileInfo.url;
   const payload = {
     pickCode: pic.pc_code,
+    fileId: fileInfo.file_id,
     pid: pic.cid ?? null,
     name: fileInfo.file_name || pic.name,
     mime: fileInfo.mime,
