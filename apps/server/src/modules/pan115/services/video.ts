@@ -179,7 +179,7 @@ async function proxyResolvedVideo(
 
   try {
     return await proxyUpstream(c, client115, fileInfo.url, fileInfo.mime);
-  } catch (error) {
+  } catch {
     // 缓存的直链可能已经过期，失效后重新获取一次。
     invalidateDownloadInfo(client115, pickCode);
     const refreshed = await resolveDownloadInfo(client115, pickCode);

@@ -3,13 +3,8 @@ import type { Handler } from 'hono';
 
 import { fail, success } from '../../utils/response.js';
 import { ACCOUNT_PROVIDERS, getAccountProvider } from './providers.js';
-import {
-  deleteAccount,
-  getStoredAccount,
-  saveAccount,
-  type AccountConfig,
-  type StoredAccount,
-} from './repository.js';
+import { deleteAccount, getStoredAccount, saveAccount } from './repository.js';
+import type { AccountConfig, StoredAccount } from './repository.js';
 
 export type AccountView = {
   provider: string;
