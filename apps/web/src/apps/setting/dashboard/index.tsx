@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import * as echarts from 'echarts/core';
 import type { EChartsOption } from 'echarts';
 import { BarChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { Image, RefreshCw } from 'lucide-react';
+import { Image, RefreshCw, Video } from 'lucide-react';
 
 import {
   Card,
@@ -20,10 +20,18 @@ import { getAdminDashboardStats } from '@/services/dashboard';
 
 echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
-function RandomPicAccessChart({
+type DailyAccess = Array<{ date: string; count: number }>;
+
+function AccessChart({
   data,
+  seriesName,
+  color,
+  ariaLabel,
 }: {
-  data: Array<{ date: string; count: number }>;
+  data: DailyAccess;
+  seriesName: string;
+  color: string;
+  ariaLabel: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -54,11 +62,11 @@ function RandomPicAccessChart({
       },
       series: [
         {
-          name: '访问量',
+          name: seriesName,
           type: 'bar',
           data: data.map(({ count }) => count),
           barMaxWidth: 36,
-          itemStyle: { color: '#6366f1', borderRadius: [5, 5, 0, 0] },
+          itemStyle: { color, borderRadius: [5, 5, 0, 0] },
         },
       ],
     };
@@ -70,14 +78,97 @@ function RandomPicAccessChart({
       resizeObserver.disconnect();
       chart.dispose();
     };
-  }, [data]);
+  }, [ariaLabel, color, data, seriesName]);
 
   return (
-    <div
-      ref={containerRef}
-      className="h-64 w-full"
-      aria-label="最近七天随机图片访问量"
-    />
+    <div ref={containerRef} className="h-64 w-full" aria-label={ariaLabel} />
+  );
+}
+
+function AccessChartCard({
+  title,
+  description,
+  value,
+  data,
+  seriesName,
+  color,
+  ariaLabel,
+}: {
+  title: string;
+  description: string;
+  value?: number;
+  data: DailyAccess;
+  seriesName: string;
+  color: string;
+  ariaLabel: string;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {value === undefined ? (
+          <Skeleton className="h-64 w-full" />
+        ) : (
+          <>
+            <div className="mb-2 text-3xl font-semibold tabular-nums">
+              {value.toLocaleString()}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                次
+              </span>
+            </div>
+            <AccessChart
+              data={data}
+              seriesName={seriesName}
+              color={color}
+              ariaLabel={ariaLabel}
+            />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function CachedFileCard({
+  title,
+  description,
+  value,
+  unit,
+  icon,
+}: {
+  title: string;
+  description: string;
+  value?: number;
+  unit: string;
+  icon: ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {value === undefined ? (
+          <Skeleton className="h-36 w-full" />
+        ) : (
+          <div className="flex min-h-36 items-center gap-4">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              {icon}
+            </div>
+            <div>
+              <div className="text-4xl font-semibold tabular-nums tracking-tight">
+                {value.toLocaleString()}
+              </div>
+              <div className="mt-1 text-sm text-muted-foreground">{unit}</div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -93,7 +184,7 @@ function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">管理仪表盘</h1>
           <p className="mt-1 text-muted-foreground">
-            查看随机图片访问量和缓存情况。
+            查看随机图片、随机视频的访问量和缓存情况。
           </p>
         </div>
         <button
@@ -117,53 +208,41 @@ function AdminDashboardPage() {
       ) : null}
 
       <section className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>随机图片访问量</CardTitle>
-            <CardDescription>最近 7 天，每日成功访问次数</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading && !stats ? (
-              <Skeleton className="h-64 w-full" />
-            ) : stats ? (
-              <>
-                <div className="mb-2 text-3xl font-semibold tabular-nums">
-                  {stats.randomPicAccessLast7Days.toLocaleString()}
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">
-                    次
-                  </span>
-                </div>
-                <RandomPicAccessChart data={stats.dailyRandomPicAccess} />
-              </>
-            ) : null}
-          </CardContent>
-        </Card>
+        <AccessChartCard
+          title="随机图片访问量"
+          description="最近 7 天，每日成功访问次数"
+          value={stats?.randomPicAccessLast7Days}
+          data={stats?.dailyRandomPicAccess ?? []}
+          seriesName="图片访问量"
+          color="#6366f1"
+          ariaLabel="最近七天随机图片访问量"
+        />
+        <CachedFileCard
+          title="已缓存随机图片"
+          description="当前数据库中已缓存的图片数量"
+          value={stats?.cachedRandomPicCount}
+          unit="张图片"
+          icon={<Image className="size-7" aria-hidden="true" />}
+        />
+      </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>已缓存随机图片</CardTitle>
-            <CardDescription>当前数据库中已缓存的图片数量</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading && !stats ? (
-              <Skeleton className="h-36 w-full" />
-            ) : stats ? (
-              <div className="flex min-h-36 items-center gap-4">
-                <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Image className="size-7" aria-hidden="true" />
-                </div>
-                <div>
-                  <div className="text-4xl font-semibold tabular-nums tracking-tight">
-                    {stats.cachedRandomPicCount.toLocaleString()}
-                  </div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    张图片
-                  </div>
-                </div>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+        <AccessChartCard
+          title="随机视频访问量"
+          description="最近 7 天，每日成功访问次数"
+          value={stats?.randomVideoAccessLast7Days}
+          data={stats?.dailyRandomVideoAccess ?? []}
+          seriesName="视频访问量"
+          color="#10b981"
+          ariaLabel="最近七天随机视频访问量"
+        />
+        <CachedFileCard
+          title="已缓存随机视频"
+          description="当前数据库中已缓存的视频数量"
+          value={stats?.cachedRandomVideoCount}
+          unit="个视频"
+          icon={<Video className="size-7" aria-hidden="true" />}
+        />
       </section>
     </main>
   );
