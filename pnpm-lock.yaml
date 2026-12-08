@@ -273,6 +273,9 @@ importers:
       '@videojs/react':
         specifier: 10.3.0
         version: 10.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      clsx:
+        specifier: ^2.1.1
+        version: 2.1.1
       echarts:
         specifier: ^6.1.0
         version: 6.1.0

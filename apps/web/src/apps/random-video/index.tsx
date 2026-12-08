@@ -19,7 +19,6 @@ import { getFileDirectoryLocation } from '@/apps/files/utils';
 
 import { Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
-import { cx } from '@/lib/cx';
 import {
   delete115Files,
   getRandomVideo,
@@ -278,7 +277,7 @@ export function RandomVideoPage() {
         type="button"
         aria-label="返回首页"
         onClick={() => navigate('/')}
-        className={cx(undefined, undefined)}
+
       >
         <IconArrowLeft aria-hidden="true" />
       </button>

@@ -11,7 +11,7 @@ import {
 
 import { Typography } from '@douyinfe/semi-ui';
 import { isVideoFileName } from '@/apps/video/utils';
-import { cx } from '@/lib/cx';
+import clsx from 'clsx';
 
 
 const IMAGE_EXTENSIONS = new Set([
@@ -134,13 +134,7 @@ export function FileName({
   const Icon = isDirectory ? IconFolder : getFileIcon(name);
   const content = (
     <span>
-      <Icon
-        className={cx(
-          undefined,
-          !isDirectory && undefined,
-          iconClassName
-        )}
-      />
+      <Icon className={clsx(iconClassName)} />
       <Typography.Text ellipsis={{ showTooltip: true }}>
         {name}
       </Typography.Text>
@@ -152,7 +146,7 @@ export function FileName({
   return (
     <button
       type="button"
-      className={cx(undefined, isDirectory && undefined, className)}
+      className={clsx(className)}
       onClick={onActivate}
     >
       {content}

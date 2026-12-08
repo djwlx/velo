@@ -7,6 +7,7 @@ import { useUser } from '@/stores/user';
 import { settingSidebarConfig } from './configs/setting';
 import { VersionBadge } from './VersionBadge';
 import type { SidebarProps, SidebarSection } from './types';
+import styles from './index.module.scss';
 
 export function Sidebar(props: SidebarProps) {
   const { sections: propSections, onNavigate } = props;
@@ -40,7 +41,7 @@ export function Sidebar(props: SidebarProps) {
     <Nav
       aria-label="设置导航"
       mode="vertical"
-      style={{ height: '100%', borderRadius: 0 }}
+      className={styles.nav}
       selectedKeys={activeKey ? [activeKey] : []}
       onSelect={({ itemKey }) => {
         if (typeof itemKey === 'string') {
@@ -49,33 +50,13 @@ export function Sidebar(props: SidebarProps) {
         }
       }}
       header={
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            padding: '8px 0',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 40,
-              height: 40,
-              borderRadius: 8,
-              background: 'var(--semi-color-primary)',
-              color: 'var(--semi-color-white)',
-            }}
-          >
+        <div className={styles.header}>
+          <div className={styles.logoBox}>
             <IconSetting />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontWeight: 600 }}>设置</span>
-            <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-              管理账户与权限
-            </span>
+          <div className={styles.titleWrap}>
+            <span className={styles.title}>设置</span>
+            <span className={styles.subtitle}>管理账户与权限</span>
           </div>
         </div>
       }
@@ -84,16 +65,7 @@ export function Sidebar(props: SidebarProps) {
       {sections.map((section, index) => (
         <Fragment key={section.title ?? index}>
           {section.title ? (
-            <li
-              style={{
-                listStyle: 'none',
-                padding: '12px 16px 4px',
-                fontSize: 12,
-                color: 'var(--semi-color-text-2)',
-              }}
-            >
-              {section.title}
-            </li>
+            <li className={styles.sectionTitle}>{section.title}</li>
           ) : null}
           {section.items.map((item) => {
             const Icon = item.icon;

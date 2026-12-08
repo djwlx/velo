@@ -5,6 +5,7 @@ import { useLocation } from 'wouter';
 import { useUser } from '@/stores/user';
 import { Header } from './header';
 import { Sidebar } from './sidebar';
+import styles from './index.module.scss';
 
 const DEFAULT_SIDEBAR_PATHS = ['/setting'];
 
@@ -40,49 +41,19 @@ export function Layout({
   }, [refresh]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        width: '100%',
-        height: '100dvh',
-        overflow: 'hidden',
-      }}
-    >
+    <div className={styles.root}>
       {showHeader ? (
-        <div style={{ flexShrink: 0 }}>
+        <div className={styles.header}>
           <Header />
         </div>
       ) : null}
-      <div
-        style={{
-          display: 'flex',
-          flex: 1,
-          minHeight: 0,
-          overflow: 'hidden',
-        }}
-      >
+      <div className={styles.content}>
         {showSidebar ? (
-          <aside
-            style={{
-              width: 256,
-              flexShrink: 0,
-              height: '100%',
-              overflowY: 'auto',
-            }}
-          >
+          <aside className={styles.sidebar}>
             <Sidebar />
           </aside>
         ) : null}
-        <div
-          data-scroll-root
-          style={{
-            flex: 1,
-            minWidth: 0,
-            height: '100%',
-            overflowY: 'auto',
-          }}
-        >
+        <div data-scroll-root className={styles.scroll}>
           {children}
         </div>
       </div>

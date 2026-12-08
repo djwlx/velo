@@ -6,6 +6,7 @@ import { Link, useLocation } from 'wouter';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { useUser } from '@/stores/user';
 import { SidebarSheet } from './SidebarSheet';
+import styles from './index.module.scss';
 
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -38,13 +39,9 @@ export function Header() {
     <>
       <Nav
         mode="horizontal"
-        style={{
-          width: '100%',
-          height: 56,
-          borderBottom: '1px solid var(--semi-color-border)',
-        }}
+        className={styles.nav}
         header={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className={styles.header}>
             {showSidebar ? (
               <Button
                 theme="borderless"
@@ -54,21 +51,12 @@ export function Header() {
                 aria-label="打开导航菜单"
               />
             ) : null}
-            <Link
-              href="/"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                color: 'inherit',
-                textDecoration: 'none',
-              }}
-            >
+            <Link href="/" className={styles.logoLink}>
               <img
                 src="/logo.svg"
                 alt=""
                 aria-hidden="true"
-                style={{ width: 32, height: 32 }}
+                className={styles.logo}
               />
               <span>Velo</span>
             </Link>
@@ -76,33 +64,19 @@ export function Header() {
         }
       >
         {user ? (
-          <li
-            style={{
-              marginLeft: 'auto',
-              listStyle: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              paddingRight: 8,
-            }}
-          >
+          <li className={styles.accountItem}>
             <Dropdown
               trigger="click"
               position="bottomRight"
               render={
                 <Dropdown.Menu>
                   <Dropdown.Item onClick={() => setLocation('/setting/me')}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}
-                    >
+                    <div className={styles.account}>
                       <Avatar
                         src={avatarSrc ?? undefined}
                         alt=""
                         shape="circle"
-                        style={{ width: 32, height: 32 }}
+                        className={styles.avatarSmall}
                       >
                         {userInitials}
                       </Avatar>
@@ -132,7 +106,7 @@ export function Header() {
                   src={avatarSrc ?? undefined}
                   alt=""
                   shape="circle"
-                  style={{ width: 36, height: 36 }}
+                  className={styles.avatarTrigger}
                 >
                   {userInitials}
                 </Avatar>

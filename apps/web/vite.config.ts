@@ -10,7 +10,6 @@ export default defineConfig({
   plugins: [
     react(),
     semiTheming({
-      cssLayer: true,
       theme: '@semi-bot/semi-theme-velo',
       include: require.resolve('@semi-bot/semi-theme-velo/scss/local.scss'),
     }),
