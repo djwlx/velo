@@ -1,5 +1,7 @@
 import { VideoPlayer } from '@/components/video-player';
 
+import styles from './RandomVideoPlayer.module.scss';
+
 interface RandomVideoPlayerProps {
   src: string;
   name: string;
@@ -9,8 +11,8 @@ interface RandomVideoPlayerProps {
  * switching (vertical swipe / arrow keys) is handled by the feed page. */
 export function RandomVideoPlayer({ src, name }: RandomVideoPlayerProps) {
   return (
-    <div className={`random-video-player ${undefined}`}>
-      <VideoPlayer src={src} title={name} autoPlay />
+    <div className={styles.player}>
+      <VideoPlayer className={styles.player} src={src} title={name} autoPlay />
     </div>
   );
 }

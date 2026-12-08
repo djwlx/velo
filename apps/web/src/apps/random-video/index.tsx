@@ -14,6 +14,7 @@ import {
   IconRefresh,
 } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
+import clsx from 'clsx';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
@@ -28,6 +29,7 @@ import {
 
 import { RandomVideoPlayer } from './RandomVideoPlayer';
 import { isShortcutBlocked, isTouchNavigationBlocked } from './shortcuts';
+import styles from './index.module.scss';
 
 type FeedVideo = {
   id: string;
@@ -267,15 +269,25 @@ export function RandomVideoPage() {
   }, [activeVideo?.name]);
 
   return (
-    <main onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-      <button type="button" aria-label="返回首页" onClick={() => navigate('/')}>
+    <main
+      className={styles.page}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      <button
+        type="button"
+        aria-label="返回首页"
+        className={clsx(styles.controlButton, styles.backButton)}
+        onClick={() => navigate('/')}
+      >
         <IconArrowLeft aria-hidden="true" />
       </button>
 
-      <div>
+      <div className={styles.controls}>
         <button
           type="button"
           aria-label="打开115文件管理"
+          className={styles.controlButton}
           onClick={() => navigate(folderPath)}
         >
           <IconFolderOpen aria-hidden="true" />
@@ -284,6 +296,7 @@ export function RandomVideoPage() {
           <button
             type="button"
             aria-label="删除这个视频"
+            className={styles.controlButton}
             onClick={() => setDeleteOpen(true)}
           >
             <IconDelete aria-hidden="true" />
@@ -299,34 +312,35 @@ export function RandomVideoPage() {
             animate={{ y: 0 }}
             exit={{ y: direction > 0 ? '-100%' : '100%' }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
+            className={styles.stage}
           >
             <RandomVideoPlayer src={activeVideo.src} name={activeVideo.name} />
           </motion.div>
         </AnimatePresence>
       ) : (
-        <div>
+        <div className={styles.overlay}>
           {error ? (
-            <div>
-              <p>{error}</p>
-              <button type="button" onClick={() => void loadMore()}>
+            <div className={styles.statusPanel}>
+              <p className={styles.statusText}>{error}</p>
+              <button
+                type="button"
+                className={styles.retryButton}
+                onClick={() => void loadMore()}
+              >
                 <IconRefresh aria-hidden="true" />
                 重试
               </button>
             </div>
           ) : exhausted ? (
-            <p>缓存视频已全部看完</p>
+            <p className={styles.statusMuted}>缓存视频已全部看完</p>
           ) : (
-            <IconLoading
-              spin
-
-              aria-label="加载中"
-            />
+            <IconLoading spin className={styles.spinner} aria-label="加载中" />
           )}
         </div>
       )}
 
       {exhausted && activeVideo && index === videos.length - 1 ? (
-        <div>已看完缓存视频，可上滑回看</div>
+        <div className={styles.exhaustedHint}>已看完缓存视频，可上滑回看</div>
       ) : null}
 
       <Modal
