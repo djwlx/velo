@@ -18,18 +18,12 @@ import RandomPic from './apps/random-pic';
 import UserInfo from './apps/setting/user';
 import UserManagement from './apps/setting/users';
 
-
 function App() {
   const [location] = useLocation();
-
-  if (location === '/random-video' || location === '/random-pic') {
-    const FullscreenApp =
-      location === '/random-video' ? RandomVideo : RandomPic;
-    return <FullscreenApp />;
-  }
-
   return (
-    <Layout hideHeaderPaths={['/login', '/register','/random-video','/random-pic']}>
+    <Layout
+      hideHeaderPaths={['/login', '/register', '/random-video', '/random-pic']}
+    >
       <motion.div
         key={location}
         initial={{ opacity: 0, y: 8 }}

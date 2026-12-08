@@ -31,7 +31,6 @@ export default defineConfig({
       output: {
         manualChunks(id: string) {
           if (!id.includes('node_modules')) return;
-          if (id.includes('node_modules/zod/')) return 'zod';
           if (
             id.includes('node_modules/react-dom/') ||
             id.includes('node_modules/react/') ||

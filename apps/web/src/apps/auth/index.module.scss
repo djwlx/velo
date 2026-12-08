@@ -1,0 +1,123 @@
+.page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 100dvh;
+  padding: 24px;
+  background:
+    radial-gradient(
+      circle at 12% 8%,
+      rgba(var(--semi-brand-5), 0.12),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 88% 92%,
+      rgba(var(--semi-purple-5), 0.12),
+      transparent 42%
+    ),
+    var(--semi-color-bg-0);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.brandName {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--semi-color-text-0);
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  border-radius: var(--semi-border-radius-large);
+}
+
+.card :global(.semi-card-body) {
+  padding: 32px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+  color: var(--semi-color-text-0);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--semi-color-text-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+/* Chrome 自动填充会给内层 input 铺上直角背景，裁到圆角容器内。 */
+.form :global(.semi-input-wrapper) {
+  overflow: hidden;
+}
+
+.form :global(input:-webkit-autofill) {
+  border-radius: inherit;
+}
+
+.submit {
+  margin-top: 8px;
+}
+
+.switch {
+  margin: 24px 0 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--semi-color-text-2);
+}
+
+.switchLink {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--semi-color-primary);
+  text-decoration: none;
+}
+
+.switchLink:hover {
+  color: var(--semi-color-primary-hover);
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .page {
+    justify-content: flex-start;
+    padding: 16px;
+    padding-top: 40px;
+  }
+
+  .card :global(.semi-card-body) {
+    padding: 24px;
+  }
+}

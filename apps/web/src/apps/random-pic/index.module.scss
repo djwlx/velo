@@ -1,0 +1,86 @@
+.page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-color: #000;
+  color: #fff;
+  user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.image:global(.semi-image) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+.toolbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  pointer-events: none;
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar :global(.semi-button).control {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 20px;
+  pointer-events: auto;
+
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.65);
+    color: #fff;
+  }
+}
+
+.errorOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+.errorPanel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.errorText {
+  margin: 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.75);
+}

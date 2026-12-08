@@ -62,9 +62,8 @@ export function Header() {
             </Link>
           </div>
         }
-      >
-        {user ? (
-          <li className={styles.accountItem}>
+        footer={
+          user ? (
             <Dropdown
               trigger="click"
               position="bottomRight"
@@ -97,9 +96,9 @@ export function Header() {
                 </Dropdown.Menu>
               }
             >
-              <Button
-                theme="borderless"
-                type="tertiary"
+              <button
+                type="button"
+                className={styles.accountTrigger}
                 aria-label="账户菜单"
               >
                 <Avatar
@@ -110,11 +109,11 @@ export function Header() {
                 >
                   {userInitials}
                 </Avatar>
-              </Button>
+              </button>
             </Dropdown>
-          </li>
-        ) : null}
-      </Nav>
+          ) : null
+        }
+      />
       <SidebarSheet open={sidebarOpen} onOpenChange={setSidebarOpen} />
     </>
   );
