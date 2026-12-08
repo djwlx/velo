@@ -15,7 +15,7 @@ import {
 } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
-import { getFileDirectoryLocation } from '@/apps/files/utils';
+import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
 import { Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
@@ -28,7 +28,6 @@ import {
 
 import { RandomVideoPlayer } from './RandomVideoPlayer';
 import { isShortcutBlocked, isTouchNavigationBlocked } from './shortcuts';
-
 
 type FeedVideo = {
   id: string;
@@ -234,7 +233,7 @@ export function RandomVideoPage() {
   };
 
   const activeVideo = videos[index];
-  const folderPath = getFileDirectoryLocation('115', activeVideo?.pid ?? '');
+  const folderPath = getFileDirectoryLocation(activeVideo?.pid ?? '');
 
   const handleDelete = async () => {
     if (!activeVideo || deleting) return;
@@ -268,17 +267,8 @@ export function RandomVideoPage() {
   }, [activeVideo?.name]);
 
   return (
-    <main
-     
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      <button
-        type="button"
-        aria-label="返回首页"
-        onClick={() => navigate('/')}
-
-      >
+    <main onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+      <button type="button" aria-label="返回首页" onClick={() => navigate('/')}>
         <IconArrowLeft aria-hidden="true" />
       </button>
 
@@ -287,7 +277,6 @@ export function RandomVideoPage() {
           type="button"
           aria-label="打开115文件管理"
           onClick={() => navigate(folderPath)}
-         
         >
           <IconFolderOpen aria-hidden="true" />
         </button>
@@ -296,7 +285,6 @@ export function RandomVideoPage() {
             type="button"
             aria-label="删除这个视频"
             onClick={() => setDeleteOpen(true)}
-           
           >
             <IconDelete aria-hidden="true" />
           </button>
@@ -311,7 +299,6 @@ export function RandomVideoPage() {
             animate={{ y: 0 }}
             exit={{ y: direction > 0 ? '-100%' : '100%' }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
-           
           >
             <RandomVideoPlayer src={activeVideo.src} name={activeVideo.name} />
           </motion.div>
@@ -321,11 +308,7 @@ export function RandomVideoPage() {
           {error ? (
             <div>
               <p>{error}</p>
-              <button
-                type="button"
-                onClick={() => void loadMore()}
-               
-              >
+              <button type="button" onClick={() => void loadMore()}>
                 <IconRefresh aria-hidden="true" />
                 重试
               </button>
@@ -335,7 +318,7 @@ export function RandomVideoPage() {
           ) : (
             <IconLoading
               spin
-             
+
               aria-label="加载中"
             />
           )}
@@ -357,7 +340,8 @@ export function RandomVideoPage() {
         onCancel={() => setDeleteOpen(false)}
         onOk={() => void handleDelete()}
       >
-        确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从 115 网盘中移除。
+        确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从 115
+        网盘中移除。
       </Modal>
     </main>
   );

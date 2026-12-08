@@ -1,6 +1,5 @@
 import { VideoPlayer } from '@/components/video-player';
 
-
 interface RandomVideoPlayerProps {
   src: string;
   name: string;

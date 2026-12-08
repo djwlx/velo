@@ -38,7 +38,8 @@ export function CacheButton({
 
   return (
     <Button
-      theme="outline" type="tertiary"
+      theme="outline"
+      type="tertiary"
       size="small"
       disabled={cids.length === 0 || status === 'loading' || status === 'done'}
       icon={status === 'loading' ? <IconLoading spin /> : <IconServer />}

@@ -8,6 +8,7 @@ import { Button } from '@douyinfe/semi-ui';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { toast } from '@/lib/toast';
 
+import styles from './FormAvatar.module.scss';
 
 const DEFAULT_MAX_SOURCE_SIZE = 50 * 1024 * 1024;
 const CROP_SIZE = 256;
@@ -123,14 +124,15 @@ function AvatarControl({
           ref={fileInputRef}
           type="file"
           accept={accept}
-         
+
           onChange={onFileChange}
           disabled={busy}
         />
         <Button
           htmlType="button"
-          theme="borderless" type="tertiary"
-         
+          theme="borderless"
+          type="tertiary"
+
           aria-label="选择头像"
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
@@ -140,18 +142,12 @@ function AvatarControl({
               src={avatarSrc ?? undefined}
               alt=""
               shape="circle"
-              style={{ width: 96, height: 96 }}
+              className={styles.avatar}
             >
               {fallbackText.slice(0, 2).toUpperCase()}
             </Avatar>
-            <span
-              className={`${undefined} ${uploading ? undefined : ''}`}
-            >
-              {uploading ? (
-                <IconLoading spin />
-              ) : (
-                <IconEdit />
-              )}
+            <span className={`${undefined} ${uploading ? undefined : ''}`}>
+              {uploading ? <IconLoading spin /> : <IconEdit />}
             </span>
           </span>
         </Button>
@@ -204,7 +200,7 @@ function AvatarControl({
                 step="0.01"
                 value={scale}
                 aria-label="头像缩放"
-               
+
                 onChange={(event) =>
                   setScale(Number(event.currentTarget.value))
                 }
@@ -226,4 +222,5 @@ export type FormAvatarProps = AvatarControlProps & {
 };
 
 /** Semi field wrapper around the avatar uploader. */
-export const FormAvatar = AvatarField as unknown as React.ComponentType<FormAvatarProps>;
+export const FormAvatar =
+  AvatarField as unknown as React.ComponentType<FormAvatarProps>;

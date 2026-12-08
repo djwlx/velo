@@ -21,9 +21,9 @@ const entries: Array<{
   external: boolean;
 }> = [
   {
-    href: '/files',
+    href: '/115-files',
     title: '文件管理',
-    description: '浏览 115网盘和本地文件',
+    description: '浏览 115 网盘文件',
     icon: IconFolderOpen,
     tone: 'blue',
     external: false,

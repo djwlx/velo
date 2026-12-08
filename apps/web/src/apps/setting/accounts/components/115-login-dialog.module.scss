@@ -1,0 +1,41 @@
+.description {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--semi-color-text-2);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 256px;
+  text-align: center;
+}
+
+.mutedIcon {
+  font-size: 24px;
+  color: var(--semi-color-text-2);
+}
+
+.status {
+  margin: 0;
+  font-size: 14px;
+  color: var(--semi-color-text-2);
+}
+
+.qrImage {
+  width: 192px;
+  height: 192px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--semi-color-bg-0);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

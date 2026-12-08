@@ -1,6 +1,7 @@
 import { SideSheet } from '@douyinfe/semi-ui';
 
 import { Sidebar } from '../sidebar';
+import styles from './SidebarSheet.module.scss';
 
 interface SidebarSheetProps {
   open: boolean;
@@ -17,8 +18,7 @@ export function SidebarSheet(props: SidebarSheetProps) {
       placement="left"
       width={280}
       title={null}
-      bodyStyle={{ padding: 0 }}
-      headerStyle={{ padding: 0 }}
+      className={styles.sheet}
     >
       <Sidebar onNavigate={() => onOpenChange(false)} />
     </SideSheet>

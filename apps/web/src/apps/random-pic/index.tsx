@@ -8,7 +8,7 @@ import {
 } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
-import { getFileDirectoryLocation } from '@/apps/files/utils';
+import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
 import { Button, Image, Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
@@ -58,7 +58,7 @@ export function RandomPicPage() {
     }
   };
 
-  const folderPath = pic?.pid ? getFileDirectoryLocation('115', pic.pid) : null;
+  const folderPath = pic?.pid ? getFileDirectoryLocation(pic.pid) : null;
 
   return (
     <main className={styles.page}>
@@ -70,8 +70,7 @@ export function RandomPicPage() {
             alt={pic.name || '随机图片'}
             preview={false}
             className={styles.image}
-            style={{ width: '100%', height: '100%' }}
-            imgStyle={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            imgCls={styles.imageInner}
             onError={() => setStatus('error')}
           />
         ) : status === 'loading' ? (

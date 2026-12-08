@@ -3,7 +3,6 @@ import { useLocation } from 'wouter';
 
 import { Button } from '@douyinfe/semi-ui';
 
-
 export function NeedAuth() {
   const [location, navigate] = useLocation();
 
@@ -14,7 +13,11 @@ export function NeedAuth() {
         <p>请先登录后再访问</p>
       </div>
       <div>
-        <Button theme="outline" type="tertiary" onClick={() => window.history.back()}>
+        <Button
+          theme="outline"
+          type="tertiary"
+          onClick={() => window.history.back()}
+        >
           返回上一层
         </Button>
         <Button

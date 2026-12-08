@@ -102,7 +102,7 @@ test('fresh startup initializes one private key and skips completed migrations o
   ]);
   assert.equal(recordCount(directory), 3);
   if (process.platform !== 'win32') assert.equal(statSync(keyPath(directory)).mode & 0o777, 0o600);
-  for (const folder of ['uploads', 'files', 'logs'])
+  for (const folder of ['uploads', 'logs'])
     assert.ok(statSync(path.join(directory, 'data', folder)).isDirectory());
   const before = statSync(keyPath(directory));
   assert.deepEqual(initializeServer({ workingDirectory: directory }).appliedMigrations, []);
@@ -284,30 +284,24 @@ test(
 );
 
 test(
-  'only the files root can map to an external directory',
+  'data subdirectories must not be symbolic links',
   { skip: process.platform === 'win32' },
   () => {
     const target = installation();
     const external = path.join(target, 'data');
     chmodSync(external, 0o750);
     writeFileSync(path.join(external, 'keep.txt'), 'unchanged');
-    const directory = installation();
-    symlinkSync(external, path.join(directory, 'data/files'));
-    initializeServer({ workingDirectory: directory });
-    assert.equal(statSync(external).mode & 0o777, 0o750);
-    assert.equal(readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'unchanged');
     for (const folder of ['uploads', 'logs']) {
       const other = installation();
       symlinkSync(external, path.join(other, 'data', folder));
-      assert.throws(
-        () => initializeServer({ workingDirectory: other }),
-        /only files may be a symbolic link/,
-      );
+      assert.throws(() => initializeServer({ workingDirectory: other }), /without symbolic links/);
     }
     const linked = installation();
     rmSync(path.join(linked, 'data'), { recursive: true });
     symlinkSync(external, path.join(linked, 'data'));
     assert.throws(() => initializeServer({ workingDirectory: linked }), /without symbolic links/);
+    assert.equal(statSync(external).mode & 0o777, 0o750);
+    assert.equal(readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'unchanged');
   },
 );
 

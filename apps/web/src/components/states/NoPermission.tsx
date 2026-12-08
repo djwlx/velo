@@ -1,6 +1,5 @@
 import { IconAlertCircle } from '@douyinfe/semi-icons';
 
-
 export function NoPermission() {
   return (
     <main>

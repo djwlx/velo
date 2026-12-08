@@ -16,6 +16,7 @@ import { Card } from '@douyinfe/semi-ui';
 import { Skeleton } from '@douyinfe/semi-ui';
 import type { AccountProvider, AccountView } from '@/services/accounts';
 
+import styles from './account-card.module.scss';
 
 export interface AccountCardProps {
   provider: AccountProvider;
@@ -77,7 +78,7 @@ export function AccountCard({
                 src={avatarSrc ?? undefined}
                 alt={profileName || `${provider.name} 头像`}
                 shape="circle"
-                style={{ width: 44, height: 44 }}
+                className={styles.avatar}
               >
                 {initial}
               </Avatar>
@@ -96,9 +97,7 @@ export function AccountCard({
                 '尚未添加'
               )}
             </p>
-            {!loading && configured && summary ? (
-              <p>{summary}</p>
-            ) : null}
+            {!loading && configured && summary ? <p>{summary}</p> : null}
           </div>
         </div>
         {loading ? (
@@ -117,7 +116,8 @@ export function AccountCard({
           <>
             {onQrLogin ? (
               <Button
-                theme="outline" type="tertiary"
+                theme="outline"
+                type="tertiary"
                 icon={<IconQrCode />}
                 onClick={onQrLogin}
               >
@@ -125,7 +125,8 @@ export function AccountCard({
               </Button>
             ) : null}
             <Button
-              theme="outline" type="tertiary"
+              theme="outline"
+              type="tertiary"
               icon={<IconSetting />}
               onClick={onConfigure}
             >
@@ -144,7 +145,8 @@ export function AccountCard({
           <>
             {onQrLogin ? (
               <Button
-                theme="outline" type="tertiary"
+                theme="outline"
+                type="tertiary"
                 icon={<IconQrCode />}
                 onClick={onQrLogin}
               >

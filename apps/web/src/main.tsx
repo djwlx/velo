@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
 import App from './App.tsx';
 import { StrictMode } from 'react';
-import '@/styles/reset.css'
+import '@/styles/reset.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

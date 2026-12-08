@@ -12,6 +12,8 @@ import { deleteUser, listUsers } from '@/services/user';
 import type { UserSummary } from '@/services/user/types';
 import { UserFormDialog } from './components/UserFormDialog';
 
+import styles from './index.module.scss';
+
 const PAGE_SIZE = 20;
 
 function UserManagement() {
@@ -69,17 +71,15 @@ function UserManagement() {
       dataIndex: 'nickname',
       title: '用户',
       render: (_value, item) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className={styles.userCell}>
           <UserAvatar
             src={item.avatar ?? ''}
             alt={item.nickname || item.email}
             fallback={(item.nickname || item.email).slice(0, 2).toUpperCase()}
           />
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontWeight: 500 }}>{item.nickname || '-'}</span>
-            <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-              {item.email}
-            </span>
+          <div className={styles.userText}>
+            <span className={styles.name}>{item.nickname || '-'}</span>
+            <span className={styles.subtle}>{item.email}</span>
           </div>
         </div>
       ),
@@ -90,7 +90,7 @@ function UserManagement() {
       title: '角色',
       render: (_value, item) =>
         item.roles.length ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          <div className={styles.tags}>
             {item.roles.map((role) => (
               <Tag key={role.code} color="white">
                 {role.name}
@@ -116,7 +116,7 @@ function UserManagement() {
       title: '操作',
       width: 120,
       render: (_value, item) => (
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div className={styles.rowActions}>
           <Button
             theme="borderless"
             type="tertiary"
@@ -139,18 +139,9 @@ function UserManagement() {
   return (
     <main>
       <Card>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            padding: '16px 16px 0',
-          }}
-        >
-          <h3 style={{ margin: 0 }}>用户管理</h3>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className={styles.header}>
+          <h3 className={styles.title}>用户管理</h3>
+          <div className={styles.headerActions}>
             <form onSubmit={handleSearch}>
               <Input
                 value={searchInput}
@@ -198,7 +189,8 @@ function UserManagement() {
         onCancel={() => setDeleting(null)}
         onOk={() => void handleDelete()}
       >
-        确定要删除「{deleting?.nickname || deleting?.email || ''}」吗？此操作不可撤销。
+        确定要删除「{deleting?.nickname || deleting?.email || ''}
+        」吗？此操作不可撤销。
       </Modal>
     </main>
   );

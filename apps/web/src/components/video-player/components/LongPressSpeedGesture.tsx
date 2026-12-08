@@ -1,6 +1,5 @@
 import { useLongPressSpeed } from '../hooks/useLongPressSpeed';
 
-
 export function LongPressSpeedGesture() {
   const active = useLongPressSpeed();
 

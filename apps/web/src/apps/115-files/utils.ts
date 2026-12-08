@@ -7,10 +7,18 @@ export { isVideoFileName } from '@/apps/video/utils';
 
 export const ROOT_ENTRY: BreadcrumbEntry = { cid: '0', name: '115网盘' };
 
+/** 115 文件列表的路由地址，根目录不带 path 参数。 */
+export const getFileDirectoryLocation = (directory = ''): string => {
+  const query = new URLSearchParams();
+  if (directory && directory !== '0' && directory !== '/') {
+    query.set('path', directory);
+  }
+  return `/115-files${query.size ? `?${query.toString()}` : ''}`;
+};
+
 export const toBreadcrumbs = (
   path: Pan115PathItem[] | undefined
 ): BreadcrumbEntry[] => [
-  { cid: '/', name: '文件管理' },
   ROOT_ENTRY,
   ...(path ?? [])
     .filter((entry) => entry.cid !== ROOT_ENTRY.cid)

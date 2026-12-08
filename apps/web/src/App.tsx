@@ -5,9 +5,7 @@ import { Layout } from './layout';
 import { NotFound } from './components/states/NotFound';
 import { AuthPage } from './apps/auth';
 import { Home } from './apps/home';
-import FileList from './apps/files';
-import FileListLocal from './apps/files/local';
-import FileList115 from './apps/files/115';
+import FileList115 from './apps/115-files';
 import VideoPage from './apps/video';
 import Setting from './apps/setting';
 import RoleManagement from './apps/setting/roles';
@@ -34,9 +32,7 @@ function App() {
           <Route path="/" component={Home} />
           <Route path="/login" component={AuthPage} />
           <Route path="/register" component={AuthPage} />
-          <Route path="/files" component={FileList} />
-          <Route path="/files/local" component={FileListLocal} />
-          <Route path="/files/115" component={FileList115} />
+          <Route path="/115-files" component={FileList115} />
           <Route path="/video" component={VideoPage} />
           <Route path="/setting/users" component={UserManagement} />
           <Route path="/setting/dashboard" component={AdminDashboard} />

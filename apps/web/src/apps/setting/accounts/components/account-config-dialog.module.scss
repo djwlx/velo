@@ -1,0 +1,58 @@
+.description {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--semi-color-text-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.booleanField {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.booleanText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--semi-color-text-0);
+}
+
+.descriptionSmall {
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.required {
+  color: var(--semi-color-danger);
+}
+
+.fieldHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}

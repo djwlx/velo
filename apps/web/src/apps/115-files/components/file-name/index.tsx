@@ -13,7 +13,6 @@ import { Typography } from '@douyinfe/semi-ui';
 import { isVideoFileName } from '@/apps/video/utils';
 import clsx from 'clsx';
 
-
 const IMAGE_EXTENSIONS = new Set([
   'jpg',
   'jpeg',
@@ -132,24 +131,24 @@ export function FileName({
   iconClassName,
 }: FileNameProps) {
   const Icon = isDirectory ? IconFolder : getFileIcon(name);
-  const content = (
-    <span>
-      <Icon className={clsx(iconClassName)} />
-      <Typography.Text ellipsis={{ showTooltip: true }}>
-        {name}
-      </Typography.Text>
-    </span>
-  );
-
-  if (!onActivate) return content;
-
   return (
-    <button
-      type="button"
+    <Typography.Text
+      link={
+        onActivate
+          ? {
+              href: '#',
+              onClick: (event) => {
+                event.preventDefault();
+                onActivate();
+              },
+            }
+          : false
+      }
+      icon={<Icon className={clsx(iconClassName)} />}
+      ellipsis={{ showTooltip: true }}
       className={clsx(className)}
-      onClick={onActivate}
     >
-      {content}
-    </button>
+      {name}
+    </Typography.Text>
   );
 }

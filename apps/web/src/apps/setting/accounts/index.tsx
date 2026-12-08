@@ -17,7 +17,6 @@ import { Account115LoginDialog } from './components/115-login-dialog';
 import { AccountCard } from './components/account-card';
 import { AccountConfigDialog } from './components/account-config-dialog';
 
-
 const PROVIDER_ICONS: Record<string, SemiIconComponent> = {
   '115': IconCloud,
 };

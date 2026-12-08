@@ -13,7 +13,6 @@ import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { withAuth } from '@/components/permission';
 import { getAdminDashboardStats } from '@/services/dashboard';
 
-
 echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 type DailyAccess = Array<{ date: string; count: number }>;
@@ -76,9 +75,7 @@ function AccessChart({
     };
   }, [ariaLabel, color, data, seriesName]);
 
-  return (
-    <div ref={containerRef} aria-label={ariaLabel} />
-  );
+  return <div ref={containerRef} aria-label={ariaLabel} />;
 }
 
 function AccessChartCard({
@@ -152,9 +149,7 @@ function CachedFileCard({
           <div>
             <div>{icon}</div>
             <div>
-              <div>
-                {value.toLocaleString()}
-              </div>
+              <div>{value.toLocaleString()}</div>
               <div>{unit}</div>
             </div>
           </div>
@@ -175,12 +170,11 @@ function AdminDashboardPage() {
       <header>
         <div>
           <h1>管理仪表盘</h1>
-          <p>
-            查看随机图片、随机视频的访问量和缓存情况。
-          </p>
+          <p>查看随机图片、随机视频的访问量和缓存情况。</p>
         </div>
         <Button
-          theme="outline" type="tertiary"
+          theme="outline"
+          type="tertiary"
           icon={<IconRefresh spin={loading} />}
           disabled={loading}
           onClick={() => void refetch()}
@@ -189,11 +183,7 @@ function AdminDashboardPage() {
         </Button>
       </header>
 
-      {error ? (
-        <div role="alert">
-          仪表盘数据加载失败，请刷新重试。
-        </div>
-      ) : null}
+      {error ? <div role="alert">仪表盘数据加载失败，请刷新重试。</div> : null}
 
       <section>
         <AccessChartCard

@@ -3,7 +3,6 @@ import '@videojs/react/video/skin.css';
 import { PlayerSession } from './components/PlayerSession';
 import type { VideoPlayerProps } from './types';
 
-
 export function VideoPlayer({
   className,
   autoPlay = false,

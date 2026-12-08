@@ -1,4 +1,4 @@
-import { chmodSync, lstatSync, mkdirSync, statSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,16 +31,14 @@ export function initializeServer(
   if (!lstatSync(dataDirectory).isDirectory()) {
     throw new MigrationError('Server data directory must be a directory, without symbolic links.');
   }
-  for (const directory of ['uploads', 'files', 'logs']) {
+  for (const directory of ['uploads', 'logs']) {
     const target = path.join(dataDirectory, directory);
     if (!lstatSync(target, { throwIfNoEntry: false })) {
       mkdirSync(target, { recursive: true, mode: 0o700 });
     }
-    // The operator may map the file browser's root to another directory.
-    const metadata = directory === 'files' ? statSync(target) : lstatSync(target);
-    if (!metadata.isDirectory()) {
+    if (!lstatSync(target).isDirectory()) {
       throw new MigrationError(
-        'Server data subdirectories must be directories; only files may be a symbolic link.',
+        'Server data subdirectories must be directories, without symbolic links.',
       );
     }
   }

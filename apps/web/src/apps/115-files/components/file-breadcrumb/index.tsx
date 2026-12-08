@@ -1,6 +1,8 @@
 import { Breadcrumb, Button } from '@douyinfe/semi-ui';
 import { IconRefresh } from '@douyinfe/semi-icons';
-import type { FileListPathEntry } from '@/apps/files/useFileList';
+import type { FileListPathEntry } from '@/apps/115-files/hooks/useFileList';
+
+import styles from './index.module.scss';
 
 export interface FileBreadcrumbProps {
   items: FileListPathEntry[];
@@ -16,21 +18,15 @@ export function FileBreadcrumb({
   loading = false,
 }: FileBreadcrumbProps) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 16,
-        padding: '12px 16px',
-        borderBottom: '1px solid var(--semi-color-border)',
-      }}
-    >
-      <Breadcrumb aria-label="文件路径" showTooltip>
+    <div className={styles.bar}>
+      <Breadcrumb
+        compact={false}
+        aria-label="文件路径"
+        className={styles.breadcrumb}
+      >
         {items.map((entry, index) => (
           <Breadcrumb.Item
-            key={`${entry.cid}-${index}`}
-            active={index === items.length - 1}
+            key={entry.cid}
             onClick={() => onNavigate?.(entry, index)}
           >
             {entry.name}

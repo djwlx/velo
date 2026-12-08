@@ -12,6 +12,8 @@ import type { RoleDetail } from '@/services/role/types';
 import { RoleFormDialog } from './components/RoleFormDialog';
 import { ADMIN_ROLE } from './types';
 
+import styles from './index.module.scss';
+
 function RoleManagement() {
   const { data, loading, refetch } = useRequestQuery(listRoles);
   const { data: permissionsData } = useRequestQuery(listPermissions);
@@ -53,11 +55,9 @@ function RoleManagement() {
       dataIndex: 'name',
       title: '角色',
       render: (_value, item) => (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontWeight: 500 }}>{item.name}</span>
-          <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
-            {item.code}
-          </span>
+        <div className={styles.userCell}>
+          <span className={styles.name}>{item.name}</span>
+          <span className={styles.subtle}>{item.code}</span>
         </div>
       ),
     },
@@ -69,7 +69,7 @@ function RoleManagement() {
         item.permissionCodes.length === 0 ? (
           <span>-</span>
         ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          <div className={styles.tags}>
             {item.permissionCodes.map((code) => (
               <Tag key={code} color="white">
                 {permissionNames.get(code) ?? code}
@@ -92,7 +92,7 @@ function RoleManagement() {
         item.code === ADMIN_ROLE ? (
           <Tag color="white">内置</Tag>
         ) : (
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div className={styles.rowActions}>
             <Button
               theme="borderless"
               type="tertiary"
@@ -115,16 +115,8 @@ function RoleManagement() {
   return (
     <main>
       <Card>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            padding: '16px 16px 0',
-          }}
-        >
-          <h3 style={{ margin: 0 }}>角色管理</h3>
+        <div className={styles.header}>
+          <h3 className={styles.title}>角色管理</h3>
           <Button icon={<IconPlus />} onClick={openCreate}>
             新增角色
           </Button>

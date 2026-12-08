@@ -17,6 +17,8 @@ import type { UpdateUserPayload } from '@/services/user/types';
 
 import type { UserFormValues } from '../types';
 
+import styles from './UserFormDialog.module.scss';
+
 const STATUS_OPTIONS = [
   { label: '启用', value: 'active' },
   { label: '禁用', value: 'disabled' },
@@ -179,10 +181,11 @@ export function UserFormDialog({
             label: `${role.name} (${role.code})`,
           }))}
         />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+        <div className={styles.actions}>
           <Button
             htmlType="button"
-            theme="outline" type="tertiary"
+            theme="outline"
+            type="tertiary"
             onClick={() => onOpenChange(false)}
           >
             取消

@@ -14,6 +14,8 @@ import type { RoleDetail, UpdateRolePayload } from '@/services/role/types';
 
 import { ADMIN_ROLE, type RoleFormValues } from '../types';
 
+import styles from './RoleFormDialog.module.scss';
+
 interface RoleFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -115,10 +117,11 @@ export function RoleFormDialog({
             disabled: isAdmin,
           }))}
         />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+        <div className={styles.actions}>
           <Button
             htmlType="button"
-            theme="outline" type="tertiary"
+            theme="outline"
+            type="tertiary"
             onClick={() => onOpenChange(false)}
           >
             取消

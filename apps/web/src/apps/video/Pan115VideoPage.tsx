@@ -6,7 +6,6 @@ import { withAuth } from '@/components/permission';
 import { Card } from '@douyinfe/semi-ui';
 import { getVideoStreamUrl } from '@/services/pan115';
 
-
 function Pan115VideoPage() {
   const [searchParams] = useSearchParams();
 

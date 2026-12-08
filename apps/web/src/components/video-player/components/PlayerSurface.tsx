@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { useCallback, type SyntheticEvent } from 'react';
 import { Video, VideoSkin } from '@videojs/react/video';
 
@@ -6,10 +6,7 @@ import { useOrientationVideoPlayer } from '../create-player';
 import type { VideoPlayerProps } from '../types';
 import { LongPressSpeedGesture } from './LongPressSpeedGesture';
 
-const surfaceStyle = {
-  '--media-object-fit': 'contain',
-  '--media-object-position': 'center',
-} as CSSProperties;
+import styles from './PlayerSurface.module.scss';
 
 export function PlayerSurface({
   src,
@@ -42,9 +39,9 @@ export function PlayerSurface({
   );
 
   return (
-    <VideoSkin style={surfaceStyle}>
+    <VideoSkin className={styles.surface}>
       <Video
-        style={{ visibility: started ? 'visible' : 'hidden' }}
+        className={started ? undefined : styles.videoHidden}
         autoPlay={autoPlay}
         onLoadedMetadata={handleLoadedMetadata}
         onPlay={shouldAutoFullScreen ? handlePlay : undefined}

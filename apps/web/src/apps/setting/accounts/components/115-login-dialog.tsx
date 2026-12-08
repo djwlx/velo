@@ -6,6 +6,8 @@ import { Button } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import { poll115QrLogin, start115QrLogin } from '@/services/pan115';
 
+import styles from './115-login-dialog.module.scss';
+
 type QrStatus = 'waiting' | 'scanned' | 'authorized' | 'expired' | 'failed';
 
 interface QrLoginView {
@@ -111,29 +113,29 @@ export function Account115LoginDialog({
       onCancel={() => handleOpenChange(false)}
       footer={null}
     >
-      <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--semi-color-text-2)' }}>使用 115 App 扫描二维码并确认登录。</p>
+      <p className={styles.description}>使用 115 App 扫描二维码并确认登录。</p>
 
-      <div style={{ display: 'flex', minHeight: 256, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
+      <div className={styles.body}>
         {starting ? (
           <>
-            <IconLoading spin style={{ fontSize: 24, color: 'var(--semi-color-text-2)' }} />
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--semi-color-text-2)' }}>正在生成二维码…</p>
+            <IconLoading spin className={styles.mutedIcon} />
+            <p className={styles.status}>正在生成二维码…</p>
           </>
         ) : qrLogin ? (
           <>
             <img
               src={qrLogin.imageDataUrl}
               alt="115 网盘登录二维码"
-              style={{ width: 192, height: 192, borderRadius: 6, background: 'var(--semi-color-bg-0)', padding: 8 }}
+              className={styles.qrImage}
             />
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--semi-color-text-2)' }} aria-live="polite">
+            <p className={styles.status} aria-live="polite">
               {statusText[qrStatus]}
             </p>
           </>
         ) : (
           <>
-            <IconCloud style={{ fontSize: 24, color: 'var(--semi-color-text-2)' }} />
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--semi-color-text-2)' }} aria-live="polite">
+            <IconCloud className={styles.mutedIcon} />
+            <p className={styles.status} aria-live="polite">
               {statusText[qrStatus]}
             </p>
           </>
@@ -141,7 +143,7 @@ export function Account115LoginDialog({
       </div>
 
       {qrStatus === 'expired' || qrStatus === 'failed' ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+        <div className={styles.actions}>
           <Button
             icon={<IconRefresh />}
             onClick={() => void handleStartLogin()}

@@ -6,6 +6,8 @@ import { toast } from '@/lib/toast';
 import type { AccountProvider, AccountView } from '@/services/accounts';
 import { saveAccount } from '@/services/accounts';
 
+import styles from './account-config-dialog.module.scss';
+
 type FieldValue = string | boolean;
 type FormValues = Record<string, FieldValue>;
 
@@ -110,17 +112,15 @@ export function AccountConfigDialog({
       centered
       width={520}
       title={
-        account?.configured
-          ? `设置 ${provider.name}`
-          : `添加 ${provider.name}`
+        account?.configured ? `设置 ${provider.name}` : `添加 ${provider.name}`
       }
       onCancel={() => onOpenChange(false)}
       footer={null}
     >
-      <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--semi-color-text-2)' }}>{provider.description}</p>
+      <p className={styles.description}>{provider.description}</p>
 
       <form
-        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        className={styles.form}
         onSubmit={(event) => void handleSubmit(event)}
       >
         {provider.fields.map((field) => {
@@ -129,17 +129,17 @@ export function AccountConfigDialog({
 
           if (field.type === 'boolean') {
             return (
-              <div key={field.key} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+              <div key={field.key} className={styles.booleanField}>
                 <Checkbox
                   checked={Boolean(values[field.key])}
                   onChange={(event) =>
                     updateValue(field.key, Boolean(event.target.checked))
                   }
                 />
-                <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                  <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--semi-color-text-0)' }}>{field.label}</span>
+                <span className={styles.booleanText}>
+                  <span className={styles.label}>{field.label}</span>
                   {field.description ? (
-                    <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
+                    <span className={styles.descriptionSmall}>
                       {field.description}
                     </span>
                   ) : null}
@@ -149,14 +149,14 @@ export function AccountConfigDialog({
           }
 
           return (
-            <div key={field.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div key={field.key} className={styles.field}>
               <label
                 htmlFor={`account-field-${field.key}`}
-                style={{ fontSize: 14, fontWeight: 500, color: 'var(--semi-color-text-0)' }}
+                className={styles.label}
               >
                 {field.label}
                 {field.required ? (
-                  <span style={{ color: 'var(--semi-color-danger)' }}> *</span>
+                  <span className={styles.required}> *</span>
                 ) : null}
               </label>
               <Input
@@ -175,16 +175,17 @@ export function AccountConfigDialog({
                 onChange={(value) => updateValue(field.key, value)}
               />
               {field.description ? (
-                <p style={{ margin: 0, fontSize: 12, color: 'var(--semi-color-text-2)' }}>{field.description}</p>
+                <p className={styles.fieldHint}>{field.description}</p>
               ) : null}
             </div>
           );
         })}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+        <div className={styles.actions}>
           <Button
             htmlType="button"
-            theme="outline" type="tertiary"
+            theme="outline"
+            type="tertiary"
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >

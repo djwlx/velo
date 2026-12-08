@@ -71,33 +71,14 @@ backup. Automatic down migrations are not provided.
 
 ## Server files
 
-The file manager reads `data/files` relative to the server working directory.
-In Docker this is `/app/data/files`, inside the existing `/app/data` volume.
-Place files and subdirectories there; an absent or empty directory returns an empty list.
-The operator may make `data/files` a symbolic link to the directory to browse.
-Startup resolves that root without changing the target directory's permissions.
-For Docker, bind-mount the target directory into `/app/data/files` instead of
-using a host-only symbolic link whose target is absent inside the container.
-Uploaded avatars remain in `data/uploads` and are separate from the file manager.
+Uploaded avatars are stored in `data/uploads` relative to the server working
+directory. In Docker this is `/app/data/uploads`, inside the existing
+`/app/data` volume.
 
-All file manager endpoints require login. Local listing and content additionally
-require `module:files`; administrators receive this permission automatically,
-and other roles can be granted it in role settings.
+All file endpoints require login. `POST /api/files/upload` requires
+`file:write`, and `GET /api/files/:id` serves an uploaded file to its owner or
+an administrator.
 
-- `GET /api/files`: virtual root containing `115 网盘` and `本地文件`.
-- `GET /api/files/local?path=&page=1&pageSize=50`: a local directory, with files,
-  subdirectories, sizes, modification times, pagination, and breadcrumbs.
-- Local video pages use `/video?type=local&path=<relative-path>`.
-- `GET /api/files/local/content?path=folder/video.mp4`: stream a file, supporting
-  single byte ranges for video seeking; `HEAD` returns metadata only.
-- Add `download=1` to the content endpoint to force a download.
-
-Paths are relative to the canonical local files root. Traversal and symbolic
-links beneath that root are rejected, including links back into the same root.
-Supported media can be previewed; other file types are downloaded as attachments.
-No endpoint writes to or deletes files in this directory.
-
-The obsolete local-file mapping table is removed by the latest database migration.
 Startup applies database and application migrations automatically.
 
 ## Permissions
