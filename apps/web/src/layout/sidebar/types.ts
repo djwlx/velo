@@ -1,9 +1,9 @@
-import type { LucideIcon } from 'lucide-react';
+import type { SemiIconComponent } from '@/lib/semi-icon';
 
 export interface SidebarSectionItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: SemiIconComponent;
 }
 
 export interface SidebarSection {

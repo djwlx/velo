@@ -1,18 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { Checkbox, Input, Modal } from '@douyinfe/semi-ui';
 
-import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { toast } from '@/components/ui/toast';
+import { Button } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import type { AccountProvider, AccountView } from '@/services/accounts';
 import { saveAccount } from '@/services/accounts';
 
@@ -115,110 +105,96 @@ export function AccountConfigDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {account?.configured
-              ? `设置 ${provider.name}`
-              : `添加 ${provider.name}`}
-          </DialogTitle>
-          <DialogDescription>{provider.description}</DialogDescription>
-        </DialogHeader>
+    <Modal
+      visible={open}
+      centered
+      width={520}
+      title={
+        account?.configured
+          ? `设置 ${provider.name}`
+          : `添加 ${provider.name}`
+      }
+      onCancel={() => onOpenChange(false)}
+      footer={null}
+    >
+      <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--semi-color-text-2)' }}>{provider.description}</p>
 
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => void handleSubmit(event)}
-        >
-          {provider.fields.map((field) => {
-            const configuredSecret =
-              field.secret && account?.configuredFields.includes(field.key);
+      <form
+        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        onSubmit={(event) => void handleSubmit(event)}
+      >
+        {provider.fields.map((field) => {
+          const configuredSecret =
+            field.secret && account?.configuredFields.includes(field.key);
 
-            if (field.type === 'boolean') {
-              return (
-                <label
-                  key={field.key}
-                  className="flex items-start gap-3 rounded-lg border p-3"
-                >
-                  <Checkbox
-                    checked={Boolean(values[field.key])}
-                    onCheckedChange={(checked) =>
-                      updateValue(field.key, Boolean(checked))
-                    }
-                  />
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="text-sm font-medium">{field.label}</span>
-                    {field.description ? (
-                      <span className="text-xs text-muted-foreground">
-                        {field.description}
-                      </span>
-                    ) : null}
-                  </span>
-                </label>
-              );
-            }
-
+          if (field.type === 'boolean') {
             return (
-              <div key={field.key} className="flex flex-col gap-1.5">
-                <label
-                  className="text-sm font-medium"
-                  htmlFor={`account-field-${field.key}`}
-                >
-                  {field.label}
-                  {field.required ? (
-                    <span className="text-destructive"> *</span>
-                  ) : null}
-                </label>
-                <Input
-                  id={`account-field-${field.key}`}
-                  type={
-                    field.type === 'password'
-                      ? 'password'
-                      : field.type === 'number'
-                        ? 'number'
-                        : 'text'
-                  }
-                  value={String(values[field.key] ?? '')}
-                  placeholder={
-                    configuredSecret
-                      ? '已配置，留空保持不变'
-                      : field.placeholder
-                  }
+              <div key={field.key} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                <Checkbox
+                  checked={Boolean(values[field.key])}
                   onChange={(event) =>
-                    updateValue(field.key, event.target.value)
+                    updateValue(field.key, Boolean(event.target.checked))
                   }
-                  required={field.required && !configuredSecret}
                 />
-                {field.description ? (
-                  <p className="text-xs text-muted-foreground">
-                    {field.description}
-                  </p>
-                ) : null}
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                  <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--semi-color-text-0)' }}>{field.label}</span>
+                  {field.description ? (
+                    <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
+                      {field.description}
+                    </span>
+                  ) : null}
+                </span>
               </div>
             );
-          })}
+          }
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={saving}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? (
-                <LoaderCircle
-                  className="animate-spin"
-                  data-icon="inline-start"
-                />
+          return (
+            <div key={field.key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label
+                htmlFor={`account-field-${field.key}`}
+                style={{ fontSize: 14, fontWeight: 500, color: 'var(--semi-color-text-0)' }}
+              >
+                {field.label}
+                {field.required ? (
+                  <span style={{ color: 'var(--semi-color-danger)' }}> *</span>
+                ) : null}
+              </label>
+              <Input
+                id={`account-field-${field.key}`}
+                type={
+                  field.type === 'password'
+                    ? 'password'
+                    : field.type === 'number'
+                      ? 'number'
+                      : 'text'
+                }
+                value={String(values[field.key] ?? '')}
+                placeholder={
+                  configuredSecret ? '已配置，留空保持不变' : field.placeholder
+                }
+                onChange={(value) => updateValue(field.key, value)}
+              />
+              {field.description ? (
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--semi-color-text-2)' }}>{field.description}</p>
               ) : null}
-              保存
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            </div>
+          );
+        })}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+          <Button
+            htmlType="button"
+            theme="outline" type="tertiary"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+          >
+            取消
+          </Button>
+          <Button htmlType="submit" disabled={saving} loading={saving}>
+            保存
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

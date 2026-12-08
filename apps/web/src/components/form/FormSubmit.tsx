@@ -1,29 +1,17 @@
-import * as React from 'react';
-import { useFormContext } from 'react-hook-form';
+import type { ComponentProps, ReactNode } from 'react';
+import Button from '@douyinfe/semi-ui/lib/es/button';
 
-import { Button } from '@/components/ui/button';
-
-export interface FormSubmitProps extends React.ComponentProps<typeof Button> {
-  pendingLabel?: React.ReactNode;
-}
+export type FormSubmitProps = NonNullable<ComponentProps<typeof Button>>;
 
 export function FormSubmit({
-  children,
-  pendingLabel,
-  disabled,
+  children = '保存',
+  theme = 'solid',
+  type = 'primary',
   ...props
-}: FormSubmitProps) {
-  const { formState } = useFormContext();
-
+}: FormSubmitProps & { children?: ReactNode }) {
   return (
-    <Button
-      type="submit"
-      disabled={disabled || formState.isSubmitting}
-      {...props}
-    >
-      {formState.isSubmitting
-        ? (pendingLabel ?? '保存中…')
-        : (children ?? '保存')}
+    <Button htmlType="submit" theme={theme} type={type} {...props}>
+      {children}
     </Button>
   );
 }

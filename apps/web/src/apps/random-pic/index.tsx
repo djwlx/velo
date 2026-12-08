@@ -7,24 +7,21 @@ import {
   type PointerEvent as ReactPointerEvent,
   type SyntheticEvent,
 } from 'react';
-import { ArrowLeft, FolderOpen, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  IconArrowLeft,
+  IconDelete,
+  IconFolderOpen,
+  IconRefresh,
+} from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/files/utils';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/toast';
+
+import { Button, Modal } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import { delete115Files, getRandomPic } from '@/services/pan115';
 import type { RandomPicInfo } from '@/services/pan115';
+
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 6;
@@ -384,9 +381,9 @@ export function RandomPicPage() {
   const folderPath = pic?.pid ? getFileDirectoryLocation('115', pic.pid) : null;
 
   return (
-    <main className="fixed inset-0 h-dvh w-screen touch-none select-none overflow-hidden overscroll-none bg-black text-white">
+    <main>
       <div
-        className="absolute inset-0 flex touch-none items-center justify-center overflow-hidden"
+       
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
@@ -405,92 +402,81 @@ export function RandomPicPage() {
             referrerPolicy="no-referrer"
             onLoad={handleImageLoad}
             onError={() => setStatus('error')}
-            className="h-full w-full max-w-none select-none object-contain will-change-transform"
+           
           />
         ) : null}
       </div>
 
       {status === 'error' ? (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-black/70">
-          <div className="flex flex-col items-center gap-4">
-            <p className="text-sm text-white/75">图片加载失败</p>
-            <Button variant="secondary" onClick={() => void loadRandomPic()}>
-              <RefreshCw data-icon="inline-start" />
+        <div>
+          <div>
+            <p>图片加载失败</p>
+            <Button
+              theme="light" type="tertiary"
+              icon={<IconRefresh />}
+              onClick={() => void loadRandomPic()}
+            >
               重新加载
             </Button>
           </div>
         </div>
       ) : null}
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 p-3">
+      <div>
         <Button
-          variant="ghost"
-          size="icon-lg"
-          className="pointer-events-auto bg-black/40 text-white hover:bg-black/60 hover:text-white"
+          theme="borderless" type="tertiary"
+         
           onClick={() => navigate('/')}
           aria-label="返回"
         >
-          <ArrowLeft />
+          <IconArrowLeft />
         </Button>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div>
           {folderPath ? (
             <Button
-              variant="ghost"
-              size="icon-lg"
-              className="bg-black/40 text-white hover:bg-black/60 hover:text-white"
+              theme="borderless" type="tertiary"
+             
               onClick={() => navigate(folderPath)}
               aria-label="打开所在文件夹"
             >
-              <FolderOpen />
+              <IconFolderOpen />
             </Button>
           ) : null}
           {pic ? (
             <Button
-              variant="ghost"
-              size="icon-lg"
-              className="bg-black/40 text-white hover:bg-black/60 hover:text-white"
+              theme="borderless" type="tertiary"
+             
               onClick={() => setDeleteOpen(true)}
               aria-label="删除这张图片"
             >
-              <Trash2 />
+              <IconDelete />
             </Button>
           ) : null}
           <Button
-            variant="ghost"
-            size="icon-lg"
-            className="bg-black/40 text-white hover:bg-black/60 hover:text-white"
+            theme="borderless" type="tertiary"
+           
             onClick={() => void loadRandomPic()}
             aria-label={status === 'loading' ? '加载中' : '换一张'}
           >
-            <RefreshCw
-              className={status === 'loading' ? 'animate-spin' : undefined}
-            />
+            <IconRefresh spin={status === 'loading'} />
           </Button>
         </div>
       </div>
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除图片</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除「{pic?.name || '这张图片'}」吗？删除后将从 115
-              网盘中移除。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleDelete()}
-            >
-              {deleting ? '删除中…' : '删除'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Modal
+        visible={deleteOpen}
+        title="删除图片"
+        centered
+        okText="删除"
+        cancelText="取消"
+        confirmLoading={deleting}
+        okButtonProps={{ type: 'danger' }}
+        onCancel={() => setDeleteOpen(false)}
+        onOk={() => void handleDelete()}
+      >
+        确定要删除「{pic?.name || '这张图片'}」吗？删除后将从 115 网盘中移除。
+      </Modal>
     </main>
   );
 }

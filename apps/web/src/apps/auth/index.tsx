@@ -1,19 +1,13 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
 import { Link, Redirect, useLocation, useSearchParams } from 'wouter';
 
 import { Form, FormInput, FormSubmit } from '@/components/form';
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { toast } from '@/components/ui/toast';
+import { Card } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import { useUser } from '@/stores/user';
 
-import { authSchema, type AuthFormValues } from './types';
+import type { AuthFormValues } from './types';
+
+const INITIAL_VALUES: AuthFormValues = { email: '', password: '' };
 
 export function AuthPage() {
   const [location, navigate] = useLocation();
@@ -32,10 +26,6 @@ export function AuthPage() {
   const authSwitchHref = `${isRegister ? '/login' : '/register'}${
     redirectParam ? `?redirect=${encodeURIComponent(redirectParam)}` : ''
   }`;
-  const form = useForm<AuthFormValues>({
-    resolver: zodResolver(authSchema),
-    defaultValues: { email: '', password: '' },
-  });
 
   if (user) return <Redirect to={redirectTo} />;
 
@@ -50,41 +40,58 @@ export function AuthPage() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-muted/30 p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>{isRegister ? '注册' : '登录'}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Form form={form} onSubmit={onSubmit}>
+    <main>
+      <Card>
+        <div>
+          <h3>{isRegister ? '注册' : '登录'}</h3>
+        </div>
+        <div>
+          <Form initValues={INITIAL_VALUES} onSubmit={onSubmit}>
             <FormInput
-              control={form.control}
-              name="email"
+              field="email"
               label="邮箱"
               type="email"
               autoComplete="email"
+              required
+              rules={[
+                { type: 'email', message: '请输入有效的邮箱' },
+                {
+                  type: 'string',
+                  max: 320,
+                  message: '邮箱长度不能超过 320 个字符',
+                },
+              ]}
             />
             <FormInput
-              control={form.control}
-              name="password"
+              field="password"
               label="密码"
               type="password"
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              autoComplete={
+                isRegister ? 'new-password' : 'current-password'
+              }
+              required
+              rules={[
+                {
+                  type: 'string',
+                  min: 4,
+                  message: '密码长度需要在 4 到 256 个字符之间',
+                },
+                {
+                  type: 'string',
+                  max: 256,
+                  message: '密码长度需要在 4 到 256 个字符之间',
+                },
+              ]}
             />
-            <FormSubmit pendingLabel="提交中…">
-              {isRegister ? '注册' : '登录'}
-            </FormSubmit>
+            <FormSubmit>{isRegister ? '注册' : '登录'}</FormSubmit>
           </Form>
-        </CardContent>
-        <CardFooter className="justify-center text-sm text-muted-foreground">
+        </div>
+        <div>
           {isRegister ? '已有账号？' : '还没有账号？'}
-          <Link
-            className="ml-1 text-primary hover:underline"
-            href={authSwitchHref}
-          >
+          <Link href={authSwitchHref}>
             {isRegister ? '去登录' : '去注册'}
           </Link>
-        </CardFooter>
+        </div>
       </Card>
     </main>
   );

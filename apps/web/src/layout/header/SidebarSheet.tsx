@@ -1,4 +1,5 @@
-import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { SideSheet } from '@douyinfe/semi-ui';
+
 import { Sidebar } from '../sidebar';
 
 interface SidebarSheetProps {
@@ -8,11 +9,18 @@ interface SidebarSheetProps {
 
 export function SidebarSheet(props: SidebarSheetProps) {
   const { open, onOpenChange } = props;
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="pt-6" side="left">
-        <Sidebar onNavigate={() => onOpenChange(false)} />
-      </SheetContent>
-    </Sheet>
+    <SideSheet
+      visible={open}
+      onCancel={() => onOpenChange(false)}
+      placement="left"
+      width={280}
+      title={null}
+      bodyStyle={{ padding: 0 }}
+      headerStyle={{ padding: 0 }}
+    >
+      <Sidebar onNavigate={() => onOpenChange(false)} />
+    </SideSheet>
   );
 }

@@ -1,23 +1,11 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { IconDelete, IconEdit, IconPlus } from '@douyinfe/semi-icons';
+import { Button, Card, Modal, Table, Tag } from '@douyinfe/semi-ui';
+import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useState } from 'react';
 
-import { ProTable, type ProTableColumn } from '@/components/pro-table';
 import { withAuth } from '@/components/permission';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { toast } from '@/components/ui/toast';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
+import { toast } from '@/lib/toast';
 import { listPermissions } from '@/services/permission';
 import { deleteRole, listRoles } from '@/services/role';
 import type { RoleDetail } from '@/services/role/types';
@@ -59,86 +47,95 @@ function RoleManagement() {
     void refetch();
   };
 
-  const columns: ProTableColumn<RoleDetail>[] = [
+  const columns: ColumnProps<RoleDetail>[] = [
     {
       key: 'name',
+      dataIndex: 'name',
       title: '角色',
       render: (_value, item) => (
-        <div className="flex flex-col">
-          <span className="font-medium">{item.name}</span>
-          <span className="text-xs text-muted-foreground">{item.code}</span>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontWeight: 500 }}>{item.name}</span>
+          <span style={{ fontSize: 12, color: 'var(--semi-color-text-2)' }}>
+            {item.code}
+          </span>
         </div>
       ),
     },
     {
       key: 'permissionCodes',
+      dataIndex: 'permissionCodes',
       title: '权限',
       render: (_value, item) =>
         item.permissionCodes.length === 0 ? (
-          <span className="text-muted-foreground">-</span>
+          <span>-</span>
         ) : (
-          <div className="flex flex-wrap gap-1">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {item.permissionCodes.map((code) => (
-              <Badge key={code} variant="outline">
+              <Tag key={code} color="white">
                 {permissionNames.get(code) ?? code}
-              </Badge>
+              </Tag>
             ))}
           </div>
         ),
     },
     {
       key: 'userCount',
+      dataIndex: 'userCount',
       title: '用户数',
-      className: 'w-20',
-      render: (_value, item) => item.userCount,
+      width: 100,
     },
     {
       key: 'actions',
       title: '操作',
-      className: 'w-24',
+      width: 120,
       render: (_value, item) =>
         item.code === ADMIN_ROLE ? (
-          <div className="flex items-center gap-1">
-            <Badge variant="outline">内置</Badge>
-          </div>
+          <Tag color="white">内置</Tag>
         ) : (
-          <div className="flex items-center gap-1">
+          <div style={{ display: 'flex', gap: 4 }}>
             <Button
-              variant="ghost"
-              size="icon-sm"
+              theme="borderless"
+              type="tertiary"
+              icon={<IconEdit />}
               aria-label="编辑"
               onClick={() => openEdit(item)}
-            >
-              <Pencil />
-            </Button>
+            />
             <Button
-              variant="ghost"
-              size="icon-sm"
+              theme="borderless"
+              type="tertiary"
+              icon={<IconDelete />}
               aria-label="删除"
               onClick={() => setDeleting(item)}
-            >
-              <Trash2 />
-            </Button>
+            />
           </div>
         ),
     },
   ];
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col px-4 py-6">
-      <Card className="gap-0">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-4">
-          <CardTitle>角色管理</CardTitle>
-          <Button onClick={openCreate}>
-            <Plus data-icon="inline-start" />
+    <main>
+      <Card>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '16px 16px 0',
+          }}
+        >
+          <h3 style={{ margin: 0 }}>角色管理</h3>
+          <Button icon={<IconPlus />} onClick={openCreate}>
             新增角色
           </Button>
-        </CardHeader>
-        <ProTable
+        </div>
+        <Table<RoleDetail>
+          bordered={false}
+          dataSource={roles}
           columns={columns}
-          items={roles}
           rowKey="id"
-          isLoading={loading}
+          loading={loading}
+          pagination={false}
         />
       </Card>
 
@@ -151,30 +148,18 @@ function RoleManagement() {
         onSaved={() => void refetch()}
       />
 
-      <AlertDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
+      <Modal
+        visible={deleting !== null}
+        title="删除角色"
+        centered
+        okText="删除"
+        cancelText="取消"
+        okButtonProps={{ type: 'danger' }}
+        onCancel={() => setDeleting(null)}
+        onOk={() => void handleDelete()}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除角色</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除「{deleting?.name}」吗？此操作不可撤销。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => void handleDelete()}
-            >
-              删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        确定要删除「{deleting?.name ?? ''}」吗？此操作不可撤销。
+      </Modal>
     </main>
   );
 }

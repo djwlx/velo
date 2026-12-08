@@ -1,27 +1,13 @@
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import AvatarEditor, { type AvatarEditorRef } from 'react-avatar-editor';
-import { LoaderCircle, Pencil } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
-import {
-  type Control,
-  type FieldPathByValue,
-  type FieldPathValue,
-  type FieldValues,
-  type UseFormSetValue,
-} from 'react-hook-form';
+import { IconEdit, IconLoading } from '@douyinfe/semi-icons';
+import { Avatar, Modal } from '@douyinfe/semi-ui';
+import { withField } from '@douyinfe/semi-ui/lib/es/form';
 
-import { AvatarImage } from '@/components/avatar-image';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { toast } from '@/components/ui/toast';
+import { Button } from '@douyinfe/semi-ui';
+import { useAvatarSrc } from '@/hooks/useAvatarSrc';
+import { toast } from '@/lib/toast';
 
-import { FormField } from './FormField';
 
 const DEFAULT_MAX_SOURCE_SIZE = 50 * 1024 * 1024;
 const CROP_SIZE = 256;
@@ -32,33 +18,29 @@ const DEFAULT_ACCEPTED_TYPES = [
   'image/webp',
 ] as const;
 
-export interface FormAvatarProps<
-  TFieldValues extends FieldValues,
-  TName extends FieldPathByValue<TFieldValues, string>,
-> {
-  control: Control<TFieldValues>;
-  name: TName;
-  setValue: UseFormSetValue<TFieldValues>;
-  onUpload: (file: File) => Promise<string>;
+interface AvatarControlProps {
+  /** Injected by `withField`. */
+  value?: string;
+  /** Injected by `withField`. */
+  onChange?: (value: string) => void;
+  disabled?: boolean;
   fallbackText?: string;
   acceptedTypes?: readonly string[];
   maxFileSize?: number;
+  onUpload: (file: File) => Promise<string>;
   onUploadError?: (error: unknown) => void;
 }
 
-export function FormAvatar<
-  TFieldValues extends FieldValues,
-  TName extends FieldPathByValue<TFieldValues, string>,
->({
-  control,
-  name,
-  setValue,
-  onUpload,
+function AvatarControl({
+  value,
+  onChange,
+  disabled,
   fallbackText = '头像',
   acceptedTypes = DEFAULT_ACCEPTED_TYPES,
   maxFileSize = DEFAULT_MAX_SOURCE_SIZE,
+  onUpload,
   onUploadError,
-}: FormAvatarProps<TFieldValues, TName>) {
+}: AvatarControlProps) {
   const editorRef = useRef<AvatarEditorRef>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<File | null>(null);
@@ -66,6 +48,8 @@ export function FormAvatar<
   const [scale, setScale] = useState(1.2);
   const [uploading, setUploading] = useState(false);
   const accept = acceptedTypes.join(',');
+  const busy = disabled || uploading;
+  const avatarSrc = useAvatarSrc(value ?? '');
 
   const closeEditor = () => {
     setDialogOpen(false);
@@ -97,7 +81,7 @@ export function FormAvatar<
   };
 
   const onSaveCrop = async () => {
-    if (uploading) return;
+    if (busy) return;
     setUploading(true);
     try {
       const canvas = editorRef.current?.getImageScaledToCanvas();
@@ -118,10 +102,7 @@ export function FormAvatar<
         type: 'image/jpeg',
       });
       const avatarUrl = await onUpload(croppedFile);
-      setValue(name, avatarUrl as FieldPathValue<TFieldValues, TName>, {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
+      onChange?.(avatarUrl);
       toast.add({ type: 'success', title: '头像上传成功' });
       closeEditor();
     } catch (error) {
@@ -137,135 +118,112 @@ export function FormAvatar<
 
   return (
     <>
-      <FormField control={control} name={name} className="items-center">
-        {(field) => (
-          <div className="flex justify-center">
-            <input
-              ref={fileInputRef}
-              id={field.name}
-              type="file"
-              accept={accept}
-              className="sr-only"
-              onChange={onFileChange}
-              disabled={uploading}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              className="group/avatar relative size-24 overflow-hidden rounded-full p-0"
-              aria-label="选择头像"
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
+      <div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={accept}
+         
+          onChange={onFileChange}
+          disabled={busy}
+        />
+        <Button
+          htmlType="button"
+          theme="borderless" type="tertiary"
+         
+          aria-label="选择头像"
+          disabled={busy}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <span>
+            <Avatar
+              src={avatarSrc ?? undefined}
+              alt=""
+              shape="circle"
+              style={{ width: 96, height: 96 }}
             >
-              <span className="relative block size-24 shrink-0 overflow-hidden rounded-full">
-                <AvatarImage
-                  src={field.value}
-                  alt=""
-                  className="size-24 rounded-full object-cover"
-                  fallback={
-                    <span className="flex size-24 items-center justify-center rounded-full bg-muted text-lg font-medium text-muted-foreground">
-                      {fallbackText.slice(0, 2).toUpperCase()}
-                    </span>
-                  }
-                />
-                <span
-                  className={`absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white transition-opacity duration-200 ease-out ${
-                    uploading
-                      ? 'opacity-100'
-                      : 'opacity-0 group-hover/avatar:opacity-100 group-focus-visible/avatar:opacity-100'
-                  }`}
-                >
-                  {uploading ? (
-                    <LoaderCircle className="size-6 animate-spin" />
-                  ) : (
-                    <Pencil className="size-6 scale-90 transition-transform duration-200 ease-out group-hover/avatar:scale-100 group-focus-visible/avatar:scale-100" />
-                  )}
-                </span>
-              </span>
-            </Button>
-          </div>
-        )}
-      </FormField>
-
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          if (!open && !uploading) closeEditor();
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>调整头像</DialogTitle>
-            <DialogDescription>
-              拖动图片调整位置，使用缩放滑块调整大小。
-            </DialogDescription>
-          </DialogHeader>
-          {source && (
-            <div className="flex flex-col items-center gap-4">
-              <div className="max-w-full overflow-hidden rounded-lg">
-                <AvatarEditor
-                  ref={editorRef}
-                  image={source}
-                  width={CROP_SIZE}
-                  height={CROP_SIZE}
-                  border={32}
-                  borderRadius={CROP_SIZE / 2}
-                  scale={scale}
-                  color={[0, 0, 0, 0.55]}
-                  showGrid
-                  onLoadFailure={() => {
-                    toast.add({ type: 'error', title: '无法读取这张图片' });
-                    closeEditor();
-                  }}
-                />
-              </div>
-              <label className="flex w-full items-center gap-3 text-sm text-muted-foreground">
-                <span>缩放</span>
-                <input
-                  type="range"
-                  min="1"
-                  max="3"
-                  step="0.01"
-                  value={scale}
-                  aria-label="头像缩放"
-                  className="min-w-0 flex-1 accent-primary"
-                  onChange={(event) =>
-                    setScale(Number(event.currentTarget.value))
-                  }
-                />
-              </label>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={uploading}
-              onClick={closeEditor}
-            >
-              取消
-            </Button>
-            <Button
-              type="button"
-              disabled={!source || uploading}
-              onClick={() => void onSaveCrop()}
+              {fallbackText.slice(0, 2).toUpperCase()}
+            </Avatar>
+            <span
+              className={`${undefined} ${uploading ? undefined : ''}`}
             >
               {uploading ? (
-                <>
-                  <LoaderCircle
-                    data-icon="inline-start"
-                    className="animate-spin"
-                  />
-                  上传中
-                </>
+                <IconLoading spin />
               ) : (
-                '裁剪并上传'
+                <IconEdit />
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </span>
+          </span>
+        </Button>
+      </div>
+
+      <Modal
+        visible={dialogOpen}
+        centered
+        width={440}
+        title="调整头像"
+        maskClosable={!uploading}
+        closable={!uploading}
+        closeOnEsc={!uploading}
+        onCancel={() => {
+          if (!uploading) closeEditor();
+        }}
+        onOk={() => void onSaveCrop()}
+        okText={uploading ? '上传中' : '裁剪并上传'}
+        cancelText="取消"
+        confirmLoading={uploading}
+        okButtonProps={{ disabled: !source || uploading }}
+        cancelButtonProps={{ disabled: uploading }}
+      >
+        <p>拖动图片调整位置，使用缩放滑块调整大小。</p>
+        {source && (
+          <div>
+            <div>
+              <AvatarEditor
+                ref={editorRef}
+                image={source}
+                width={CROP_SIZE}
+                height={CROP_SIZE}
+                border={32}
+                borderRadius={CROP_SIZE / 2}
+                scale={scale}
+                color={[0, 0, 0, 0.55]}
+                showGrid
+                onLoadFailure={() => {
+                  toast.add({ type: 'error', title: '无法读取这张图片' });
+                  closeEditor();
+                }}
+              />
+            </div>
+            <label>
+              <span>缩放</span>
+              <input
+                type="range"
+                min="1"
+                max="3"
+                step="0.01"
+                value={scale}
+                aria-label="头像缩放"
+               
+                onChange={(event) =>
+                  setScale(Number(event.currentTarget.value))
+                }
+              />
+            </label>
+          </div>
+        )}
+      </Modal>
     </>
   );
 }
+
+const AvatarField = withField(AvatarControl);
+
+export type FormAvatarProps = AvatarControlProps & {
+  field: string;
+  label?: ReactNode;
+  fieldClassName?: string;
+};
+
+/** Semi field wrapper around the avatar uploader. */
+export const FormAvatar = AvatarField as unknown as React.ComponentType<FormAvatarProps>;

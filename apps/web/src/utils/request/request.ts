@@ -1,4 +1,4 @@
-import { toast } from '@/components/ui/toast';
+import { toast } from '@/lib/toast';
 
 import { send } from './client';
 import { RequestError } from './error';

@@ -4,19 +4,15 @@ import type { EChartsOption } from 'echarts';
 import { BarChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { Image, RefreshCw, Video } from 'lucide-react';
+import { IconImage, IconRefresh, IconVideo } from '@douyinfe/semi-icons';
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card } from '@douyinfe/semi-ui';
+import { Button } from '@douyinfe/semi-ui';
+import { Skeleton } from '@douyinfe/semi-ui';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { withAuth } from '@/components/permission';
 import { getAdminDashboardStats } from '@/services/dashboard';
+
 
 echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
@@ -81,7 +77,7 @@ function AccessChart({
   }, [ariaLabel, color, data, seriesName]);
 
   return (
-    <div ref={containerRef} className="h-64 w-full" aria-label={ariaLabel} />
+    <div ref={containerRef} aria-label={ariaLabel} />
   );
 }
 
@@ -104,20 +100,18 @@ function AccessChartCard({
 }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent>
+      <div>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      <div>
         {value === undefined ? (
-          <Skeleton className="h-64 w-full" />
+          <Skeleton.Title />
         ) : (
           <>
-            <div className="mb-2 text-3xl font-semibold tabular-nums">
-              {value.toLocaleString()}
-              <span className="ml-2 text-sm font-normal text-muted-foreground">
-                次
-              </span>
+            <div>
+              <span>{value.toLocaleString()}</span>
+              <span>次</span>
             </div>
             <AccessChart
               data={data}
@@ -127,7 +121,7 @@ function AccessChartCard({
             />
           </>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }
@@ -147,27 +141,25 @@ function CachedFileCard({
 }) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent>
+      <div>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      <div>
         {value === undefined ? (
-          <Skeleton className="h-36 w-full" />
+          <Skeleton.Title />
         ) : (
-          <div className="flex min-h-36 items-center gap-4">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              {icon}
-            </div>
+          <div>
+            <div>{icon}</div>
             <div>
-              <div className="text-4xl font-semibold tabular-nums tracking-tight">
+              <div>
                 {value.toLocaleString()}
               </div>
-              <div className="mt-1 text-sm text-muted-foreground">{unit}</div>
+              <div>{unit}</div>
             </div>
           </div>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }
@@ -179,35 +171,31 @@ function AdminDashboardPage() {
   const stats = data?.data;
 
   return (
-    <main className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col space-y-6 overflow-auto p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <main>
+      <header>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">管理仪表盘</h1>
-          <p className="mt-1 text-muted-foreground">
+          <h1>管理仪表盘</h1>
+          <p>
             查看随机图片、随机视频的访问量和缓存情况。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void refetch()}
+        <Button
+          theme="outline" type="tertiary"
+          icon={<IconRefresh spin={loading} />}
           disabled={loading}
-          className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm transition-colors hover:bg-muted disabled:opacity-50"
+          onClick={() => void refetch()}
         >
-          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
           刷新
-        </button>
+        </Button>
       </header>
 
       {error ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
-        >
+        <div role="alert">
           仪表盘数据加载失败，请刷新重试。
         </div>
       ) : null}
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+      <section>
         <AccessChartCard
           title="随机图片访问量"
           description="最近 7 天，每日成功访问次数"
@@ -222,11 +210,11 @@ function AdminDashboardPage() {
           description="当前数据库中已缓存的图片数量"
           value={stats?.cachedRandomPicCount}
           unit="张图片"
-          icon={<Image className="size-7" aria-hidden="true" />}
+          icon={<IconImage aria-hidden="true" />}
         />
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+      <section>
         <AccessChartCard
           title="随机视频访问量"
           description="最近 7 天，每日成功访问次数"
@@ -241,7 +229,7 @@ function AdminDashboardPage() {
           description="当前数据库中已缓存的视频数量"
           value={stats?.cachedRandomVideoCount}
           unit="个视频"
-          icon={<Video className="size-7" aria-hidden="true" />}
+          icon={<IconVideo aria-hidden="true" />}
         />
       </section>
     </main>

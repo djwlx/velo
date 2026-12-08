@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@douyinfe/semi-ui';
 import { cachePics } from '@/services/pan115';
-import { Database, LoaderCircle } from 'lucide-react';
+import { IconLoading, IconServer } from '@douyinfe/semi-icons';
 import { useState } from 'react';
 
 type CacheStatus = 'idle' | 'loading' | 'done' | 'error';
@@ -38,16 +38,12 @@ export function CacheButton({
 
   return (
     <Button
-      variant="outline"
-      size="sm"
+      theme="outline" type="tertiary"
+      size="small"
       disabled={cids.length === 0 || status === 'loading' || status === 'done'}
+      icon={status === 'loading' ? <IconLoading spin /> : <IconServer />}
       onClick={handleClick}
     >
-      {status === 'loading' ? (
-        <LoaderCircle className="animate-spin" data-icon="inline-start" />
-      ) : (
-        <Database data-icon="inline-start" />
-      )}
       {status === 'idle' ? label : STATUS_LABELS[status]}
     </Button>
   );

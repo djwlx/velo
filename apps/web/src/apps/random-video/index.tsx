@@ -7,26 +7,19 @@ import {
 } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowLeft,
-  FolderOpen,
-  LoaderCircle,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react';
+  IconArrowLeft,
+  IconDelete,
+  IconFolderOpen,
+  IconLoading,
+  IconRefresh,
+} from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/files/utils';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { toast } from '@/components/ui/toast';
+
+import { Modal } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
+import { cx } from '@/lib/cx';
 import {
   delete115Files,
   getRandomVideo,
@@ -36,6 +29,7 @@ import {
 
 import { RandomVideoPlayer } from './RandomVideoPlayer';
 import { isShortcutBlocked, isTouchNavigationBlocked } from './shortcuts';
+
 
 type FeedVideo = {
   id: string;
@@ -276,7 +270,7 @@ export function RandomVideoPage() {
 
   return (
     <main
-      className="fixed inset-0 h-dvh w-screen select-none overflow-hidden overscroll-none bg-black text-white touch-none"
+     
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
@@ -284,28 +278,28 @@ export function RandomVideoPage() {
         type="button"
         aria-label="返回首页"
         onClick={() => navigate('/')}
-        className="absolute left-4 top-4 z-40 grid size-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/65"
+        className={cx(undefined, undefined)}
       >
-        <ArrowLeft className="size-5" aria-hidden="true" />
+        <IconArrowLeft aria-hidden="true" />
       </button>
 
-      <div className="absolute right-4 top-4 z-40 flex items-center gap-2">
+      <div>
         <button
           type="button"
           aria-label="打开115文件管理"
           onClick={() => navigate(folderPath)}
-          className="grid size-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/65"
+         
         >
-          <FolderOpen className="size-5" aria-hidden="true" />
+          <IconFolderOpen aria-hidden="true" />
         </button>
         {activeVideo ? (
           <button
             type="button"
             aria-label="删除这个视频"
             onClick={() => setDeleteOpen(true)}
-            className="grid size-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition hover:bg-black/65"
+           
           >
-            <Trash2 className="size-5" aria-hidden="true" />
+            <IconDelete aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -318,30 +312,31 @@ export function RandomVideoPage() {
             animate={{ y: 0 }}
             exit={{ y: direction > 0 ? '-100%' : '100%' }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="absolute inset-0"
+           
           >
             <RandomVideoPlayer src={activeVideo.src} name={activeVideo.name} />
           </motion.div>
         </AnimatePresence>
       ) : (
-        <div className="absolute inset-0 grid place-items-center px-6 text-center">
+        <div>
           {error ? (
-            <div className="flex flex-col items-center gap-4">
-              <p className="text-sm text-white/80">{error}</p>
+            <div>
+              <p>{error}</p>
               <button
                 type="button"
                 onClick={() => void loadMore()}
-                className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm backdrop-blur-sm transition hover:bg-white/25"
+               
               >
-                <RefreshCw className="size-4" aria-hidden="true" />
+                <IconRefresh aria-hidden="true" />
                 重试
               </button>
             </div>
           ) : exhausted ? (
-            <p className="text-sm text-white/70">缓存视频已全部看完</p>
+            <p>缓存视频已全部看完</p>
           ) : (
-            <LoaderCircle
-              className="size-8 animate-spin text-white/80"
+            <IconLoading
+              spin
+             
               aria-label="加载中"
             />
           )}
@@ -349,32 +344,22 @@ export function RandomVideoPage() {
       )}
 
       {exhausted && activeVideo && index === videos.length - 1 ? (
-        <div className="absolute bottom-2 left-1/2 z-30 -translate-x-1/2 text-[11px] text-white/55">
-          已看完缓存视频，可上滑回看
-        </div>
+        <div>已看完缓存视频，可上滑回看</div>
       ) : null}
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除视频</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从 115
-              网盘中移除。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleDelete()}
-            >
-              {deleting ? '删除中…' : '删除'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Modal
+        visible={deleteOpen}
+        title="删除视频"
+        centered
+        okText="删除"
+        cancelText="取消"
+        confirmLoading={deleting}
+        okButtonProps={{ type: 'danger' }}
+        onCancel={() => setDeleteOpen(false)}
+        onOk={() => void handleDelete()}
+      >
+        确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从 115 网盘中移除。
+      </Modal>
     </main>
   );
 }

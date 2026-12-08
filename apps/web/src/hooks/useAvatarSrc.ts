@@ -1,22 +1,9 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 
 import { downloadFile } from '@/services/file';
 
-interface AvatarImageProps {
-  src: string;
-  alt: string;
-  className: string;
-  fallback: ReactNode;
-  style?: CSSProperties;
-}
-
-export function AvatarImage({
-  src,
-  alt,
-  className,
-  fallback,
-  style,
-}: AvatarImageProps) {
+/** Resolve `/api/files/:id` avatars into authorized object URLs. */
+export function useAvatarSrc(src: string): string | null {
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,9 +46,5 @@ export function AvatarImage({
     };
   }, [src]);
 
-  return resolvedSrc ? (
-    <img src={resolvedSrc} alt={alt} className={className} style={style} />
-  ) : (
-    fallback
-  );
+  return resolvedSrc;
 }

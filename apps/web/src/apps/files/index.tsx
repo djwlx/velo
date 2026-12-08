@@ -1,13 +1,11 @@
 import type { ManagedFile } from '@velo/shared';
-import { Folder } from 'lucide-react';
+import { Card, Table } from '@douyinfe/semi-ui';
+import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
+import { IconFolder } from '@douyinfe/semi-icons';
 import { Link, useLocation } from 'wouter';
 
-import {
-  FileListTable,
-  type FileListTableColumn,
-} from '@/components/file-list-table';
-import { Card } from '@/components/ui/card';
 import { withAuth } from '@/components/permission';
+import { FileBreadcrumb } from './components/file-breadcrumb';
 
 const roots: ManagedFile[] = [
   {
@@ -32,23 +30,14 @@ const roots: ManagedFile[] = [
   },
 ];
 
-const loadRoots = async () => ({
-  items: roots,
-  page: 1,
-  total: roots.length,
-  path: [{ cid: '/', name: '文件管理' }],
-});
-
-const columns: FileListTableColumn<ManagedFile>[] = [
+const columns: ColumnProps<ManagedFile>[] = [
   {
     key: 'name',
+    dataIndex: 'name',
     title: '名称',
     render: (_value, item) => (
-      <Link
-        href={item.source === 'local' ? '/files/local' : '/files/115'}
-        className="inline-flex items-center gap-1.5 text-primary hover:underline"
-      >
-        <Folder className="size-4 shrink-0" />
+      <Link href={item.source === 'local' ? '/files/local' : '/files/115'}>
+        <IconFolder />
         {item.name}
       </Link>
     ),
@@ -59,16 +48,25 @@ function FileList() {
   const [, setLocation] = useLocation();
 
   return (
-    <main className="px-4 py-6">
-      <Card className="gap-0">
-        <FileListTable
-          cid="/"
-          rowKey="id"
+    <main>
+      <Card>
+        <FileBreadcrumb items={[{ cid: '/', name: '文件管理' }]} />
+        <Table<ManagedFile>
+          bordered={false}
+          dataSource={roots}
           columns={columns}
-          loadPage={loadRoots}
-          onRowClick={(item) =>
-            setLocation(item.source === 'local' ? '/files/local' : '/files/115')
-          }
+          rowKey="id"
+          pagination={false}
+          onRow={(item) => ({
+            onClick: (event) => {
+              if (!item) return;
+              const target = event.target as HTMLElement;
+              if (target.closest('a, button')) return;
+              setLocation(
+                item.source === 'local' ? '/files/local' : '/files/115'
+              );
+            },
+          })}
         />
       </Card>
     </main>

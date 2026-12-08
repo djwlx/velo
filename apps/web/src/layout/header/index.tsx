@@ -1,17 +1,9 @@
 import { useState } from 'react';
-import { LogOut, Menu, Settings } from 'lucide-react';
+import { Avatar, Button, Dropdown, Nav } from '@douyinfe/semi-ui';
+import { IconExit, IconMenu, IconSetting } from '@douyinfe/semi-icons';
 import { Link, useLocation } from 'wouter';
 
-import { AvatarImage } from '@/components/avatar-image';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { useUser } from '@/stores/user';
 import { SidebarSheet } from './SidebarSheet';
 
@@ -34,6 +26,7 @@ export function Header() {
   const [location, setLocation] = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const userInitials = getInitials(user?.nickname || user?.email || '');
+  const avatarSrc = useAvatarSrc(user?.avatar ?? '');
 
   const showSidebar = location.startsWith('/setting');
 
@@ -42,82 +35,113 @@ export function Header() {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center border-b px-4">
-      {showSidebar ? (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="mr-2 md:hidden"
-          onClick={() => setSidebarOpen(true)}
-          aria-label="打开导航菜单"
-        >
-          <Menu />
-        </Button>
-      ) : null}
-      <Link href="/" className="flex items-center gap-2 text-lg font-medium">
-        <img src="/logo.svg" alt="" aria-hidden="true" className="size-8" />
-        <span>Velo</span>
-      </Link>
-      {user ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
+    <>
+      <Nav
+        mode="horizontal"
+        style={{
+          width: '100%',
+          height: 56,
+          borderBottom: '1px solid var(--semi-color-border)',
+        }}
+        header={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {showSidebar ? (
               <Button
-                variant="ghost"
-                size="icon-lg"
-                className="ml-auto rounded-full"
-                aria-label="账户菜单"
+                theme="borderless"
+                type="tertiary"
+                icon={<IconMenu />}
+                onClick={() => setSidebarOpen(true)}
+                aria-label="打开导航菜单"
               />
-            }
+            ) : null}
+            <Link
+              href="/"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                color: 'inherit',
+                textDecoration: 'none',
+              }}
+            >
+              <img
+                src="/logo.svg"
+                alt=""
+                aria-hidden="true"
+                style={{ width: 32, height: 32 }}
+              />
+              <span>Velo</span>
+            </Link>
+          </div>
+        }
+      >
+        {user ? (
+          <li
+            style={{
+              marginLeft: 'auto',
+              listStyle: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              paddingRight: 8,
+            }}
           >
-            <AvatarImage
-              src={user.avatar ?? ''}
-              alt=""
-              className="size-9 rounded-full object-cover"
-              fallback={
-                <span className="flex size-9 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">
-                  {userInitials}
-                </span>
+            <Dropdown
+              trigger="click"
+              position="bottomRight"
+              render={
+                <Dropdown.Menu>
+                  <Dropdown.Item onClick={() => setLocation('/setting/me')}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <Avatar
+                        src={avatarSrc ?? undefined}
+                        alt=""
+                        shape="circle"
+                        style={{ width: 32, height: 32 }}
+                      >
+                        {userInitials}
+                      </Avatar>
+                      <span>{user.nickname || user.email}</span>
+                    </div>
+                  </Dropdown.Item>
+                  <Dropdown.Divider />
+                  <Dropdown.Item
+                    icon={<IconSetting />}
+                    onClick={() => setLocation('/setting/me')}
+                  >
+                    设置
+                  </Dropdown.Item>
+                  <Dropdown.Divider />
+                  <Dropdown.Item icon={<IconExit />} onClick={signOut}>
+                    退出登录
+                  </Dropdown.Item>
+                </Dropdown.Menu>
               }
-            />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => setLocation('/setting/me')}
-                className="gap-3 px-2 py-2"
+            >
+              <Button
+                theme="borderless"
+                type="tertiary"
+                aria-label="账户菜单"
               >
-                <AvatarImage
-                  src={user.avatar ?? ''}
+                <Avatar
+                  src={avatarSrc ?? undefined}
                   alt=""
-                  className="size-8 shrink-0 rounded-full object-cover"
-                  fallback={
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
-                      {userInitials}
-                    </span>
-                  }
-                />
-                <span className="truncate">{user.nickname || user.email}</span>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setLocation('/setting/me')}>
-                <Settings data-icon="inline-start" />
-                设置
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem onClick={signOut}>
-                <LogOut data-icon="inline-start" />
-                退出登录
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+                  shape="circle"
+                  style={{ width: 36, height: 36 }}
+                >
+                  {userInitials}
+                </Avatar>
+              </Button>
+            </Dropdown>
+          </li>
+        ) : null}
+      </Nav>
       <SidebarSheet open={sidebarOpen} onOpenChange={setSidebarOpen} />
-    </header>
+    </>
   );
 }

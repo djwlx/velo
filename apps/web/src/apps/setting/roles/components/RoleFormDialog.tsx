@@ -1,6 +1,4 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { Modal } from '@douyinfe/semi-ui';
 
 import {
   Form,
@@ -8,21 +6,13 @@ import {
   FormInput,
   FormSubmit,
 } from '@/components/form';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { toast } from '@/components/ui/toast';
+import { Button } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import type { PermissionInfo } from '@/services/permission/types';
 import { createRole, updateRole } from '@/services/role';
 import type { RoleDetail, UpdateRolePayload } from '@/services/role/types';
 
-import { roleFormSchema, ADMIN_ROLE, type RoleFormValues } from '../types';
+import { ADMIN_ROLE, type RoleFormValues } from '../types';
 
 interface RoleFormDialogProps {
   open: boolean;
@@ -42,27 +32,11 @@ export function RoleFormDialog({
   const isEdit = role !== null;
   const isAdmin = role?.code === ADMIN_ROLE;
 
-  const form = useForm<RoleFormValues>({
-    resolver: zodResolver(roleFormSchema),
-    defaultValues: { code: '', name: '', permissionCodes: [] },
-  });
-
-  useEffect(() => {
-    if (!open) return;
-    form.reset({
-      code: role?.code ?? '',
-      name: role?.name ?? '',
-      permissionCodes: isAdmin
-        ? permissions.map((item) => item.code)
-        : (role?.permissionCodes ?? []),
-    });
-  }, [open, role, permissions, isAdmin, form]);
-
   const onSubmit = async (values: RoleFormValues) => {
     if (isEdit && role) {
       const payload: UpdateRolePayload = {
         name: values.name,
-        permissionCodes: values.permissionCodes,
+        permissionCodes: values.permissionCodes ?? [],
       };
       await updateRole(role.id, payload);
       toast.add({ type: 'success', title: '保存成功' });
@@ -70,7 +44,7 @@ export function RoleFormDialog({
       await createRole({
         code: values.code,
         name: values.name,
-        permissionCodes: values.permissionCodes,
+        permissionCodes: values.permissionCodes ?? [],
       });
       toast.add({ type: 'success', title: '创建成功' });
     }
@@ -79,53 +53,79 @@ export function RoleFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? '编辑角色' : '新增角色'}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? '修改角色名称与权限。' : '创建一个新的角色并分配权限。'}
-          </DialogDescription>
-        </DialogHeader>
-        <Form form={form} onSubmit={onSubmit}>
-          <FormInput
-            control={form.control}
-            name="code"
-            label="角色标识"
-            autoComplete="off"
-            disabled={isEdit}
-          />
-          <FormInput
-            control={form.control}
-            name="name"
-            label="角色名称"
-            autoComplete="off"
-            disabled={isAdmin}
-          />
-          <FormCheckboxGroup
-            control={form.control}
-            name="permissionCodes"
-            label="权限"
-            emptyText="暂无可用权限"
-            options={permissions.map((permission) => ({
-              value: permission.code,
-              label: permission.name,
-              description: permission.code,
-              disabled: isAdmin,
-            }))}
-          />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <FormSubmit />
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      visible={open}
+      centered
+      width={480}
+      title={isEdit ? '编辑角色' : '新增角色'}
+      onCancel={() => onOpenChange(false)}
+      footer={null}
+    >
+      <Form
+        key={`${role?.id ?? 'new'}-${open}`}
+        initValues={{
+          code: role?.code ?? '',
+          name: role?.name ?? '',
+          permissionCodes: isAdmin
+            ? permissions.map((item) => item.code)
+            : (role?.permissionCodes ?? []),
+        }}
+        onSubmit={onSubmit}
+      >
+        <FormInput
+          field="code"
+          label="角色标识"
+          autoComplete="off"
+          disabled={isEdit}
+          required
+          stopValidateWithError
+          rules={[
+            {
+              type: 'string',
+              max: 32,
+              message: '角色标识不能超过 32 个字符',
+            },
+            {
+              pattern: /^[a-z0-9][a-z0-9_-]*$/i,
+              message: '只能包含字母、数字、下划线和连字符',
+            },
+          ]}
+        />
+        <FormInput
+          field="name"
+          label="角色名称"
+          autoComplete="off"
+          disabled={isAdmin}
+          required
+          rules={[
+            {
+              type: 'string',
+              max: 64,
+              message: '角色名称不能超过 64 个字符',
+            },
+          ]}
+        />
+        <FormCheckboxGroup
+          field="permissionCodes"
+          label="权限"
+          direction="vertical"
+          options={permissions.map((permission) => ({
+            value: permission.code,
+            label: `${permission.name} (${permission.code})`,
+            disabled: isAdmin,
+          }))}
+        />
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          <Button
+            htmlType="button"
+            theme="outline" type="tertiary"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <FormSubmit />
+        </div>
+      </Form>
+    </Modal>
   );
 }

@@ -1,16 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Cloud, LoaderCircle, RefreshCw } from 'lucide-react';
+import { Modal } from '@douyinfe/semi-ui';
+import { IconCloud, IconLoading, IconRefresh } from '@douyinfe/semi-icons';
 
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { toast } from '@/components/ui/toast';
+import { Button } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import { poll115QrLogin, start115QrLogin } from '@/services/pan115';
 
 type QrStatus = 'waiting' | 'scanned' | 'authorized' | 'expired' | 'failed';
@@ -110,51 +103,54 @@ export function Account115LoginDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>登录 115 网盘</DialogTitle>
-          <DialogDescription>
-            使用 115 App 扫描二维码并确认登录。
-          </DialogDescription>
-        </DialogHeader>
+    <Modal
+      visible={open}
+      centered
+      width={480}
+      title="登录 115 网盘"
+      onCancel={() => handleOpenChange(false)}
+      footer={null}
+    >
+      <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--semi-color-text-2)' }}>使用 115 App 扫描二维码并确认登录。</p>
 
-        <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-lg bg-muted/40 p-5 text-center">
-          {starting ? (
-            <>
-              <LoaderCircle className="animate-spin text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">正在生成二维码…</p>
-            </>
-          ) : qrLogin ? (
-            <>
-              <img
-                src={qrLogin.imageDataUrl}
-                alt="115 网盘登录二维码"
-                className="size-48 rounded-md bg-background p-2"
-              />
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                {statusText[qrStatus]}
-              </p>
-            </>
-          ) : (
-            <>
-              <Cloud className="text-muted-foreground" />
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                {statusText[qrStatus]}
-              </p>
-            </>
-          )}
+      <div style={{ display: 'flex', minHeight: 256, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
+        {starting ? (
+          <>
+            <IconLoading spin style={{ fontSize: 24, color: 'var(--semi-color-text-2)' }} />
+            <p style={{ margin: 0, fontSize: 14, color: 'var(--semi-color-text-2)' }}>正在生成二维码…</p>
+          </>
+        ) : qrLogin ? (
+          <>
+            <img
+              src={qrLogin.imageDataUrl}
+              alt="115 网盘登录二维码"
+              style={{ width: 192, height: 192, borderRadius: 6, background: 'var(--semi-color-bg-0)', padding: 8 }}
+            />
+            <p style={{ margin: 0, fontSize: 14, color: 'var(--semi-color-text-2)' }} aria-live="polite">
+              {statusText[qrStatus]}
+            </p>
+          </>
+        ) : (
+          <>
+            <IconCloud style={{ fontSize: 24, color: 'var(--semi-color-text-2)' }} />
+            <p style={{ margin: 0, fontSize: 14, color: 'var(--semi-color-text-2)' }} aria-live="polite">
+              {statusText[qrStatus]}
+            </p>
+          </>
+        )}
+      </div>
+
+      {qrStatus === 'expired' || qrStatus === 'failed' ? (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          <Button
+            icon={<IconRefresh />}
+            onClick={() => void handleStartLogin()}
+            disabled={starting}
+          >
+            重新生成二维码
+          </Button>
         </div>
-
-        {qrStatus === 'expired' || qrStatus === 'failed' ? (
-          <DialogFooter>
-            <Button onClick={() => void handleStartLogin()} disabled={starting}>
-              <RefreshCw data-icon="inline-start" />
-              重新生成二维码
-            </Button>
-          </DialogFooter>
-        ) : null}
-      </DialogContent>
-    </Dialog>
+      ) : null}
+    </Modal>
   );
 }

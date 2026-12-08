@@ -1,19 +1,18 @@
+import type { ComponentType } from 'react';
 import {
-  File,
-  FileArchive,
-  FileCode,
-  FileImage,
-  FileMusic,
-  FileSpreadsheet,
-  FileText,
-  FileVideoCamera,
-  Folder,
-  Presentation,
-} from 'lucide-react';
+  IconArchive,
+  IconCode,
+  IconFile,
+  IconFolder,
+  IconImage,
+  IconMusic,
+  IconVideo,
+} from '@douyinfe/semi-icons';
 
+import { Typography } from '@douyinfe/semi-ui';
 import { isVideoFileName } from '@/apps/video/utils';
-import { TruncatedText } from '@/components/truncated-text';
-import { cn } from '@/lib/utils';
+import { cx } from '@/lib/cx';
+
 
 const IMAGE_EXTENSIONS = new Set([
   'jpg',
@@ -102,19 +101,19 @@ const getExtension = (name: string) =>
 export const isPreviewableFileName = (name: string): boolean =>
   isVideoFileName(name) || PREVIEW_EXTENSIONS.has(getExtension(name));
 
-function getFileIcon(name: string) {
+function getFileIcon(name: string): ComponentType<{ className?: string }> {
   const extension = getExtension(name);
 
-  if (IMAGE_EXTENSIONS.has(extension)) return FileImage;
-  if (isVideoFileName(name)) return FileVideoCamera;
-  if (AUDIO_EXTENSIONS.has(extension)) return FileMusic;
-  if (ARCHIVE_EXTENSIONS.has(extension)) return FileArchive;
-  if (CODE_EXTENSIONS.has(extension)) return FileCode;
-  if (SPREADSHEET_EXTENSIONS.has(extension)) return FileSpreadsheet;
-  if (PRESENTATION_EXTENSIONS.has(extension)) return Presentation;
-  if (DOCUMENT_EXTENSIONS.has(extension)) return FileText;
+  if (IMAGE_EXTENSIONS.has(extension)) return IconImage;
+  if (isVideoFileName(name)) return IconVideo;
+  if (AUDIO_EXTENSIONS.has(extension)) return IconMusic;
+  if (ARCHIVE_EXTENSIONS.has(extension)) return IconArchive;
+  if (CODE_EXTENSIONS.has(extension)) return IconCode;
+  if (SPREADSHEET_EXTENSIONS.has(extension)) return IconFile;
+  if (PRESENTATION_EXTENSIONS.has(extension)) return IconFile;
+  if (DOCUMENT_EXTENSIONS.has(extension)) return IconFile;
 
-  return File;
+  return IconFile;
 }
 
 export interface FileNameProps {
@@ -132,17 +131,19 @@ export function FileName({
   className,
   iconClassName,
 }: FileNameProps) {
-  const Icon = isDirectory ? Folder : getFileIcon(name);
+  const Icon = isDirectory ? IconFolder : getFileIcon(name);
   const content = (
-    <span className="inline-flex max-w-full items-center gap-1.5">
+    <span>
       <Icon
-        className={cn(
-          'size-4 shrink-0',
-          !isDirectory && 'text-muted-foreground',
+        className={cx(
+          undefined,
+          !isDirectory && undefined,
           iconClassName
         )}
       />
-      <TruncatedText text={name} />
+      <Typography.Text ellipsis={{ showTooltip: true }}>
+        {name}
+      </Typography.Text>
     </span>
   );
 
@@ -151,11 +152,7 @@ export function FileName({
   return (
     <button
       type="button"
-      className={cn(
-        'inline-flex max-w-full cursor-pointer items-center gap-1.5 text-left hover:underline',
-        isDirectory && 'text-primary',
-        className
-      )}
+      className={cx(undefined, isDirectory && undefined, className)}
       onClick={onActivate}
     >
       {content}

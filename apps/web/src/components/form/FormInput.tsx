@@ -1,51 +1,12 @@
-import * as React from 'react';
-import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import type { ComponentProps } from 'react';
+import { Form } from '@douyinfe/semi-ui/lib/es/form';
 
-import { Input } from '@/components/ui/input';
+import { withRequiredRule } from './withRequiredRule';
 
-import { FormField } from './FormField';
-
-export type FormInputProps<
-  TFieldValues extends FieldValues,
-  TName extends FieldPath<TFieldValues>,
-> = Omit<
-  React.ComponentProps<typeof Input>,
-  'name' | 'value' | 'defaultValue' | 'onChange' | 'onBlur' | 'ref'
-> & {
-  control: Control<TFieldValues>;
-  name: TName;
-  label?: React.ReactNode;
-  description?: React.ReactNode;
-  fieldClassName?: string;
+export type FormInputProps = ComponentProps<typeof Form.Input> & {
+  required?: boolean;
 };
 
-export function FormInput<
-  TFieldValues extends FieldValues,
-  TName extends FieldPath<TFieldValues>,
->({
-  control,
-  name,
-  label,
-  description,
-  fieldClassName,
-  ...inputProps
-}: FormInputProps<TFieldValues, TName>) {
-  return (
-    <FormField
-      control={control}
-      name={name}
-      label={label}
-      description={description}
-      className={fieldClassName}
-    >
-      {(field, fieldState) => (
-        <Input
-          {...field}
-          id={field.name}
-          aria-invalid={fieldState.invalid}
-          {...inputProps}
-        />
-      )}
-    </FormField>
-  );
+export function FormInput({ required, rules, ...props }: FormInputProps) {
+  return <Form.Input {...props} rules={withRequiredRule(required, rules)} />;
 }

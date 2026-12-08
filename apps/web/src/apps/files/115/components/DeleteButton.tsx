@@ -1,18 +1,8 @@
-import { LoaderCircle, Trash2 } from 'lucide-react';
+import { IconDelete } from '@douyinfe/semi-icons';
 import { useState } from 'react';
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/toast';
+import { Button, Modal } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import { delete115Files } from '@/services/pan115';
 import type { ItemsType } from '../types';
 
@@ -52,41 +42,28 @@ export function DeleteButton({ items, onDeleted }: DeleteButtonProps) {
   return (
     <>
       <Button
-        variant="destructive"
-        size="sm"
+        type="danger"
+        size="small"
         disabled={!items.length}
+        icon={<IconDelete />}
         onClick={() => setOpen(true)}
       >
-        <Trash2 data-icon="inline-start" />
         删除
       </Button>
 
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除文件</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除选中的 {items.length} 项吗？删除后将从 115 网盘中移除。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleDelete()}
-            >
-              {deleting ? (
-                <LoaderCircle
-                  className="animate-spin"
-                  data-icon="inline-start"
-                />
-              ) : null}
-              {deleting ? '删除中' : '删除'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Modal
+        visible={open}
+        title="删除文件"
+        centered
+        okText="删除"
+        cancelText="取消"
+        confirmLoading={deleting}
+        okButtonProps={{ type: 'danger' }}
+        onCancel={() => setOpen(false)}
+        onOk={() => void handleDelete()}
+      >
+        确定要删除选中的 {items.length} 项吗？删除后将从 115 网盘中移除。
+      </Modal>
     </>
   );
 }

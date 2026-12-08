@@ -1,6 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useCallback, useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { Modal } from '@douyinfe/semi-ui';
+import { useCallback } from 'react';
 
 import {
   Form,
@@ -9,24 +8,36 @@ import {
   FormSelect,
   FormSubmit,
 } from '@/components/form';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { toast } from '@/components/ui/toast';
+import { Button } from '@douyinfe/semi-ui';
+import { toast } from '@/lib/toast';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import type { RoleDetail } from '@/services/role/types';
 import { createUser, getUser, updateUser } from '@/services/user';
 import type { UpdateUserPayload } from '@/services/user/types';
 
-import { createUserFormSchema, type UserFormValues } from '../types';
+import type { UserFormValues } from '../types';
 
-const STATUS_ITEMS = { active: '启用', disabled: '禁用' } as const;
+const STATUS_OPTIONS = [
+  { label: '启用', value: 'active' },
+  { label: '禁用', value: 'disabled' },
+];
+
+const avatarValidator = (value: unknown) => {
+  const avatar = String(value ?? '').trim();
+  if (avatar.length > 2048) return '头像地址不能超过 2048 个字符';
+  if (avatar && !/^(https?:\/\/|\/api\/files\/\d+$)/.test(avatar)) {
+    return '请输入有效的头像链接';
+  }
+  return '';
+};
+
+const optionalPasswordValidator = (value: unknown) => {
+  const password = String(value ?? '');
+  if (password === '') return '';
+  return password.length >= 4 && password.length <= 256
+    ? ''
+    : '密码长度需要在 4 到 256 个字符之间';
+};
 
 interface UserFormDialogProps {
   open: boolean;
@@ -48,42 +59,15 @@ export function UserFormDialog({
   const { data, loading } = useRequestQuery(fetchUser, {
     enabled: open && isEdit,
   });
-
-  const schema = useMemo(() => createUserFormSchema(isEdit), [isEdit]);
-
-  const form = useForm<UserFormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      email: '',
-      password: '',
-      nickname: '',
-      avatar: '',
-      status: 'active',
-      roleIds: [],
-    },
-  });
-
-  useEffect(() => {
-    if (!open) return;
-    const user = data?.data.user;
-    if (isEdit && !user) return;
-    form.reset({
-      email: user?.email ?? '',
-      password: '',
-      nickname: user?.nickname ?? '',
-      avatar: user?.avatar ?? '',
-      status: user?.status ?? 'active',
-      roleIds: user?.roleIds ?? [],
-    });
-  }, [open, isEdit, data, form]);
+  const user = data?.data.user;
 
   const onSubmit = async (values: UserFormValues) => {
     if (isEdit && userId !== null) {
       const payload: UpdateUserPayload = {
         nickname: values.nickname,
-        avatar: values.avatar,
+        avatar: values.avatar ?? '',
         status: values.status,
-        roleIds: values.roleIds,
+        roleIds: values.roleIds ?? [],
       };
       if (values.password) payload.password = values.password;
       await updateUser(userId, payload);
@@ -93,9 +77,9 @@ export function UserFormDialog({
         email: values.email,
         password: values.password,
         nickname: values.nickname,
-        avatar: values.avatar,
+        avatar: values.avatar ?? '',
         status: values.status,
-        roleIds: values.roleIds,
+        roleIds: values.roleIds ?? [],
       });
       toast.add({ type: 'success', title: '创建成功' });
     }
@@ -104,73 +88,108 @@ export function UserFormDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? '编辑用户' : '新增用户'}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? '修改用户资料、状态与角色。' : '创建一个新的用户账号。'}
-          </DialogDescription>
-        </DialogHeader>
-        <Form form={form} onSubmit={onSubmit}>
-          <FormInput
-            control={form.control}
-            name="email"
-            label="邮箱"
-            type="email"
-            autoComplete="off"
-            disabled={isEdit}
-          />
-          <FormInput
-            control={form.control}
-            name="password"
-            label="密码"
-            type="password"
-            autoComplete="new-password"
-            placeholder={isEdit ? '留空则不修改' : undefined}
-          />
-          <FormInput
-            control={form.control}
-            name="nickname"
-            label="昵称"
-            autoComplete="off"
-          />
-          <FormInput
-            control={form.control}
-            name="avatar"
-            label="头像链接"
-            type="url"
-            placeholder="https://"
-          />
-          <FormSelect
-            control={form.control}
-            name="status"
-            label="状态"
-            items={STATUS_ITEMS}
-          />
-          <FormCheckboxGroup
-            control={form.control}
-            name="roleIds"
-            label="角色"
-            emptyText="暂无可用角色"
-            options={roles.map((role) => ({
-              value: role.id,
-              label: role.name,
-              description: role.code,
-            }))}
-          />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
-              取消
-            </Button>
-            <FormSubmit disabled={loading} />
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      visible={open}
+      centered
+      width={520}
+      title={isEdit ? '编辑用户' : '新增用户'}
+      onCancel={() => onOpenChange(false)}
+      footer={null}
+    >
+      <Form
+        key={`${userId ?? 'new'}-${open}-${data ? 'loaded' : 'empty'}`}
+        initValues={{
+          email: user?.email ?? '',
+          password: '',
+          nickname: user?.nickname ?? '',
+          avatar: user?.avatar ?? '',
+          status: user?.status ?? 'active',
+          roleIds: user?.roleIds ?? [],
+        }}
+        onSubmit={onSubmit}
+      >
+        <FormInput
+          field="email"
+          label="邮箱"
+          type="email"
+          autoComplete="off"
+          disabled={isEdit}
+          required
+          rules={[
+            { type: 'email', message: '请输入有效的邮箱' },
+            {
+              type: 'string',
+              max: 320,
+              message: '邮箱长度不能超过 320 个字符',
+            },
+          ]}
+        />
+        <FormInput
+          field="password"
+          label="密码"
+          type="password"
+          autoComplete="new-password"
+          placeholder={isEdit ? '留空则不修改' : undefined}
+          required={!isEdit}
+          validator={isEdit ? optionalPasswordValidator : undefined}
+          rules={[
+            {
+              type: 'string',
+              min: 4,
+              message: '密码长度需要在 4 到 256 个字符之间',
+            },
+            {
+              type: 'string',
+              max: 256,
+              message: '密码长度需要在 4 到 256 个字符之间',
+            },
+          ]}
+        />
+        <FormInput
+          field="nickname"
+          label="昵称"
+          autoComplete="off"
+          required
+          rules={[
+            {
+              type: 'string',
+              max: 32,
+              message: '昵称长度不能超过 32 个字符',
+            },
+          ]}
+        />
+        <FormInput
+          field="avatar"
+          label="头像链接"
+          placeholder="https://"
+          validator={avatarValidator}
+        />
+        <FormSelect
+          field="status"
+          label="状态"
+          optionList={STATUS_OPTIONS}
+          required
+        />
+        <FormCheckboxGroup
+          field="roleIds"
+          label="角色"
+          direction="vertical"
+          options={roles.map((role) => ({
+            value: role.id,
+            label: `${role.name} (${role.code})`,
+          }))}
+        />
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+          <Button
+            htmlType="button"
+            theme="outline" type="tertiary"
+            onClick={() => onOpenChange(false)}
+          >
+            取消
+          </Button>
+          <FormSubmit disabled={loading} />
+        </div>
+      </Form>
+    </Modal>
   );
 }

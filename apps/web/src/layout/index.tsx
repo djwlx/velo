@@ -1,33 +1,88 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { useLocation } from 'wouter';
+
 import { useUser } from '@/stores/user';
 import { Header } from './header';
-import { useLocation } from 'wouter';
 import { Sidebar } from './sidebar';
-interface LayoutProps {
+
+const DEFAULT_SIDEBAR_PATHS = ['/setting'];
+
+export interface LayoutProps {
   children: ReactNode;
+  /** 这些路径下隐藏 Header */
+  hideHeaderPaths?: string[];
+  /** 只在需要 Sidebar 的路径下展示，默认 ['/setting'] */
+  sidebarPaths?: string[];
 }
 
-export function Layout({ children }: LayoutProps) {
+function matchPath(path: string, patterns: string[]): boolean {
+  return patterns.some((pattern) =>
+    pattern === '/'
+      ? path === '/'
+      : path === pattern || path.startsWith(`${pattern}/`)
+  );
+}
+
+export function Layout({
+  children,
+  hideHeaderPaths = [],
+  sidebarPaths = DEFAULT_SIDEBAR_PATHS,
+}: LayoutProps) {
   const refresh = useUser((state) => state.refresh);
   const [location] = useLocation();
 
-  const showSidebar = location.startsWith('/setting');
+  const showHeader = !matchPath(location, hideHeaderPaths);
+  const showSidebar = matchPath(location, sidebarPaths);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
 
   return (
-    <div className="w-screen h-dvh flex flex-col">
-      <Header />
-      <div className="flex min-h-0 min-w-0 flex-1">
-        {showSidebar && (
-          <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-sidebar-border bg-sidebar md:block">
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        width: '100%',
+        height: '100dvh',
+        overflow: 'hidden',
+      }}
+    >
+      {showHeader ? (
+        <div style={{ flexShrink: 0 }}>
+          <Header />
+        </div>
+      ) : null}
+      <div
+        style={{
+          display: 'flex',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+        }}
+      >
+        {showSidebar ? (
+          <aside
+            style={{
+              width: 256,
+              flexShrink: 0,
+              height: '100%',
+              overflowY: 'auto',
+            }}
+          >
             <Sidebar />
           </aside>
-        )}
-        <div data-scroll-root className="min-w-0 flex-1 overflow-auto">
+        ) : null}
+        <div
+          data-scroll-root
+          style={{
+            flex: 1,
+            minWidth: 0,
+            height: '100%',
+            overflowY: 'auto',
+          }}
+        >
           {children}
         </div>
       </div>

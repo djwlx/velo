@@ -1,10 +1,20 @@
+import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
+import { semiTheming } from '@douyinfe/semi-vite-plugin';
 import { defineConfig } from 'vite';
+
+const require = createRequire(import.meta.url);
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    semiTheming({
+      cssLayer: true,
+      theme: '@semi-bot/semi-theme-velo',
+      include: require.resolve('@semi-bot/semi-theme-velo/scss/local.scss'),
+    }),
+  ],
   resolve: {
     alias: {
       '@': `${import.meta.dirname}/src`,
@@ -17,6 +27,7 @@ export default defineConfig({
     allowedHosts: ['5173.djwl.top'],
   },
   build: {
+    cssMinify: 'esbuild',
     rollupOptions: {
       output: {
         manualChunks(id: string) {
