@@ -28,13 +28,23 @@ export function useVirtualizedTable({
   const [height, setHeight] = useState(() =>
     Math.max(minHeight, window.innerHeight - heightOffset)
   );
+  // 容器宽度变化时 Semi 虚拟表格不会重新计算列宽，remount 一次让列宽跟随。
+  const [resizeKey, setResizeKey] = useState(0);
 
   useEffect(() => {
+    let timer: number | undefined;
     const updateHeight = () => {
       setHeight(Math.max(minHeight, window.innerHeight - heightOffset));
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setResizeKey((current) => current + 1);
+      }, 180);
     };
     window.addEventListener('resize', updateHeight);
-    return () => window.removeEventListener('resize', updateHeight);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', updateHeight);
+    };
   }, [heightOffset, minHeight]);
 
   const virtualized = useMemo(
@@ -63,5 +73,5 @@ export function useVirtualizedTable({
     [height, itemCount, onLoadMore, preloadViewports, rowHeight]
   );
 
-  return { height, virtualized };
+  return { height, virtualized, resizeKey };
 }

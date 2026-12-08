@@ -19,11 +19,7 @@ export function FileBreadcrumb({
 }: FileBreadcrumbProps) {
   return (
     <div className={styles.bar}>
-      <Breadcrumb
-        compact={false}
-        aria-label="文件路径"
-        className={styles.breadcrumb}
-      >
+      <Breadcrumb compact={false} autoCollapse={false} aria-label="文件路径">
         {items.map((entry, index) => (
           <Breadcrumb.Item
             key={entry.cid}

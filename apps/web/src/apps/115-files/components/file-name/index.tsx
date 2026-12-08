@@ -13,6 +13,8 @@ import { Typography } from '@douyinfe/semi-ui';
 import { isVideoFileName } from '@/apps/video/utils';
 import clsx from 'clsx';
 
+import styles from './index.module.scss';
+
 const IMAGE_EXTENSIONS = new Set([
   'jpg',
   'jpeg',
@@ -145,8 +147,8 @@ export function FileName({
           : false
       }
       icon={<Icon className={clsx(iconClassName)} />}
-      ellipsis={{ showTooltip: true }}
-      className={clsx(className)}
+      ellipsis={{ rows: 2, showTooltip: true }}
+      className={clsx(styles.name, className)}
     >
       {name}
     </Typography.Text>

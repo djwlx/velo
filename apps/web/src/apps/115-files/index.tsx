@@ -1,6 +1,6 @@
 import { Card, Table } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSearchParams } from 'wouter';
 
 import { withAuth } from '@/components/permission';
@@ -16,7 +16,7 @@ import { useFileActivation } from './hooks/useFileActivation';
 import { ROOT_ENTRY } from './utils';
 import styles from './index.module.scss';
 
-const ROW_HEIGHT = 59;
+const ROW_HEIGHT = 64;
 const TABLE_HEIGHT_OFFSET = 201;
 
 function FileList115() {
@@ -25,17 +25,27 @@ function FileList115() {
   const { items, breadcrumbs, isLoading, hasError, refresh, loadMore } =
     use115FileList(cid);
   const { navigate, activate } = useFileActivation();
-  const [selection, setSelection] = useState<{
-    cid: string;
-    items: ItemsType[];
-  }>({ cid, items: [] });
-  const selectedItems = selection.cid === cid ? selection.items : [];
-  const { height, virtualized } = useVirtualizedTable({
+  const { height, virtualized, resizeKey } = useVirtualizedTable({
     rowHeight: ROW_HEIGHT,
     heightOffset: TABLE_HEIGHT_OFFSET,
     itemCount: items.length,
     onLoadMore: loadMore,
   });
+  const [selection, setSelection] = useState<{
+    cid: string;
+    resizeKey: number;
+    items: ItemsType[];
+  }>({ cid, resizeKey, items: [] });
+  const [tableVersion, setTableVersion] = useState(0);
+  const selectedItems =
+    selection.cid === cid && selection.resizeKey === resizeKey
+      ? selection.items
+      : [];
+  const handleRefresh = useCallback(() => {
+    setSelection({ cid, resizeKey, items: [] });
+    setTableVersion((current) => current + 1);
+    refresh();
+  }, [cid, refresh, resizeKey]);
 
   const columns: ColumnProps<ItemsType>[] = [
     {
@@ -62,16 +72,16 @@ function FileList115() {
   ];
 
   return (
-    <main>
+    <main className={styles.page}>
       <Card>
         <FileBreadcrumb
           items={breadcrumbs}
           loading={isLoading}
-          onRefresh={refresh}
+          onRefresh={handleRefresh}
           onNavigate={(entry) => navigate(entry.cid)}
         />
         <Table<ItemsType>
-          key={cid}
+          key={`${cid}-${tableVersion}-${resizeKey}`}
           dataSource={items}
           columns={columns}
           rowKey="id"
@@ -82,7 +92,7 @@ function FileList115() {
           empty={hasError ? '文件列表加载失败，请刷新重试' : '文件夹为空'}
           rowSelection={{
             onChange: (_selectedKeys, selectedRows) =>
-              setSelection({ cid, items: selectedRows ?? [] }),
+              setSelection({ cid, resizeKey, items: selectedRows ?? [] }),
           }}
           onRow={(item) => ({
             onClick: (event) => {
@@ -101,10 +111,11 @@ function FileList115() {
         />
       </Card>
       {selectedItems.length > 0 ? (
-        <div className={styles.selectionBar}>
-          <span>已选 {selectedItems.length} 项</span>
-          <SelectionActions selectedItems={selectedItems} refresh={refresh} />
-        </div>
+        <SelectionActions
+          key={selectedItems.map((item) => item.id).join(',')}
+          selectedItems={selectedItems}
+          refresh={handleRefresh}
+        />
       ) : null}
     </main>
   );

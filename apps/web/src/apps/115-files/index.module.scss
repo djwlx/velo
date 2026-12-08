@@ -1,6 +1,3 @@
-.selectionBar {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
+.page :global(.semi-table-body) {
+  overflow-x: hidden !important;
 }

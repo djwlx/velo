@@ -24,8 +24,8 @@ function App() {
     >
       <motion.div
         key={location}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
         transition={{ duration: 0.18, ease: 'easeOut' }}
       >
         <Switch>
