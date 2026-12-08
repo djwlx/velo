@@ -1,15 +1,13 @@
 import { SideSheet } from '@douyinfe/semi-ui';
 
-import { Sidebar } from '../sidebar';
+import { Sidebar } from './sidebar';
 
 interface SidebarSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function SidebarSheet(props: SidebarSheetProps) {
-  const { open, onOpenChange } = props;
-
+export function SidebarSheet({ open, onOpenChange }: SidebarSheetProps) {
   return (
     <SideSheet
       visible={open}

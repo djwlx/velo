@@ -1,6 +1,5 @@
 .layout {
   height: calc(100dvh - 56px);
-  min-height: 0;
 }
 
 .sider {
@@ -10,10 +9,14 @@
 
 .content {
   flex: 1;
-  min-width: 0;
   overflow-y: auto;
   padding: 24px;
   background: var(--semi-color-bg-0);
+}
+
+.menuButton:global(.semi-button) {
+  display: none;
+  margin-bottom: 16px;
 }
 
 @media (max-width: 768px) {
@@ -23,5 +26,9 @@
 
   .content {
     padding: 16px;
+  }
+
+  .menuButton:global(.semi-button) {
+    display: inline-flex;
   }
 }

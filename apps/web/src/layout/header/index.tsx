@@ -1,117 +1,63 @@
-import { useState } from 'react';
-import { Avatar, Button, Dropdown, Nav } from '@douyinfe/semi-ui';
-import { IconExit, IconMenu, IconSetting } from '@douyinfe/semi-icons';
-import { Link, useLocation } from 'wouter';
+import { Avatar, Dropdown, Nav } from '@douyinfe/semi-ui';
+import { IconExit, IconSetting } from '@douyinfe/semi-icons';
+import { useLocation } from 'wouter';
 
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
+import { getInitials } from '../utils';
 import { useUser } from '@/stores/user';
-import { SidebarSheet } from './SidebarSheet';
 import styles from './index.module.scss';
-
-function getInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-
-  if (parts.length > 1) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-
-  return Array.from(parts[0] ?? '')
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
 
 export function Header() {
   const signOut = useUser((state) => state.signOut);
   const user = useUser((state) => state.user);
-  const [location, setLocation] = useLocation();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [, setLocation] = useLocation();
   const userInitials = getInitials(user?.nickname || user?.email || '');
   const avatarSrc = useAvatarSrc(user?.avatar ?? '');
 
-  const showSidebar = location.startsWith('/setting');
-
   return (
-    <>
-      <Nav
-        mode="horizontal"
-        className={styles.nav}
-        header={
-          <div className={styles.header}>
-            {showSidebar ? (
-              <Button
-                theme="borderless"
-                type="tertiary"
-                icon={<IconMenu />}
-                className={styles.menuButton}
-                onClick={() => setSidebarOpen(true)}
-                aria-label="打开导航菜单"
-              />
-            ) : null}
-            <Link href="/" className={styles.logoLink}>
-              <img
-                src="/logo.svg"
-                alt=""
-                aria-hidden="true"
-                className={styles.logo}
-              />
-              <span>Velo</span>
-            </Link>
-          </div>
-        }
-        footer={
-          user ? (
-            <Dropdown
-              trigger="click"
-              position="bottomRight"
-              render={
-                <Dropdown.Menu>
-                  <Dropdown.Item onClick={() => setLocation('/setting/me')}>
-                    <div className={styles.account}>
-                      <Avatar
-                        src={avatarSrc ?? undefined}
-                        alt=""
-                        shape="circle"
-                        className={styles.avatarSmall}
-                      >
-                        {userInitials}
-                      </Avatar>
-                      <span>{user.nickname || user.email}</span>
-                    </div>
-                  </Dropdown.Item>
-                  <Dropdown.Divider />
-                  <Dropdown.Item
-                    icon={<IconSetting />}
-                    onClick={() => setLocation('/setting/me')}
-                  >
-                    设置
-                  </Dropdown.Item>
-                  <Dropdown.Divider />
-                  <Dropdown.Item icon={<IconExit />} onClick={signOut}>
-                    退出登录
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              }
-            >
-              <button
-                type="button"
-                className={styles.accountTrigger}
-                aria-label="账户菜单"
-              >
-                <Avatar
-                  src={avatarSrc ?? undefined}
-                  alt=""
-                  shape="circle"
-                  className={styles.avatarTrigger}
+    <Nav
+      mode="horizontal"
+      header={{
+        logo: <img src="/logo.svg" alt="" />,
+        text: 'Velo',
+        link: '/',
+        linkOptions: {
+          onClick: (event) => {
+            event.preventDefault();
+            setLocation('/');
+          },
+        },
+      }}
+      footer={
+        user && (
+          <Dropdown
+            trigger="click"
+            clickToHide
+            render={
+              <Dropdown.Menu>
+                <Dropdown.Item
+                  icon={<IconSetting />}
+                  onClick={() => setLocation('/setting/me')}
                 >
-                  {userInitials}
-                </Avatar>
-              </button>
-            </Dropdown>
-          ) : null
-        }
-      />
-      <SidebarSheet open={sidebarOpen} onOpenChange={setSidebarOpen} />
-    </>
+                  设置
+                </Dropdown.Item>
+                <Dropdown.Item icon={<IconExit />} onClick={signOut}>
+                  退出登录
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            }
+          >
+            <Avatar
+              src={avatarSrc ?? undefined}
+              alt=""
+              shape="circle"
+              className={styles.avatarTrigger}
+            >
+              {userInitials}
+            </Avatar>
+          </Dropdown>
+        )
+      }
+    />
   );
 }
