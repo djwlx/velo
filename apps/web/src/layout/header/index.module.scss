@@ -69,3 +69,13 @@
   width: 36px;
   height: 36px;
 }
+
+.menuButton:global(.semi-button) {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .menuButton:global(.semi-button) {
+    display: inline-flex;
+  }
+}

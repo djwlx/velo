@@ -31,10 +31,6 @@ export function Header() {
 
   const showSidebar = location.startsWith('/setting');
 
-  if (location.startsWith('/login') || location.startsWith('/register')) {
-    return null;
-  }
-
   return (
     <>
       <Nav
@@ -47,6 +43,7 @@ export function Header() {
                 theme="borderless"
                 type="tertiary"
                 icon={<IconMenu />}
+                className={styles.menuButton}
                 onClick={() => setSidebarOpen(true)}
                 aria-label="打开导航菜单"
               />

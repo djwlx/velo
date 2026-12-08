@@ -1,85 +1,96 @@
-import { Fragment, useMemo } from 'react';
 import { Nav } from '@douyinfe/semi-ui';
-import { IconSetting } from '@douyinfe/semi-icons';
+import {
+  IconCloud,
+  IconGridSquare,
+  IconShield,
+  IconUserCircle,
+  IconUserGroup,
+} from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
 import { useUser } from '@/stores/user';
-import { settingSidebarConfig } from './configs/setting';
 import { VersionBadge } from './VersionBadge';
-import type { SidebarProps, SidebarSection } from './types';
 import styles from './index.module.scss';
 
-export function Sidebar(props: SidebarProps) {
-  const { sections: propSections, onNavigate } = props;
+interface SidebarProps {
+  onNavigate?: () => void;
+}
+
+export function Sidebar({ onNavigate }: SidebarProps) {
   const [location, setLocation] = useLocation();
   const roles = useUser((state) => state.roles);
+  const isAdmin = roles.some((role) => role.code === 'admin');
 
-  const sections = useMemo<SidebarSection[]>(() => {
-    const config = location.startsWith('/setting')
-      ? settingSidebarConfig
-      : (propSections ?? []);
+  const personalItems = [
+    {
+      itemKey: '/setting/me',
+      text: '用户信息',
+      icon: <IconUserCircle />,
+    },
+  ];
 
-    return config.filter((item) => {
-      if (item.roles) {
-        return item.roles.some((role) =>
-          roles.some((granted) => granted.code === role)
-        );
-      }
-      return true;
-    });
-  }, [propSections, location, roles]);
+  const adminItems = [
+    {
+      itemKey: '/setting/dashboard',
+      text: '仪表盘',
+      icon: <IconGridSquare />,
+    },
+    {
+      itemKey: '/setting/accounts',
+      text: '账户配置',
+      icon: <IconCloud />,
+    },
+    {
+      itemKey: '/setting/users',
+      text: '用户管理',
+      icon: <IconUserGroup />,
+    },
+    {
+      itemKey: '/setting/roles',
+      text: '角色管理',
+      icon: <IconShield />,
+    },
+  ];
 
-  const activeKey = sections
-    .flatMap((section) => section.items)
-    .find((item) =>
-      item.href === '/'
-        ? location === '/'
-        : location === item.href || location.startsWith(`${item.href}/`)
-    )?.href;
+  const items = [
+    {
+      itemKey: 'personal',
+      text: '个人设置',
+      items: personalItems,
+    },
+    ...(isAdmin
+      ? [
+          {
+            itemKey: 'admin',
+            text: '管理员设置',
+            items: adminItems,
+          },
+        ]
+      : []),
+  ];
+
+  const allItems = [...personalItems, ...(isAdmin ? adminItems : [])];
+  const activeKey = allItems.find(
+    (item) =>
+      location === item.itemKey || location.startsWith(`${item.itemKey}/`)
+  )?.itemKey;
 
   return (
     <Nav
+      key={isAdmin ? 'admin' : 'user'}
       aria-label="设置导航"
       mode="vertical"
       className={styles.nav}
+      items={items}
+      defaultOpenKeys={isAdmin ? ['personal', 'admin'] : ['personal']}
       selectedKeys={activeKey ? [activeKey] : []}
       onSelect={({ itemKey }) => {
-        if (typeof itemKey === 'string') {
+        if (typeof itemKey === 'string' && itemKey.startsWith('/setting/')) {
           setLocation(itemKey);
           onNavigate?.();
         }
       }}
-      header={
-        <div className={styles.header}>
-          <div className={styles.logoBox}>
-            <IconSetting />
-          </div>
-          <div className={styles.titleWrap}>
-            <span className={styles.title}>设置</span>
-            <span className={styles.subtitle}>管理账户与权限</span>
-          </div>
-        </div>
-      }
       footer={<VersionBadge />}
-    >
-      {sections.map((section, index) => (
-        <Fragment key={section.title ?? index}>
-          {section.title ? (
-            <li className={styles.sectionTitle}>{section.title}</li>
-          ) : null}
-          {section.items.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Nav.Item
-                key={item.href}
-                itemKey={item.href}
-                icon={<Icon />}
-                text={item.label}
-              />
-            );
-          })}
-        </Fragment>
-      ))}
-    </Nav>
+    />
   );
 }

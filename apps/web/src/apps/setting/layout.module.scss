@@ -1,0 +1,27 @@
+.layout {
+  height: calc(100dvh - 56px);
+  min-height: 0;
+}
+
+.sider {
+  width: 256px;
+  background: var(--semi-color-bg-1);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--semi-color-bg-0);
+}
+
+@media (max-width: 768px) {
+  .sider {
+    display: none;
+  }
+
+  .content {
+    padding: 16px;
+  }
+}
