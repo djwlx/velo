@@ -1,4 +1,10 @@
-.avatar {
-  width: 96px;
-  height: 96px;
+// Semi 的 .semi-avatar-hover 已铺满并绝对定位，这里只做内容居中与遮罩
+.hoverMask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--semi-color-white);
+  background-color: var(--semi-color-overlay-bg);
 }

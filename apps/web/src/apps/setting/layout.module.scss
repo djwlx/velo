@@ -5,6 +5,8 @@
 .sider {
   width: 256px;
   background: var(--semi-color-bg-1);
+  // 仅 PC 侧栏需要与内容区做分隔；移动端 Sider 被隐藏，改用 SideSheet，不需要边框
+  border-right: 1px solid var(--semi-color-border);
 }
 
 .content {

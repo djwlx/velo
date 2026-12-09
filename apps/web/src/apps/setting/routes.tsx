@@ -1,4 +1,4 @@
-import { Route, Switch } from 'wouter';
+import { Redirect, Route, Switch } from 'wouter';
 
 import { NotFound } from '@/components/states/NotFound';
 
@@ -6,9 +6,12 @@ import { SettingLayout } from './layout';
 import AccountConfig from './accounts';
 import AdminDashboard from './dashboard';
 import RoleManagement from './roles';
-import Setting from './index';
 import UserInfo from './user';
 import UserManagement from './users';
+
+function SettingIndex() {
+  return <Redirect to="/setting/me" />;
+}
 
 export function SettingRoutes() {
   return (
@@ -19,7 +22,7 @@ export function SettingRoutes() {
         <Route path="/setting/dashboard" component={AdminDashboard} />
         <Route path="/setting/accounts" component={AccountConfig} />
         <Route path="/setting/roles" component={RoleManagement} />
-        <Route path="/setting" component={Setting} />
+        <Route path="/setting" component={SettingIndex} />
         <Route component={NotFound} />
       </Switch>
     </SettingLayout>
