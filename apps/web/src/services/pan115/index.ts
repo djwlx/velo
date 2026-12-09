@@ -48,7 +48,7 @@ export const getFileDownloadUrl = (pickCode: string): string => {
     throw new TypeError('pickCode is required');
   }
 
-  return `${API_BASE_URL}/115/file/${encodeURIComponent(normalizedPickCode)}`;
+  return `${API_BASE_URL}/115/files/${encodeURIComponent(normalizedPickCode)}/download`;
 };
 
 export type RandomPicInfo = {
@@ -67,7 +67,7 @@ export type RandomPicInfo = {
 export const getRandomPic = async (): Promise<RandomPicInfo> => {
   const params = new URLSearchParams({ mode: 'json', t: String(Date.now()) });
   const response = await request<RandomPicInfo>(
-    `/115/pic/random?${params.toString()}`,
+    `/115/random/pic?${params.toString()}`,
     { toast: false }
   );
   return response.data;
@@ -95,7 +95,7 @@ export const getRandomVideo = async (
     params.append('exclude', code);
   }
   const response = await request<RandomVideoInfo>(
-    `/115/video/random?${params.toString()}`
+    `/115/random/video?${params.toString()}`
   );
   return response.data;
 };
@@ -106,7 +106,7 @@ export const getRandomVideoStreamUrl = (pickCode: string): string => {
     throw new TypeError('pickCode is required');
   }
 
-  return `${API_BASE_URL}/115/video/random?pickCode=${encodeURIComponent(normalizedPickCode)}`;
+  return `${API_BASE_URL}/115/random/video?pickCode=${encodeURIComponent(normalizedPickCode)}`;
 };
 
 export const getVideoStreamUrl = (pickCode: string): string => {
@@ -116,7 +116,7 @@ export const getVideoStreamUrl = (pickCode: string): string => {
   }
 
   const url = new URL(
-    `${API_BASE_URL}/115/video/stream/${encodeURIComponent(normalizedPickCode)}`,
+    `${API_BASE_URL}/115/files/${encodeURIComponent(normalizedPickCode)}/stream`,
     window.location.origin
   );
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
@@ -157,14 +157,14 @@ export const get115CacheStats = () =>
 
 export const start115QrLogin = () =>
   request<{ sessionId: string; imageDataUrl: string; expiresAt: number }>(
-    '/115/account/login/qr',
+    '/115/account/qr',
     { method: 'POST' }
   );
 
 export const poll115QrLogin = (sessionId: string) =>
   request<{
     status: 'waiting' | 'scanned' | 'authorized' | 'expired' | 'failed';
-  }>(`/115/account/login/qr/${encodeURIComponent(sessionId)}`);
+  }>(`/115/account/qr/${encodeURIComponent(sessionId)}`);
 
 export const remove115Account = () =>
   request<{ bound: false }>('/115/account', { method: 'DELETE' });
@@ -197,10 +197,10 @@ const postCacheRequest = (path: string, cids: string[]) =>
   });
 
 export const cachePics = (cids: string[]) =>
-  postCacheRequest('/115/pic/cache', cids);
+  postCacheRequest('/115/cache/pic', cids);
 
 export const cacheVideos = (cids: string[]) =>
-  postCacheRequest('/115/video/cache', cids);
+  postCacheRequest('/115/cache/video', cids);
 
 export type {
   GetPan115FilesParams,

@@ -12,7 +12,7 @@ import { createCacheHandler, createClearHandler } from './cache.js';
 import { is115LocalProxyEnabled, redirectTo115 } from './download.js';
 
 const PIC_CACHE_LOCK_KEY = 'pan115-pic-cache';
-const PIC_STREAM_PATH = '/api/115/pic/random';
+const PIC_STREAM_PATH = '/api/115/random/pic';
 const PICK_CODE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 const DOWNLOAD_INFO_CACHE_TTL_MS = 10 * 60 * 1000;
 const DOWNLOAD_INFO_CACHE_MAX_ENTRIES = 100;
