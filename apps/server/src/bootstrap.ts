@@ -8,9 +8,7 @@ try {
   } else {
     await import('./index.js');
   }
-} catch (error) {
-  console.error(
-    'Server startup failed. Check data directory access and database migrations.',
-  );
+} catch (e) {
+  console.error('Server startup failed. Check data directory access and database migrations.', e);
   process.exitCode = 1;
 }

@@ -6,7 +6,9 @@ import { z } from 'zod';
 
 import { Client115 } from '../../../libs/pan115/index.js';
 import { fail, success } from '../../../utils/response.js';
-import { deleteProvider, get115Cookie, saveProvider } from '../../provider/repository.js';
+import { deleteConfig } from '../../config/repository.js';
+import { getConfigValue, setConfigValue } from '../../config/service.js';
+import { ConfigKey } from '../../config/types.js';
 import type { Pan115Env } from '../types.js';
 
 const QR_SESSION_TTL_MS = 10 * 60 * 1000;
@@ -35,7 +37,7 @@ function preventCaching(c: Parameters<Handler<Pan115Env>>[0]): void {
 
 export const get115AccountStatus: Handler<Pan115Env> = (c) => {
   preventCaching(c);
-  const cookie = get115Cookie();
+  const cookie = getConfigValue(ConfigKey.cookie115);
   if (!cookie) return c.json(success({ bound: false, profile: null, profileAvailable: true }));
 
   return new Client115({ cookie }).user
@@ -111,7 +113,7 @@ export const poll115QrLogin: Handler<Pan115Env> = async (c) => {
     }
     if (status === 2) {
       const cookie = await client.user.loginWithQrCode(session.token.uid);
-      saveProvider('115', { cookie });
+      setConfigValue(ConfigKey.cookie115, cookie);
       qrLoginSessions.delete(sessionId);
       c.get('logger').info('115 account QR login completed');
       return c.json(success({ status: 'authorized' as const }));
@@ -134,7 +136,7 @@ export const poll115QrLogin: Handler<Pan115Env> = async (c) => {
 export const remove115Account: Handler<Pan115Env> = (c) => {
   preventCaching(c);
   qrLoginSessions.clear();
-  deleteProvider('115');
+  deleteConfig(ConfigKey.cookie115);
   c.get('logger').info('115 account disconnected');
   return c.json(success({ bound: false }));
 };

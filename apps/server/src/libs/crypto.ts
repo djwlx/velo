@@ -50,7 +50,7 @@ export function ensureAppSecret(dataDirectory: string, sqlite: Database.Database
 
   const existing = sqlite
     .prepare(
-      'SELECT EXISTS (SELECT 1 FROM velo_users) OR EXISTS (SELECT 1 FROM velo_config) OR EXISTS (SELECT 1 FROM velo_provider) AS present',
+      'SELECT EXISTS (SELECT 1 FROM velo_users) OR EXISTS (SELECT 1 FROM velo_config) AS present',
     )
     .get() as { present: number };
   if (existing.present) {

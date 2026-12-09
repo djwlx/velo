@@ -102,7 +102,6 @@ test('fresh startup creates only the current schema tables', () => {
         'velo_config',
         'velo_files_115',
         'velo_files_local',
-        'velo_provider',
         'velo_role_permissions',
         'velo_roles',
         'velo_user_roles',

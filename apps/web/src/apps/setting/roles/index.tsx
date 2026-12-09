@@ -113,24 +113,18 @@ function RoleManagement() {
   ];
 
   return (
-    <main>
-      <Card>
-        <div className={styles.header}>
-          <h3 className={styles.title}>角色管理</h3>
-          <Button icon={<IconPlus />} onClick={openCreate}>
-            新增角色
-          </Button>
-        </div>
-        <Table<RoleDetail>
-          bordered={false}
-          dataSource={roles}
-          columns={columns}
-          rowKey="id"
-          loading={loading}
-          pagination={false}
-        />
-      </Card>
-
+    <Card bordered={false} title="角色管理">
+      {/* <Button icon={<IconPlus />} onClick={openCreate}>
+        新增角色
+      </Button> */}
+      <Table<RoleDetail>
+        bordered={false}
+        dataSource={roles}
+        columns={columns}
+        rowKey="id"
+        loading={loading}
+        pagination={false}
+      />
       <RoleFormDialog
         key={formRole?.id ?? 'create'}
         open={formOpen}
@@ -152,7 +146,7 @@ function RoleManagement() {
       >
         确定要删除「{deleting?.name ?? ''}」吗？此操作不可撤销。
       </Modal>
-    </main>
+    </Card>
   );
 }
 
