@@ -3,7 +3,6 @@ import { ACCESS_TOKEN_KEY } from '@/utils/request';
 import type { BreadcrumbEntry } from './types';
 
 export const PAGE_SIZE = 50;
-export { isVideoFileName } from '@/apps/video/utils';
 
 export const ROOT_ENTRY: BreadcrumbEntry = { cid: '0', name: '115网盘' };
 

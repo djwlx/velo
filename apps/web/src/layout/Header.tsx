@@ -3,9 +3,8 @@ import { IconExit, IconSetting } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
-import { getInitials } from '../utils';
+import { getInitials } from './utils';
 import { useUser } from '@/stores/user';
-import styles from './index.module.scss';
 
 export function Header() {
   const signOut = useUser((state) => state.signOut);
@@ -50,8 +49,8 @@ export function Header() {
             <Avatar
               src={avatarSrc ?? undefined}
               alt=""
+              size="small"
               shape="circle"
-              className={styles.avatarTrigger}
             >
               {userInitials}
             </Avatar>

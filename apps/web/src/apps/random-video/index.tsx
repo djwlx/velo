@@ -5,7 +5,6 @@ import {
   useState,
   type TouchEvent,
 } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   IconArrowLeft,
   IconDelete,
@@ -64,7 +63,6 @@ export function RandomVideoPage() {
 
   const [videos, setVideos] = useState<FeedVideo[]>([]);
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [exhausted, setExhausted] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -145,7 +143,6 @@ export function RandomVideoPage() {
         navigationLock.current = false;
       }, NAVIGATION_COOLDOWN_MS);
 
-      setDirection(step);
       setIndex((current) => {
         const next = current + step;
         return next >= 0 && next < videos.length ? next : current;
@@ -305,18 +302,9 @@ export function RandomVideoPage() {
       </div>
 
       {activeVideo ? (
-        <AnimatePresence initial={false}>
-          <motion.div
-            key={activeVideo.id}
-            initial={{ y: direction > 0 ? '100%' : '-100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: direction > 0 ? '-100%' : '100%' }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className={styles.stage}
-          >
-            <RandomVideoPlayer src={activeVideo.src} name={activeVideo.name} />
-          </motion.div>
-        </AnimatePresence>
+        <div className={styles.stage}>
+          <RandomVideoPlayer src={activeVideo.src} name={activeVideo.name} />
+        </div>
       ) : (
         <div className={styles.overlay}>
           {error ? (

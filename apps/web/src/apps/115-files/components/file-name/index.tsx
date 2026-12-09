@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ReactNode } from 'react';
 import {
   IconArchive,
   IconCode,
@@ -10,7 +10,7 @@ import {
 } from '@douyinfe/semi-icons';
 
 import { Typography } from '@douyinfe/semi-ui';
-import { isVideoFileName } from '@/apps/video/utils';
+import { isVideoFileName } from '@/utils/video';
 import clsx from 'clsx';
 
 import styles from './index.module.scss';
@@ -102,19 +102,20 @@ const getExtension = (name: string) =>
 export const isPreviewableFileName = (name: string): boolean =>
   isVideoFileName(name) || PREVIEW_EXTENSIONS.has(getExtension(name));
 
-function getFileIcon(name: string): ComponentType<{ className?: string }> {
+function getFileIcon(name: string, className?: string): ReactNode {
   const extension = getExtension(name);
+  const props = { className };
 
-  if (IMAGE_EXTENSIONS.has(extension)) return IconImage;
-  if (isVideoFileName(name)) return IconVideo;
-  if (AUDIO_EXTENSIONS.has(extension)) return IconMusic;
-  if (ARCHIVE_EXTENSIONS.has(extension)) return IconArchive;
-  if (CODE_EXTENSIONS.has(extension)) return IconCode;
-  if (SPREADSHEET_EXTENSIONS.has(extension)) return IconFile;
-  if (PRESENTATION_EXTENSIONS.has(extension)) return IconFile;
-  if (DOCUMENT_EXTENSIONS.has(extension)) return IconFile;
+  if (IMAGE_EXTENSIONS.has(extension)) return <IconImage {...props} />;
+  if (isVideoFileName(name)) return <IconVideo {...props} />;
+  if (AUDIO_EXTENSIONS.has(extension)) return <IconMusic {...props} />;
+  if (ARCHIVE_EXTENSIONS.has(extension)) return <IconArchive {...props} />;
+  if (CODE_EXTENSIONS.has(extension)) return <IconCode {...props} />;
+  if (SPREADSHEET_EXTENSIONS.has(extension)) return <IconFile {...props} />;
+  if (PRESENTATION_EXTENSIONS.has(extension)) return <IconFile {...props} />;
+  if (DOCUMENT_EXTENSIONS.has(extension)) return <IconFile {...props} />;
 
-  return IconFile;
+  return <IconFile {...props} />;
 }
 
 export interface FileNameProps {
@@ -132,7 +133,13 @@ export function FileName({
   className,
   iconClassName,
 }: FileNameProps) {
-  const Icon = isDirectory ? IconFolder : getFileIcon(name);
+  const iconClassNameValue = clsx(iconClassName);
+  const icon = isDirectory ? (
+    <IconFolder className={iconClassNameValue} />
+  ) : (
+    getFileIcon(name, iconClassNameValue)
+  );
+
   return (
     <Typography.Text
       link={
@@ -146,7 +153,7 @@ export function FileName({
             }
           : false
       }
-      icon={<Icon className={clsx(iconClassName)} />}
+      icon={icon}
       ellipsis={{ rows: 2, showTooltip: true }}
       className={clsx(styles.name, className)}
     >
