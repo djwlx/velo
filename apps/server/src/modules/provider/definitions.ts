@@ -1,9 +1,9 @@
-export type AccountFieldType = 'text' | 'password' | 'number' | 'boolean';
+export type ProviderFieldType = 'text' | 'password' | 'number' | 'boolean';
 
-export type AccountField = {
+export type ProviderField = {
   key: string;
   label: string;
-  type: AccountFieldType;
+  type: ProviderFieldType;
   required?: boolean;
   secret?: boolean;
   placeholder?: string;
@@ -11,16 +11,16 @@ export type AccountField = {
   default?: string | number | boolean;
 };
 
-export type AccountProvider = {
+export type ProviderDefinition = {
   id: string;
   name: string;
   description: string;
   /** 前端可用于展示 provider 专属登录入口 */
   login?: 'qrcode';
-  fields: AccountField[];
+  fields: ProviderField[];
 };
 
-export const ACCOUNT_PROVIDERS: AccountProvider[] = [
+export const PROVIDER_DEFINITIONS: ProviderDefinition[] = [
   {
     id: '115',
     name: '115 网盘',
@@ -47,6 +47,6 @@ export const ACCOUNT_PROVIDERS: AccountProvider[] = [
   },
 ];
 
-export function getAccountProvider(providerId: string): AccountProvider | undefined {
-  return ACCOUNT_PROVIDERS.find((provider) => provider.id === providerId);
+export function getProviderDefinition(providerId: string): ProviderDefinition | undefined {
+  return PROVIDER_DEFINITIONS.find((provider) => provider.id === providerId);
 }

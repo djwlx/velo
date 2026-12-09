@@ -147,6 +147,14 @@ export const get115AccountStatus = () =>
     profileAvailable: boolean;
   }>('/115/account');
 
+export interface Pan115CacheStats {
+  cachedRandomPicCount: number;
+  cachedRandomVideoCount: number;
+}
+
+export const get115CacheStats = () =>
+  request<Pan115CacheStats>('/115/stats');
+
 export const start115QrLogin = () =>
   request<{ sessionId: string; imageDataUrl: string; expiresAt: number }>(
     '/115/account/login/qr',

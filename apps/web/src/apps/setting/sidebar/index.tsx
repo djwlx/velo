@@ -36,8 +36,8 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       icon: <IconGridSquare />,
     },
     {
-      itemKey: '/setting/accounts',
-      text: '账户配置',
+      itemKey: '/setting/providers',
+      text: '提供商',
       icon: <IconCloud />,
     },
     {

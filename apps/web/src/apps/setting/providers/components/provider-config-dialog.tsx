@@ -3,25 +3,25 @@ import { Checkbox, Input, Modal } from '@douyinfe/semi-ui';
 
 import { Button } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
-import type { AccountProvider, AccountView } from '@/services/accounts';
-import { saveAccount } from '@/services/accounts';
+import type { ProviderDefinition, ProviderView } from '@/services/providers';
+import { saveProvider } from '@/services/providers';
 
-import styles from './account-config-dialog.module.scss';
+import styles from './provider-config-dialog.module.scss';
 
 type FieldValue = string | boolean;
 type FormValues = Record<string, FieldValue>;
 
-interface AccountConfigDialogProps {
-  provider: AccountProvider | null;
-  account?: AccountView;
+interface ProviderConfigDialogProps {
+  provider: ProviderDefinition | null;
+  account?: ProviderView;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => Promise<unknown>;
 }
 
 function createFormValues(
-  provider: AccountProvider,
-  account: AccountView | undefined
+  provider: ProviderDefinition,
+  account: ProviderView | undefined
 ): FormValues {
   const values: FormValues = {};
   for (const field of provider.fields) {
@@ -38,13 +38,13 @@ function createFormValues(
   return values;
 }
 
-export function AccountConfigDialog({
+export function ProviderConfigDialog({
   provider,
   account,
   open,
   onOpenChange,
   onSaved,
-}: AccountConfigDialogProps) {
+}: ProviderConfigDialogProps) {
   const [values, setValues] = useState<FormValues>({});
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +95,7 @@ export function AccountConfigDialog({
 
     setSaving(true);
     try {
-      await saveAccount(provider.id, config);
+      await saveProvider(provider.id, config);
       toast.add({ type: 'success', title: `${provider.name} 配置已保存` });
       onOpenChange(false);
       await onSaved();
@@ -151,7 +151,7 @@ export function AccountConfigDialog({
           return (
             <div key={field.key} className={styles.field}>
               <label
-                htmlFor={`account-field-${field.key}`}
+                htmlFor={`provider-field-${field.key}`}
                 className={styles.label}
               >
                 {field.label}
@@ -160,7 +160,7 @@ export function AccountConfigDialog({
                 ) : null}
               </label>
               <Input
-                id={`account-field-${field.key}`}
+                id={`provider-field-${field.key}`}
                 type={
                   field.type === 'password'
                     ? 'password'

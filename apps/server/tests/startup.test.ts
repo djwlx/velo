@@ -23,7 +23,7 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 
-import { readAppSecret } from '../src/config/app-secret.js';
+import { readAppSecret } from '../src/libs/crypto.js';
 import { initializeServer } from '../src/server/initialize.js';
 
 const directories: string[] = [];

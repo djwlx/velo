@@ -10,6 +10,7 @@ import {
 } from './services/account.js';
 import { deleteFiles, getFile, getFiles } from './services/files.js';
 import { cacheFileIdInDB, clearPicsHandler, getRandomPic } from './services/pic.js';
+import { getCacheStats } from './services/stats.js';
 import {
   cacheVideoFileIdInDB,
   clearVideosHandler,
@@ -28,6 +29,7 @@ accountRoute.get('/login/qr/:sessionId', poll115QrLogin);
 accountRoute.delete('/', remove115Account);
 
 pan115Route.route('/account', accountRoute);
+pan115Route.get('/stats', requirePermission('admin'), getCacheStats);
 pan115Route.use(injectCookie);
 
 pan115Route.get('/pic/random', getRandomPic);

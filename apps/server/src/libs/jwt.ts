@@ -1,15 +1,13 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import { ENV } from '../config/env.js';
+import { getAppSecret } from './crypto.js';
 
 export type JwtUser = { id: number; email: string; nickname?: string };
-
-const getJwtSecret = (): string => ENV.appSecret;
 
 const encode = (value: string | Buffer): string => Buffer.from(value).toString('base64url');
 const decode = (value: string): string => Buffer.from(value, 'base64url').toString('utf8');
 const sign = (value: string): string =>
-  createHmac('sha256', getJwtSecret()).update(value, 'utf8').digest('base64url');
+  createHmac('sha256', getAppSecret()).update(value, 'utf8').digest('base64url');
 
 export const createAccessToken = (user: JwtUser): string => {
   const header = encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));

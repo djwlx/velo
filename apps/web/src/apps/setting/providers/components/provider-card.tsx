@@ -14,13 +14,13 @@ import { Avatar, Tag } from '@douyinfe/semi-ui';
 import { Button } from '@douyinfe/semi-ui';
 import { Card } from '@douyinfe/semi-ui';
 import { Skeleton } from '@douyinfe/semi-ui';
-import type { AccountProvider, AccountView } from '@/services/accounts';
+import type { ProviderDefinition, ProviderView } from '@/services/providers';
 
-import styles from './account-card.module.scss';
+import styles from './provider-card.module.scss';
 
-export interface AccountCardProps {
-  provider: AccountProvider;
-  account?: AccountView;
+export interface ProviderCardProps {
+  provider: ProviderDefinition;
+  account?: ProviderView;
   icon: SemiIconComponent;
   loading: boolean;
   pending: boolean;
@@ -32,8 +32,8 @@ export interface AccountCardProps {
 }
 
 function formatSummary(
-  provider: AccountProvider,
-  account?: AccountView
+  provider: ProviderDefinition,
+  account?: ProviderView
 ): string {
   if (!account?.configured) return '';
 
@@ -49,7 +49,7 @@ function formatSummary(
     .join(' · ');
 }
 
-export function AccountCard({
+export function ProviderCard({
   provider,
   account,
   icon: Icon,
@@ -60,7 +60,7 @@ export function AccountCard({
   onConfigure,
   onRemove,
   onQrLogin,
-}: AccountCardProps) {
+}: ProviderCardProps) {
   const configured = account?.configured ?? false;
   const initial = (profileName || provider.name).slice(0, 1);
   const summary = formatSummary(provider, account);

@@ -2,21 +2,21 @@ import { ErrorCode } from '@velo/shared';
 import type { Handler } from 'hono';
 
 import { fail, success } from '../../utils/response.js';
-import { ACCOUNT_PROVIDERS, getAccountProvider } from './providers.js';
-import { deleteAccount, getStoredAccount, saveAccount } from './repository.js';
-import type { AccountConfig, StoredAccount } from './repository.js';
+import { getProviderDefinition, PROVIDER_DEFINITIONS } from './definitions.js';
+import { deleteProvider, getStoredProvider, saveProvider } from './repository.js';
+import type { ProviderConfig, StoredProvider } from './repository.js';
 
-export type AccountView = {
+export type ProviderView = {
   provider: string;
   configured: boolean;
-  config: AccountConfig;
+  config: ProviderConfig;
   configuredFields: string[];
   updatedAt: string | null;
 };
 
-function toAccountView(providerId: string, account: StoredAccount | undefined): AccountView {
-  const provider = getAccountProvider(providerId);
-  if (!account || !provider) {
+function toProviderView(providerId: string, provider: StoredProvider | undefined): ProviderView {
+  const definition = getProviderDefinition(providerId);
+  if (!provider || !definition) {
     return {
       provider: providerId,
       configured: false,
@@ -26,11 +26,11 @@ function toAccountView(providerId: string, account: StoredAccount | undefined): 
     };
   }
 
-  const config: AccountConfig = {};
+  const config: ProviderConfig = {};
   const configuredFields: string[] = [];
 
-  for (const field of provider.fields) {
-    const value = account.config[field.key];
+  for (const field of definition.fields) {
+    const value = provider.config[field.key];
     if (field.secret) {
       if (typeof value === 'string' && value) configuredFields.push(field.key);
       continue;
@@ -40,20 +40,20 @@ function toAccountView(providerId: string, account: StoredAccount | undefined): 
   }
 
   return {
-    provider: provider.id,
+    provider: definition.id,
     configured: true,
     config,
     configuredFields,
-    updatedAt: account.updatedAt,
+    updatedAt: provider.updatedAt,
   };
 }
 
-export const getAccountsHandler: Handler = (c) =>
+export const getProvidersHandler: Handler = (c) =>
   c.json(
     success({
-      providers: ACCOUNT_PROVIDERS,
-      accounts: ACCOUNT_PROVIDERS.map((provider) =>
-        toAccountView(provider.id, getStoredAccount(provider.id)),
+      providers: PROVIDER_DEFINITIONS,
+      accounts: PROVIDER_DEFINITIONS.map((definition) =>
+        toProviderView(definition.id, getStoredProvider(definition.id)),
       ),
     }),
   );
@@ -61,14 +61,14 @@ export const getAccountsHandler: Handler = (c) =>
 function normalizeConfig(
   providerId: string,
   input: Record<string, unknown>,
-): AccountConfig | undefined {
-  const provider = getAccountProvider(providerId);
-  if (!provider) return undefined;
+): ProviderConfig | undefined {
+  const definition = getProviderDefinition(providerId);
+  if (!definition) return undefined;
 
-  const existing = getStoredAccount(providerId)?.config ?? {};
-  const config: AccountConfig = {};
+  const existing = getStoredProvider(providerId)?.config ?? {};
+  const config: ProviderConfig = {};
 
-  for (const field of provider.fields) {
+  for (const field of definition.fields) {
     const raw = input[field.key];
 
     if (field.secret) {
@@ -109,9 +109,9 @@ function normalizeConfig(
   return config;
 }
 
-export const saveAccountHandler: Handler = async (c) => {
+export const saveProviderHandler: Handler = async (c) => {
   const providerId = c.req.param('provider') ?? '';
-  if (!getAccountProvider(providerId)) {
+  if (!getProviderDefinition(providerId)) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
 
@@ -125,16 +125,16 @@ export const saveAccountHandler: Handler = async (c) => {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
 
-  const account = saveAccount(providerId, config);
-  return c.json(success(toAccountView(providerId, account)));
+  const provider = saveProvider(providerId, config);
+  return c.json(success(toProviderView(providerId, provider)));
 };
 
-export const deleteAccountHandler: Handler = (c) => {
+export const deleteProviderHandler: Handler = (c) => {
   const providerId = c.req.param('provider') ?? '';
-  if (!getAccountProvider(providerId)) {
+  if (!getProviderDefinition(providerId)) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
 
-  const removed = deleteAccount(providerId);
+  const removed = deleteProvider(providerId);
   return c.json(success({ provider: providerId, removed }));
 };

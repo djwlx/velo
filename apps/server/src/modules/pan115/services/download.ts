@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 
-import { get115LocalProxyEnabled } from '../../accounts/repository.js';
+import { get115LocalProxyEnabled } from '../../provider/repository.js';
 import type { Pan115Env } from '../types.js';
 
 export function is115LocalProxyEnabled(): boolean {

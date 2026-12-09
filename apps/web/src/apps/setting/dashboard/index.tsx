@@ -2,10 +2,10 @@ import { Card, Descriptions } from '@douyinfe/semi-ui';
 
 import { withAuth } from '@/components/permission';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
-import { getAdminDashboardStats } from '@/services/dashboard';
+import { get115CacheStats } from '@/services/pan115';
 
 function AdminDashboardPage() {
-  const { data } = useRequestQuery(getAdminDashboardStats);
+  const { data } = useRequestQuery(get115CacheStats);
   const stats = data?.data;
 
   const dashboard = [

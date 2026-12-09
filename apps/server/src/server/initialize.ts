@@ -1,4 +1,4 @@
-import { ensureAppSecret } from '../config/app-secret.js';
+import { ensureAppSecret } from '../libs/crypto.js';
 import { migrateDatabase, openDatabase } from './database.js';
 import { ensureDataDirectories, resolveDataPaths } from './paths.js';
 

@@ -2,7 +2,7 @@ import { ErrorCode } from '@velo/shared';
 import type { MiddlewareHandler } from 'hono';
 
 import { fail } from '../../../utils/response.js';
-import { get115Cookie } from '../../accounts/repository.js';
+import { get115Cookie } from '../../provider/repository.js';
 import type { Pan115Env } from '../types.js';
 
 export const injectCookie: MiddlewareHandler<Pan115Env> = async (c, next) => {

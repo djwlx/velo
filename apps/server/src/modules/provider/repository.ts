@@ -2,22 +2,22 @@ import { eq } from 'drizzle-orm';
 
 import { decrypt, encrypt } from '../../libs/crypto.js';
 import { db } from '../../libs/db/index.js';
-import { getAccountProvider } from './providers.js';
+import { getProviderDefinition } from './definitions.js';
 import { providerAccounts } from './schema.js';
 
-export type AccountConfigValue = string | number | boolean;
-export type AccountConfig = Record<string, AccountConfigValue>;
+export type ProviderConfigValue = string | number | boolean;
+export type ProviderConfig = Record<string, ProviderConfigValue>;
 
-export type StoredAccount = {
+export type StoredProvider = {
   id: number;
   provider: string;
   name: string;
-  config: AccountConfig;
+  config: ProviderConfig;
   createdAt: string;
   updatedAt: string;
 };
 
-function isConfigValue(value: unknown): value is AccountConfigValue {
+function isConfigValue(value: unknown): value is ProviderConfigValue {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
 
@@ -30,9 +30,9 @@ function decryptCredential(value: unknown): string | undefined {
   }
 }
 
-function rowToAccount(row: typeof providerAccounts.$inferSelect): StoredAccount {
-  const provider = getAccountProvider(row.provider);
-  const config: AccountConfig = {};
+function rowToProvider(row: typeof providerAccounts.$inferSelect): StoredProvider {
+  const provider = getProviderDefinition(row.provider);
+  const config: ProviderConfig = {};
 
   if (provider) {
     const credentials = (row.credentials ?? {}) as Record<string, unknown>;
@@ -59,27 +59,27 @@ function rowToAccount(row: typeof providerAccounts.$inferSelect): StoredAccount 
   };
 }
 
-export function getStoredAccount(providerId: string): StoredAccount | undefined {
+export function getStoredProvider(providerId: string): StoredProvider | undefined {
   const row = db
     .select()
     .from(providerAccounts)
     .where(eq(providerAccounts.provider, providerId))
     .get();
-  return row ? rowToAccount(row) : undefined;
+  return row ? rowToProvider(row) : undefined;
 }
 
-export function listStoredAccounts(): StoredAccount[] {
-  return db.select().from(providerAccounts).all().map(rowToAccount);
+export function listStoredProviders(): StoredProvider[] {
+  return db.select().from(providerAccounts).all().map(rowToProvider);
 }
 
-export function saveAccount(providerId: string, config: AccountConfig): StoredAccount {
-  const provider = getAccountProvider(providerId);
+export function saveProvider(providerId: string, config: ProviderConfig): StoredProvider {
+  const provider = getProviderDefinition(providerId);
   if (!provider) throw new Error(`Unknown provider: ${providerId}`);
 
-  const existing = getStoredAccount(providerId);
-  const merged: AccountConfig = { ...existing?.config, ...config };
+  const existing = getStoredProvider(providerId);
+  const merged: ProviderConfig = { ...existing?.config, ...config };
   const credentials: Record<string, string> = {};
-  const settings: AccountConfig = {};
+  const settings: ProviderConfig = {};
 
   for (const field of provider.fields) {
     const value = merged[field.key];
@@ -114,22 +114,22 @@ export function saveAccount(providerId: string, config: AccountConfig): StoredAc
     .returning()
     .get();
 
-  return rowToAccount(row);
+  return rowToProvider(row);
 }
 
-export function deleteAccount(providerId: string): boolean {
+export function deleteProvider(providerId: string): boolean {
   return (
     db.delete(providerAccounts).where(eq(providerAccounts.provider, providerId)).run().changes > 0
   );
 }
 
 export function get115Cookie(): string | undefined {
-  const cookie = getStoredAccount('115')?.config.cookie;
+  const cookie = getStoredProvider('115')?.config.cookie;
   return typeof cookie === 'string' ? cookie : undefined;
 }
 
-export function getAccountConfig(providerId: string): AccountConfig {
-  return getStoredAccount(providerId)?.config ?? {};
+export function getProviderConfig(providerId: string): ProviderConfig {
+  return getStoredProvider(providerId)?.config ?? {};
 }
 
 /**

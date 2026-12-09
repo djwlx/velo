@@ -15,7 +15,7 @@ interface QrLoginView {
   imageDataUrl: string;
 }
 
-interface Account115LoginDialogProps {
+interface Provider115LoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLoginSuccess: () => Promise<unknown>;
@@ -29,11 +29,11 @@ const statusText: Record<QrStatus, string> = {
   failed: '登录失败，请重新生成二维码',
 };
 
-export function Account115LoginDialog({
+export function Provider115LoginDialog({
   open,
   onOpenChange,
   onLoginSuccess,
-}: Account115LoginDialogProps) {
+}: Provider115LoginDialogProps) {
   const [qrLogin, setQrLogin] = useState<QrLoginView | null>(null);
   const [qrStatus, setQrStatus] = useState<QrStatus>('waiting');
   const [starting, setStarting] = useState(false);
