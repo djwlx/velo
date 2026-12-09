@@ -19,7 +19,7 @@ import styles from './index.module.scss';
 const ROW_HEIGHT = 64;
 const TABLE_HEIGHT_OFFSET = 201;
 
-function FileList115() {
+function File115() {
   const [searchParams] = useSearchParams();
   const cid = searchParams.get('path') ?? ROOT_ENTRY.cid;
   const { items, breadcrumbs, isLoading, hasError, refresh, loadMore } =
@@ -121,4 +121,6 @@ function FileList115() {
   );
 }
 
-export default withAuth(FileList115, { permission: 'file:read' });
+export const FileList115 = withAuth(File115, {
+  permission: 'file:read',
+});

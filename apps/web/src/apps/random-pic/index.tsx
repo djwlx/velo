@@ -82,14 +82,6 @@ export function RandomPicPage() {
         <div className={styles.errorOverlay}>
           <div className={styles.errorPanel}>
             <p className={styles.errorText}>图片加载失败</p>
-            <Button
-              theme="light"
-              type="tertiary"
-              icon={<IconRefresh />}
-              onClick={() => void loadRandomPic()}
-            >
-              重新加载
-            </Button>
           </div>
         </div>
       ) : null}

@@ -24,7 +24,7 @@ export function Layout({ children, hideHeaderPaths = [] }: LayoutProps) {
   }, [refresh]);
 
   return (
-    <div className={styles.root}>
+    <div>
       {showHeader && <Header />}
       <div data-scroll-root className={styles.scroll}>
         {children}

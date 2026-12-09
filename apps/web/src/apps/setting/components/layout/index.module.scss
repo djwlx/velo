@@ -1,0 +1,26 @@
+.layout {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+.menu {
+  height: 100%;
+  width: 300px;
+  overflow-y: auto;
+}
+
+.content {
+  height: 100%;
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+@media (max-width: 768px) {
+  .menu {
+    display: none;
+  }
+  .content {
+    padding: 16px;
+  }
+}

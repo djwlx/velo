@@ -5,9 +5,6 @@
       "semi-mcp": {
         "type": "local",
         "command": ["npx", "-y", "@douyinfe/semi-mcp"],
-        // Editor/agent hosts may start with a minimal PATH. Prepend the
-        // conventional per-user bin directory so npx resolves when Node is
-        // installed there instead of on the system PATH.
         "environment": {
           "PATH": "{env:HOME}/.local/bin:{env:PATH}",
         },

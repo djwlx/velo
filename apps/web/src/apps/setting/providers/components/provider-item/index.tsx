@@ -1,0 +1,31 @@
+import { Avatar, Button, Card } from '@douyinfe/semi-ui';
+
+import styles from './index.module.scss';
+import { IconSetting } from '@douyinfe/semi-icons';
+
+interface ProviderItemProps {
+  name: string;
+  avatar?: string;
+  info?: string;
+  loading?: boolean;
+}
+export function ProviderItem(props: ProviderItemProps) {
+  const { name, avatar, info, loading } = props;
+  return (
+    <Card
+      loading={loading}
+      shadows="hover"
+      title={name}
+      headerLine={false}
+      style={{ width: 300 }}
+    >
+      <div className={styles.content}>
+        <div className={styles.info}>
+          <Avatar size="small" src={avatar} />
+          {info ?? '未登录'}
+        </div>
+        <Button theme="outline" type="tertiary" icon={<IconSetting />} />
+      </div>
+    </Card>
+  );
+}

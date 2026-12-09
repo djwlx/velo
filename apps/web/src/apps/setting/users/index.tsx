@@ -137,39 +137,35 @@ function UserManagement() {
   ];
 
   return (
-    <main>
-      <Card>
-        <div className={styles.header}>
-          <h3 className={styles.title}>用户管理</h3>
-          <div className={styles.headerActions}>
-            <form onSubmit={handleSearch}>
-              <Input
-                value={searchInput}
-                onChange={(value) => setSearchInput(value)}
-                placeholder="搜索邮箱或昵称"
-              />
-            </form>
-            <Button icon={<IconPlus />} onClick={openCreate}>
-              新增用户
-            </Button>
-          </div>
+    <Card title="用户管理" bordered={false}>
+      {/* <div className={styles.header}>
+        <div className={styles.headerActions}>
+          <form onSubmit={handleSearch}>
+            <Input
+              value={searchInput}
+              onChange={(value) => setSearchInput(value)}
+              placeholder="搜索邮箱或昵称"
+            />
+          </form>
+          <Button icon={<IconPlus />} onClick={openCreate}>
+            新增用户
+          </Button>
         </div>
-        <Table<UserSummary>
-          bordered={false}
-          dataSource={users}
-          columns={columns}
-          rowKey="id"
-          loading={loading}
-          pagination={{
-            currentPage: page,
-            pageSize: PAGE_SIZE,
-            total,
-            showTotal: true,
-            onPageChange: setPage,
-          }}
-        />
-      </Card>
-
+      </div> */}
+      <Table<UserSummary>
+        bordered={false}
+        dataSource={users}
+        columns={columns}
+        rowKey="id"
+        loading={loading}
+        pagination={{
+          currentPage: page,
+          pageSize: PAGE_SIZE,
+          total,
+          showTotal: true,
+          onPageChange: setPage,
+        }}
+      />
       <UserFormDialog
         key={formUserId ?? 'create'}
         open={formOpen}
@@ -192,7 +188,7 @@ function UserManagement() {
         确定要删除「{deleting?.nickname || deleting?.email || ''}
         」吗？此操作不可撤销。
       </Modal>
-    </main>
+    </Card>
   );
 }
 

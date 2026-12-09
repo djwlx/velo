@@ -1,39 +1,35 @@
-.link {
-  display: block;
-  height: 100%;
-  border-radius: var(--semi-border-radius-medium);
-  color: inherit;
-  text-decoration: none;
-  outline: none;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--semi-color-primary-light-active);
-  outline-offset: 2px;
-}
-
-.card {
-  height: 100%;
-}
-
 .body {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-shrink: 0;
+  min-width: 240px;
+  justify-content: space-between;
+}
+.link {
+  text-decoration: none;
 }
 
 .icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
   width: 48px;
   height: 48px;
   border-radius: var(--semi-border-radius-large);
-  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
+}
+.text {
+  h3 {
+    margin: 0;
+    margin-bottom: 4px;
+  }
+
+  p {
+    margin: 0;
+  }
 }
 
 .blue {
@@ -64,27 +60,6 @@
 .link:hover .orange {
   background-color: rgba(var(--semi-orange-5), 1);
   color: #fff;
-}
-
-.text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--semi-color-text-0);
-}
-
-.description {
-  margin: 0;
-  font-size: 14px;
-  color: var(--semi-color-text-2);
 }
 
 .arrow {

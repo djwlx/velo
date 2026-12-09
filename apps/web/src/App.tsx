@@ -3,8 +3,8 @@ import { Layout } from './layout';
 import { NotFound } from './components/states/NotFound';
 import { AuthPage } from './apps/auth';
 import { Home } from './apps/home';
-import FileList115 from './apps/115-files';
-import { SettingRoutes } from './apps/setting/routes';
+import { FileList115 } from './apps/115-files';
+import { SettingRoutes } from './apps/setting';
 import RandomVideo from './apps/random-video';
 import RandomPic from './apps/random-pic';
 function App() {
