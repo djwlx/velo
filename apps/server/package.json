@@ -3,7 +3,6 @@
   "version": "0.0.26",
   "files": [
     "dist",
-    "src/migrations/steps",
     "drizzle",
     "drizzle.config.ts"
   ],

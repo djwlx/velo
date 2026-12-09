@@ -5,9 +5,6 @@ import type { FileInfo } from '../../../libs/pan115/index.js';
 import { Client115 } from '../../../libs/pan115/index.js';
 import { randomInt } from '../../../utils/number.js';
 import { fail, success } from '../../../utils/response.js';
-import { formatLocalDate } from '../../../utils/time.js';
-import { RANDOM_VIDEO_ACCESS_METRIC } from '../../statistics/metrics.js';
-import { incrementDailyStatistic } from '../../statistics/repository.js';
 import {
   getAvailableFileByIndex,
   getAvailableFileCount,
@@ -213,9 +210,6 @@ export const getRandomVideo: Handler<Pan115Env> = async (c) => {
 
     const client115 = createClient115(c);
     const fileInfo = await resolveDownloadInfo(client115, video.pc_code);
-    if (!pickCode) {
-      incrementDailyStatistic(RANDOM_VIDEO_ACCESS_METRIC, formatLocalDate());
-    }
 
     if (c.req.query('mode') === 'json') {
       return c.json(

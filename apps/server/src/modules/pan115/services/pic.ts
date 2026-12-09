@@ -6,9 +6,6 @@ import { Client115 } from '../../../libs/pan115/index.js';
 import { randomInt } from '../../../utils/number.js';
 import { fail, success } from '../../../utils/response.js';
 import { buildContentDisposition, escapeHtml } from '../../../utils/string.js';
-import { formatLocalDate } from '../../../utils/time.js';
-import { RANDOM_PIC_ACCESS_METRIC } from '../../statistics/metrics.js';
-import { incrementDailyStatistic } from '../../statistics/repository.js';
 import { getFileByIndex, getFileByPickCode, getFileCount } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
 import { createCacheHandler, createClearHandler } from './cache.js';
@@ -88,7 +85,6 @@ export const getRandomPic: Handler<Pan115Env> = async (c) => {
     return c.json(fail('noCachedPic', ErrorCode.ResourceNotFound), 404);
   }
 
-  const isRandomPick = !requestedPickCode;
   const fileInfo = await resolveDownloadInfo(client115, pic.pc_code);
   const localProxy = is115LocalProxyEnabled();
   const streamUrl = `${PIC_STREAM_PATH}?pickCode=${encodeURIComponent(pic.pc_code)}`;
@@ -104,21 +100,18 @@ export const getRandomPic: Handler<Pan115Env> = async (c) => {
   };
 
   if (isModeJson) {
-    if (isRandomPick) incrementDailyStatistic(RANDOM_PIC_ACCESS_METRIC, formatLocalDate());
     return c.json(success(payload));
   }
 
   if (isModeHtml) {
     const url = escapeHtml(imageUrl);
     const name = escapeHtml(payload.name);
-    if (isRandomPick) incrementDailyStatistic(RANDOM_PIC_ACCESS_METRIC, formatLocalDate());
     return c.html(
       `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${name}</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#000"><img src="${url}" alt="${name}" style="max-width:100%;max-height:100vh"></body></html>`,
     );
   }
 
   if (!localProxy) {
-    if (isRandomPick) incrementDailyStatistic(RANDOM_PIC_ACCESS_METRIC, formatLocalDate());
     return redirectTo115(c, fileInfo.url);
   }
 
@@ -131,7 +124,6 @@ export const getRandomPic: Handler<Pan115Env> = async (c) => {
   if (!res.ok || !res.body) {
     throw new Error(`download failed: ${res.status}`);
   }
-  if (isRandomPick) incrementDailyStatistic(RANDOM_PIC_ACCESS_METRIC, formatLocalDate());
   return new Response(res.body, {
     status: res.status,
     headers: {

@@ -63,8 +63,8 @@ Start the server without creating an env file:
 pnpm dev --filter=@velo/server
 ```
 
-Startup prepares the data directories, applies database and application migrations,
-and then starts the HTTP server. New installations generate a private key in
+Startup prepares the data directories, applies database migrations, and then
+starts the HTTP server. New installations generate a private key in
 `apps/server/data/app-secret` automatically.
 
 The server reads its key exclusively from `data/app-secret`; environment variables
@@ -75,4 +75,4 @@ restore it from backup.
 
 To prepare data and run migrations without starting HTTP, use
 `pnpm --filter @velo/server migrate`. See
-[server migration instructions](apps/server/README.md#application-migrations).
+[server migration instructions](apps/server/README.md#database-migrations).
