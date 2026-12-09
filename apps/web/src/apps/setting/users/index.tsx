@@ -1,5 +1,5 @@
-import { IconDelete, IconEdit, IconPlus } from '@douyinfe/semi-icons';
-import { Button, Card, Input, Modal, Table, Tag } from '@douyinfe/semi-ui';
+import { IconDelete, IconEdit } from '@douyinfe/semi-icons';
+import { Button, Card, Modal, Table, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useCallback, useState } from 'react';
 
@@ -18,15 +18,13 @@ const PAGE_SIZE = 20;
 
 function UserManagement() {
   const [page, setPage] = useState(1);
-  const [keyword, setKeyword] = useState('');
-  const [searchInput, setSearchInput] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [formUserId, setFormUserId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<UserSummary | null>(null);
 
   const fetchUsers = useCallback(
-    () => listUsers({ page, pageSize: PAGE_SIZE, keyword }),
-    [page, keyword]
+    () => listUsers({ page, pageSize: PAGE_SIZE }),
+    [page]
   );
   const { data, loading, refetch } = useRequestQuery(fetchUsers);
   const { data: rolesData } = useRequestQuery(listRoles);
@@ -34,17 +32,6 @@ function UserManagement() {
   const users = data?.data.list ?? [];
   const total = data?.data.total ?? 0;
   const roles = rolesData?.data.list ?? [];
-
-  const handleSearch = (event: React.FormEvent) => {
-    event.preventDefault();
-    setPage(1);
-    setKeyword(searchInput.trim());
-  };
-
-  const openCreate = () => {
-    setFormUserId(null);
-    setFormOpen(true);
-  };
 
   const openEdit = (id: number) => {
     setFormUserId(id);
@@ -138,20 +125,6 @@ function UserManagement() {
 
   return (
     <Card title="用户管理" bordered={false}>
-      {/* <div className={styles.header}>
-        <div className={styles.headerActions}>
-          <form onSubmit={handleSearch}>
-            <Input
-              value={searchInput}
-              onChange={(value) => setSearchInput(value)}
-              placeholder="搜索邮箱或昵称"
-            />
-          </form>
-          <Button icon={<IconPlus />} onClick={openCreate}>
-            新增用户
-          </Button>
-        </div>
-      </div> */}
       <Table<UserSummary>
         bordered={false}
         dataSource={users}
