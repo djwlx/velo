@@ -1,0 +1,7 @@
+// 各状态页共用：占满容器并居中内容
+.state {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+}

@@ -6,6 +6,7 @@ import { useUser } from '@/stores/user';
 import { Header } from './Header';
 import { matchPath } from './utils';
 import styles from './index.module.scss';
+import { clsx } from 'clsx';
 
 export interface LayoutProps {
   children: ReactNode;
@@ -26,7 +27,10 @@ export function Layout({ children, hideHeaderPaths = [] }: LayoutProps) {
   return (
     <div>
       {showHeader && <Header />}
-      <div data-scroll-root className={styles.scroll}>
+      <div
+        data-scroll-root
+        className={clsx(styles.scroll, !showHeader && styles.full)}
+      >
         {children}
       </div>
     </div>

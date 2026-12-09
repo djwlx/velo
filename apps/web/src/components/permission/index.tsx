@@ -1,8 +1,8 @@
 import type { ComponentType } from 'react';
 
-import { Loading } from '@/components/states/Loading';
-import { NeedAuth } from '@/components/states/NeedAuth';
-import { NoPermission } from '@/components/states/NoPermission';
+import { Loading } from '@/components/states/loading';
+import { NeedAuth } from '@/components/states/need-auth';
+import { NoPermission } from '@/components/states/no-permission';
 import { useUser } from '@/stores/user';
 
 interface WithAuthOptions {

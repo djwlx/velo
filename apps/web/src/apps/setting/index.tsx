@@ -1,6 +1,6 @@
 import { Redirect, Route, Switch } from 'wouter';
 
-import { NotFound } from '@/components/states/NotFound';
+import { NotFound } from '@/components/states/not-found';
 
 import { SettingLayout } from './components/layout';
 import Providers from './providers';

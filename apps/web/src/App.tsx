@@ -1,6 +1,6 @@
 import { Route, Switch } from 'wouter';
 import { Layout } from './layout';
-import { NotFound } from './components/states/NotFound';
+import { NotFound } from './components/states/not-found';
 import { AuthPage } from './apps/auth';
 import { Home } from './apps/home';
 import { FileList115 } from './apps/115-files';
