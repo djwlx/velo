@@ -4,12 +4,12 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 
-import { StartupError } from '../libs/startup-error.js';
+
 
 export function openDatabase(filename: string): Database.Database {
   const stat = lstatSync(filename, { throwIfNoEntry: false });
   if (stat && !stat.isFile()) {
-    throw new StartupError(
+    throw new Error(
       'Startup database paths must be regular files, without symbolic links.',
     );
   }

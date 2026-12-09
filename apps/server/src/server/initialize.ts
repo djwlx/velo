@@ -2,12 +2,8 @@ import { ensureAppSecret } from '../config/app-secret.js';
 import { migrateDatabase, openDatabase } from './database.js';
 import { ensureDataDirectories, resolveDataPaths } from './paths.js';
 
-export function initializeServer(
-  options: {
-    workingDirectory?: string;
-  } = {},
-): void {
-  const paths = resolveDataPaths(options.workingDirectory);
+export function initializeServer(): void {
+  const paths = resolveDataPaths();
   ensureDataDirectories(paths);
 
   const sqlite = openDatabase(paths.database);

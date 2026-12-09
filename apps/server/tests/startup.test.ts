@@ -27,6 +27,7 @@ import { readAppSecret } from '../src/config/app-secret.js';
 import { initializeServer } from '../src/server/initialize.js';
 
 const directories: string[] = [];
+const originalDirectory = process.cwd();
 const bootstrapPath = fileURLToPath(new URL('../src/bootstrap.ts', import.meta.url));
 const tsx = import.meta.resolve('tsx');
 
@@ -58,20 +59,29 @@ function keyPath(directory: string): string {
   return path.join(directory, 'data/app-secret');
 }
 
+function start(directory: string): void {
+  process.chdir(directory);
+  try {
+    initializeServer();
+  } finally {
+    process.chdir(originalDirectory);
+  }
+}
+
 after(() => {
   for (const directory of directories) rmSync(directory, { recursive: true, force: true });
 });
 
 test('fresh startup initializes one private key and reuses it on subsequent starts', () => {
   const directory = installation();
-  assert.equal(initializeServer({ workingDirectory: directory }), undefined);
+  assert.equal(start(directory), undefined);
   const secret = readAppSecret(path.join(directory, 'data'));
   assert.match(secret, /^[A-Za-z0-9_-]{43}$/);
   if (process.platform !== 'win32') assert.equal(statSync(keyPath(directory)).mode & 0o777, 0o600);
   for (const folder of ['uploads', 'logs'])
     assert.ok(statSync(path.join(directory, 'data', folder)).isDirectory());
   const before = statSync(keyPath(directory));
-  initializeServer({ workingDirectory: directory });
+  start(directory);
   assert.equal(readAppSecret(path.join(directory, 'data')), secret);
   assert.equal(statSync(keyPath(directory)).ino, before.ino);
   assert.equal(statSync(keyPath(directory)).mtimeMs, before.mtimeMs);
@@ -79,7 +89,7 @@ test('fresh startup initializes one private key and reuses it on subsequent star
 
 test('fresh startup creates only the current schema tables', () => {
   const directory = installation();
-  initializeServer({ workingDirectory: directory });
+  start(directory);
   withDatabase(directory, (sqlite) => {
     const tables = sqlite
       .prepare(
@@ -109,12 +119,12 @@ test('environment variables and both env files are ignored even on a fresh insta
     const directory = installation();
     writeFileSync(path.join(directory, '.env'), 'APP_SECRET=ignored-env-file');
     writeFileSync(path.join(directory, 'data/.env'), 'APP_SECRET=ignored-data-env-file');
-    initializeServer({ workingDirectory: directory });
+    start(directory);
     const secret = readAppSecret(path.join(directory, 'data'));
     assert.match(secret, /^[A-Za-z0-9_-]{43}$/);
     assert.equal(readFileSync(path.join(directory, '.env'), 'utf8'), 'APP_SECRET=ignored-env-file');
     process.env.APP_SECRET = 'another-ignored-value';
-    initializeServer({ workingDirectory: directory });
+    start(directory);
     assert.equal(readAppSecret(path.join(directory, 'data')), secret);
   } finally {
     if (original === undefined) delete process.env.APP_SECRET;
@@ -141,7 +151,7 @@ test('existing users or config without a key cannot be treated as a fresh instal
           .run('cookie115', 'synthetic-config', 0, 0);
     });
     assert.throws(
-      () => initializeServer({ workingDirectory: directory }),
+      () => start(directory),
       /Restore it from backup/,
     );
     assert.equal(existsSync(keyPath(directory)), false);
@@ -150,7 +160,7 @@ test('existing users or config without a key cannot be treated as a fresh instal
 
 test('missing, empty, oversized and invalid UTF-8 keys stop startup without replacement', () => {
   const directory = installation();
-  initializeServer({ workingDirectory: directory });
+  start(directory);
   withDatabase(directory, (sqlite) => {
     sqlite
       .prepare(
@@ -161,7 +171,7 @@ test('missing, empty, oversized and invalid UTF-8 keys stop startup without repl
   for (const value of [undefined, '', 'a'.repeat(4097), Buffer.from([0xff])]) {
     if (value === undefined) unlinkSync(keyPath(directory));
     else writeFileSync(keyPath(directory), value);
-    assert.throws(() => initializeServer({ workingDirectory: directory }), /app-secret/);
+    assert.throws(() => start(directory), /app-secret/);
     if (value === undefined) assert.equal(existsSync(keyPath(directory)), false);
   }
 });
@@ -171,7 +181,7 @@ test(
   { skip: process.platform === 'win32' },
   () => {
     const directory = installation();
-    initializeServer({ workingDirectory: directory });
+    start(directory);
     const secret = readFileSync(keyPath(directory), 'utf8');
     chmodSync(keyPath(directory), 0o644);
     assert.equal(readAppSecret(path.join(directory, 'data')), secret);
@@ -190,7 +200,7 @@ test(
       if (kind === 'symlink') symlinkSync(target, keyPath(directory));
       else linkSync(target, keyPath(directory));
       assert.throws(
-        () => initializeServer({ workingDirectory: directory }),
+        () => start(directory),
         /symbolic links|private file/,
       );
       assert.equal(readFileSync(target, 'utf8'), 'outside-content');
@@ -210,12 +220,12 @@ test(
     for (const folder of ['uploads', 'logs']) {
       const other = installation();
       symlinkSync(external, path.join(other, 'data', folder));
-      assert.throws(() => initializeServer({ workingDirectory: other }), /without symbolic links/);
+      assert.throws(() => start(other), /without symbolic links/);
     }
     const linked = installation();
     rmSync(path.join(linked, 'data'), { recursive: true });
     symlinkSync(external, path.join(linked, 'data'));
-    assert.throws(() => initializeServer({ workingDirectory: linked }), /without symbolic links/);
+    assert.throws(() => start(linked), /without symbolic links/);
     assert.equal(statSync(external).mode & 0o777, 0o750);
     assert.equal(readFileSync(path.join(external, 'keep.txt'), 'utf8'), 'unchanged');
   },

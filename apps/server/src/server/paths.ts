@@ -2,7 +2,7 @@ import { lstatSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { StartupError } from '../libs/startup-error.js';
+
 
 export interface DataPaths {
   data: string;
@@ -12,8 +12,8 @@ export interface DataPaths {
   migrations: string;
 }
 
-export function resolveDataPaths(workingDirectory = process.cwd()): DataPaths {
-  const data = path.join(path.resolve(workingDirectory), 'data');
+export function resolveDataPaths(): DataPaths {
+  const data = path.join(process.cwd(), 'data');
   return {
     data,
     uploads: path.join(data, 'uploads'),
@@ -26,7 +26,7 @@ export function resolveDataPaths(workingDirectory = process.cwd()): DataPaths {
 export function ensureDataDirectories(paths: DataPaths): void {
   mkdirSync(paths.data, { recursive: true, mode: 0o700 });
   if (!lstatSync(paths.data).isDirectory()) {
-    throw new StartupError('Server data directory must be a directory, without symbolic links.');
+    throw new Error('Server data directory must be a directory, without symbolic links.');
   }
 
   for (const directory of [paths.uploads, paths.logs]) {
@@ -34,7 +34,7 @@ export function ensureDataDirectories(paths: DataPaths): void {
       mkdirSync(directory, { recursive: true, mode: 0o700 });
     }
     if (!lstatSync(directory).isDirectory()) {
-      throw new StartupError(
+      throw new Error(
         'Server data subdirectories must be directories, without symbolic links.',
       );
     }

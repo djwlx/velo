@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import type Database from 'better-sqlite3';
 
-import { StartupError } from '../libs/startup-error.js';
+
 
 const MAX_SECRET_BYTES = 4096;
 
@@ -13,13 +13,13 @@ export function readAppSecret(dataDirectory = path.resolve(process.cwd(), 'data'
   try {
     const stat = lstatSync(filename);
     if (!stat.isFile()) {
-      throw new StartupError('data/app-secret must be a regular file, without symbolic links.');
+      throw new Error('data/app-secret must be a regular file, without symbolic links.');
     }
     if (stat.nlink !== 1) {
-      throw new StartupError('data/app-secret must be a private file.');
+      throw new Error('data/app-secret must be a private file.');
     }
     if (stat.size < 1 || stat.size > MAX_SECRET_BYTES) {
-      throw new StartupError('data/app-secret must contain 1 to 4096 bytes.');
+      throw new Error('data/app-secret must contain 1 to 4096 bytes.');
     }
     if ((stat.mode & 0o777) !== 0o600) chmodSync(filename, 0o600);
 
@@ -27,12 +27,12 @@ export function readAppSecret(dataDirectory = path.resolve(process.cwd(), 'data'
       readFileSync(filename),
     );
     if (secret.length < 1) {
-      throw new StartupError('data/app-secret must contain 1 to 4096 bytes.');
+      throw new Error('data/app-secret must contain 1 to 4096 bytes.');
     }
     return secret;
   } catch (error) {
-    if (error instanceof StartupError) throw error;
-    throw new StartupError(
+    if (error instanceof Error) throw error;
+    throw new Error(
       'Cannot read data/app-secret. Check permissions or restore it from backup.',
     );
   }
@@ -51,7 +51,7 @@ export function ensureAppSecret(dataDirectory: string, sqlite: Database.Database
     )
     .get() as { present: number };
   if (existing.present) {
-    throw new StartupError('Existing data has no app-secret file. Restore it from backup.');
+    throw new Error('Existing data has no app-secret file. Restore it from backup.');
   }
 
   writeFileSync(filename, randomBytes(32).toString('base64url'), {
