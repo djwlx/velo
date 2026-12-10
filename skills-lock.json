@@ -1,23 +1,26 @@
 {
-  "version": 1,
   "skills": {
-    "shadcn": {
-      "source": "shadcn/ui",
-      "sourceType": "github",
-      "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "f615de216e085a84e31593ad0fa9062232adc40cd87b7c7ab2b8e49abf6500be"
+    "modern-web-guidance": {
+      "commit": "583b65a74d801452949eee62242c1e432b804b1e",
+      "computedHash": "43dcfbde51ea1f9a77ba9bc5ff3ab80bd7326fcc3a2551e0a06b8e99643f0fbd",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "turborepo": {
-      "source": "vercel/turborepo",
-      "sourceType": "github",
+      "commit": "350e4dbcdb2d838a72b5053b9caf757e262fcbbc",
+      "computedHash": "49bb6427015253ce5d93f15dfa6c9ade3f8528f0fbe54769b6da1e1458f058d4",
       "skillPath": "skills/turborepo/SKILL.md",
-      "computedHash": "fb06bed05c194cc42f7292f996676254e25080aebaaed613ad3cb0591645e1b0"
+      "source": "vercel/turborepo",
+      "sourceType": "github"
     },
     "videojs": {
-      "source": "videojs/skills",
-      "sourceType": "github",
+      "commit": "66afaeb4508f324b0b554700d52cb6a5a7a5b14c",
+      "computedHash": "dd552b3c24e76e5c2fe09d4f3621c34bdfc5625cff003fa3a801f95040068aa5",
       "skillPath": "skills/videojs/SKILL.md",
-      "computedHash": "47653029213dfaef9f544b87c165ec5b81dd31376204053db513e9b510eaf51d"
+      "source": "videojs/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
