@@ -1,5 +1,6 @@
 import { ErrorCode } from '@velo/shared';
 import type { Handler } from 'hono';
+import { z } from 'zod';
 
 import { decrypt, encrypt } from '../../libs/crypto.js';
 import { fail, success } from '../../utils/response.js';
@@ -22,16 +23,68 @@ export function setConfigValue(key: ConfigKey, value: string): void {
   }
 }
 
-export const setConfigHandler: Handler = async (c) => {
-  const body = await c.req.json<{ key?: string; value?: string }>();
-  if (!body.key || !isConfigKey(body.key)) {
+const setConfigBodySchema = z.object({
+  values: z.record(z.string(), z.string()),
+});
+
+/** 解析 `?keys=a,b`；缺省时返回全部配置项。 */
+function resolveConfigKeys(keysParam: string | undefined): ConfigKey[] | null {
+  if (keysParam === undefined || keysParam.trim() === '') {
+    return Object.values(ConfigKey) as ConfigKey[];
+  }
+  const requested = [
+    ...new Set(
+      keysParam
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (requested.length === 0 || requested.some((key) => !isConfigKey(key))) {
+    return null;
+  }
+  return requested as ConfigKey[];
+}
+
+export const getConfigHandler: Handler = (c) => {
+  const keys = resolveConfigKeys(c.req.query('keys'));
+  if (keys === null) {
     return c.json(fail('invalidConfigKey', ErrorCode.ValidationFailed), 400);
   }
-  if (body.value === undefined) {
-    return c.json(fail('valueRequired', ErrorCode.ValidationFailed), 400);
+
+  const values: Partial<Record<ConfigKey, string>> = {};
+  for (const key of keys) {
+    values[key] = getConfigValue(key) ?? '';
   }
-  setConfigValue(body.key, body.value);
-  return c.json(success({ key: body.key }));
+
+  // 仅管理员可见，返回原始值便于在设置页直接编辑。
+  c.header('Cache-Control', 'no-store');
+  return c.json(success({ values }));
+};
+
+export const setConfigHandler: Handler = async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = setConfigBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+
+  // 先整体校验再写入，避免部分成功。
+  const updates: Array<[ConfigKey, string]> = [];
+  for (const [key, value] of Object.entries(parsed.data.values)) {
+    if (!isConfigKey(key)) {
+      return c.json(fail('invalidConfigKey', ErrorCode.ValidationFailed), 400);
+    }
+    updates.push([key, value]);
+  }
+  if (updates.length === 0) {
+    return c.json(fail('noFieldsToUpdate', ErrorCode.ValidationFailed), 400);
+  }
+
+  for (const [key, value] of updates) {
+    setConfigValue(key, value);
+  }
+  return c.json(success({ values: parsed.data.values }));
 };
 
 export const getVersionHandler: Handler = (c) => c.json(success({ version: getAppVersion() }));

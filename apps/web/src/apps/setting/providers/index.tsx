@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { withAuth } from '@/components/permission';
 import { Card, CardGroup } from '@douyinfe/semi-ui';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
@@ -6,7 +7,10 @@ import { ProviderItem } from './components/provider-item';
 import { ConfigModal115 } from './components/115-config-modal';
 
 function Providers() {
-  const { data: statusData, loading } = useRequestQuery(get115AccountStatus);
+  const { data: statusData, loading, refetch } = useRequestQuery(
+    get115AccountStatus
+  );
+  const [configOpen, setConfigOpen] = useState(false);
 
   return (
     <Card bordered={false} title="提供商">
@@ -16,9 +20,14 @@ function Providers() {
           loading={loading}
           avatar={statusData?.data.profile?.avatarUrl as string}
           info={statusData?.data.profile?.userName as string}
+          onConfigClick={() => setConfigOpen(true)}
         />
       </CardGroup>
-      <ConfigModal115 />
+      <ConfigModal115
+        open={configOpen}
+        onOpenChange={setConfigOpen}
+        onSaved={() => void refetch()}
+      />
     </Card>
   );
 }

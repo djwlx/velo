@@ -5,3 +5,22 @@ export interface AppVersion {
 }
 
 export const getVersion = () => request<AppVersion>('/config/version');
+
+export type ConfigValueKey = 'cookie115' | 'proxy115';
+
+export type ConfigValues = Record<ConfigValueKey, string>;
+
+/** 批量读取配置；`keys` 省略时返回全部配置项。 */
+export const getConfigValues = (keys?: ConfigValueKey[]) =>
+  request<{ values: Partial<ConfigValues> }>(
+    keys && keys.length > 0
+      ? `/config?keys=${encodeURIComponent(keys.join(','))}`
+      : '/config'
+  );
+
+/** 批量写入配置。 */
+export const saveConfigValues = (values: Partial<ConfigValues>) =>
+  request<{ values: Partial<ConfigValues> }>('/config', {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  });

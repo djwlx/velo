@@ -26,7 +26,12 @@ export function ProviderItem(props: ProviderItemProps) {
           {info ?? '未登录'}
         </div>
         {onConfigClick && (
-          <Button theme="outline" type="tertiary" icon={<IconSetting />} />
+          <Button
+            theme="outline"
+            type="tertiary"
+            icon={<IconSetting />}
+            aria-label={`配置 ${name}`}
+          />
         )}
       </div>
     </Card>
