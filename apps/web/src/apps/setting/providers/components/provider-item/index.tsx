@@ -30,6 +30,7 @@ export function ProviderItem(props: ProviderItemProps) {
             theme="outline"
             type="tertiary"
             icon={<IconSetting />}
+            onClick={onConfigClick}
             aria-label={`配置 ${name}`}
           />
         )}
