@@ -8,9 +8,10 @@ interface ProviderItemProps {
   avatar?: string;
   info?: string;
   loading?: boolean;
+  onConfigClick?: () => void;
 }
 export function ProviderItem(props: ProviderItemProps) {
-  const { name, avatar, info, loading } = props;
+  const { name, avatar, info, loading, onConfigClick } = props;
   return (
     <Card
       loading={loading}
@@ -24,7 +25,9 @@ export function ProviderItem(props: ProviderItemProps) {
           <Avatar size="small" src={avatar} />
           {info ?? '未登录'}
         </div>
-        <Button theme="outline" type="tertiary" icon={<IconSetting />} />
+        {onConfigClick && (
+          <Button theme="outline" type="tertiary" icon={<IconSetting />} />
+        )}
       </div>
     </Card>
   );

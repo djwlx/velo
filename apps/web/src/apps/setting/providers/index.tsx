@@ -3,6 +3,7 @@ import { Card, CardGroup } from '@douyinfe/semi-ui';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { get115AccountStatus } from '@/services/pan115';
 import { ProviderItem } from './components/provider-item';
+import { ConfigModal115 } from './components/115-config-modal';
 
 function Providers() {
   const { data: statusData, loading } = useRequestQuery(get115AccountStatus);
@@ -17,6 +18,7 @@ function Providers() {
           info={statusData?.data.profile?.userName as string}
         />
       </CardGroup>
+      <ConfigModal115 />
     </Card>
   );
 }
