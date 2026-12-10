@@ -1,4 +1,4 @@
-import { IconDelete, IconEdit, IconPlus } from '@douyinfe/semi-icons';
+import { IconDelete, IconEdit,IconPlus } from '@douyinfe/semi-icons';
 import { Button, Card, Modal, Table, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useState } from 'react';
@@ -114,9 +114,9 @@ function RoleManagement() {
 
   return (
     <Card bordered={false} title="角色管理">
-      {/* <Button icon={<IconPlus />} onClick={openCreate}>
+      <Button icon={<IconPlus />} onClick={openCreate}>
         新增角色
-      </Button> */}
+      </Button>
       <Table<RoleDetail>
         bordered={false}
         dataSource={roles}
