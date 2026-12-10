@@ -87,7 +87,6 @@ export function ConfigModal115({
     <Modal
       visible={open}
       centered
-      width={520}
       title="115 配置"
       okText="保存"
       confirmLoading={saving}
