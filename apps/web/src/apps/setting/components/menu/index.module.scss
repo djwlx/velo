@@ -1,9 +1,8 @@
-.menu {
-  min-height: 100%;
-  width: 300px;
-  overflow-y: auto;
-}
 
+.menu {
+  width: 100%;
+
+}
 @media (max-width: 768px) {
   .menu {
     display: none;
