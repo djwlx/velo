@@ -3,7 +3,6 @@ import {
   IconAlertCircle,
   IconDelete,
   IconLoading,
-  IconServer,
   IconTickCircle,
   IconVideo,
   IconImage
