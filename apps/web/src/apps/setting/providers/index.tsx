@@ -7,7 +7,7 @@ import { ProviderItem } from './components/provider-item';
 import { ConfigModal115 } from './components/115-config-modal';
 
 function Providers() {
-  const { data: statusData, loading, refetch } = useRequestQuery(
+  const { data: statusData, refetch } = useRequestQuery(
     get115AccountStatus
   );
   const [configOpen, setConfigOpen] = useState(false);
@@ -17,7 +17,6 @@ function Providers() {
       <CardGroup spacing={16}>
         <ProviderItem
           name="115云盘"
-          loading={loading}
           avatar={statusData?.data.profile?.avatarUrl as string}
           info={statusData?.data.profile?.userName as string}
           onConfigClick={() => setConfigOpen(true)}

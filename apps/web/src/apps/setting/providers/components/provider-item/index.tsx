@@ -7,14 +7,14 @@ interface ProviderItemProps {
   name: string;
   avatar?: string;
   info?: string;
-  loading?: boolean;
+  
   onConfigClick?: () => void;
 }
 export function ProviderItem(props: ProviderItemProps) {
-  const { name, avatar, info, loading, onConfigClick } = props;
+  const { name, avatar, info,  onConfigClick } = props;
   return (
     <Card
-      loading={loading}
+     
       shadows="hover"
       title={name}
       headerLine={false}
