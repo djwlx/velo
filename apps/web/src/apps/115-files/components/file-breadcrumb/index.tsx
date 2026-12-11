@@ -33,7 +33,7 @@ export function FileBreadcrumb({
         <Button
           icon={<IconRefresh />}
           onClick={onRefresh}
-          loading={loading}
+          disabled={loading}
           type="tertiary"
         >
           刷新

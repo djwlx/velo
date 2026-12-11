@@ -14,6 +14,7 @@ export function VideoPlayer({
   autoPlay = false,
   className,
   children,
+  onError,
 }: VideoPlayerProps) {
   return (
     <Player key={src}>
@@ -24,6 +25,7 @@ export function VideoPlayer({
           preload="metadata"
           poster={poster}
           src={type ? undefined : src}
+          onError={onError}
         >
           {type ? <source src={src} type={type} /> : null}
         </Video>

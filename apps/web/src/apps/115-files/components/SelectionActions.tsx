@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import {
+  IconAlertCircle,
   IconDelete,
   IconLoading,
   IconServer,
+  IconTickCircle,
   IconVideo,
+  IconImage
 } from '@douyinfe/semi-icons';
 import { FloatButtonGroup, Modal } from '@douyinfe/semi-ui';
 
@@ -12,15 +15,10 @@ import { toast } from '@/lib/toast';
 import { cachePics, cacheVideos, delete115Files } from '@/services/pan115';
 
 import type { ItemsType } from '../types';
+import styles from './SelectionActions.module.scss';
 
 type CacheStatus = 'idle' | 'loading' | 'done' | 'error';
 type CacheTarget = 'pics' | 'videos';
-
-const CACHE_LABELS: Record<Exclude<CacheStatus, 'idle'>, string> = {
-  loading: '提交中',
-  done: '已开始',
-  error: '重试',
-};
 
 export function SelectionActions({
   selectedItems,
@@ -76,36 +74,40 @@ export function SelectionActions({
     }
   };
 
-  const cacheItem = (
-    target: CacheTarget,
-    label: string,
-    Icon: SemiIconComponent
-  ) => {
+  /** 缓存按钮只保留图标，用图标区分状态：加载中 / 成功 / 失败（失败可点击重试） */
+  const cacheIcon = (target: CacheTarget, Icon: SemiIconComponent) => {
+    const status = cacheStatus[target];
+    if (status === 'loading') return <IconLoading spin />;
+    if (status === 'done') return <IconTickCircle />;
+    if (status === 'error') return <IconAlertCircle />;
+    return <Icon />;
+  };
+
+  const cacheItem = (target: CacheTarget, Icon: SemiIconComponent) => {
     const status = cacheStatus[target];
     return {
       value: target,
-      icon: status === 'loading' ? <IconLoading spin /> : <Icon />,
-      content: status === 'idle' ? label : CACHE_LABELS[status],
+      icon: cacheIcon(target, Icon),
       disabled: cids.length === 0 || status === 'loading' || status === 'done',
     };
   };
 
+  const cacheItems = allFolders
+    ? [cacheItem('pics', IconImage), cacheItem('videos', IconVideo)]
+    : [];
+
   return (
     <>
       <FloatButtonGroup
+        className={styles.group}
         items={[
           {
             value: 'count',
-            content: `已选 ${selectedItems.length} 项`,
+            content: String(selectedItems.length),
             disabled: true,
           },
-          ...(allFolders
-            ? [
-                cacheItem('pics', '缓存图片', IconServer),
-                cacheItem('videos', '缓存视频', IconVideo),
-              ]
-            : []),
-          { value: 'delete', icon: <IconDelete />, content: '删除' },
+          ...cacheItems,
+          { value: 'delete', icon: <IconDelete /> },
         ]}
         onClick={(value) => {
           if (value === 'pics') void runCache('pics');

@@ -41,11 +41,6 @@ type FloatAction = {
 const MAX_DUPLICATE_RETRIES = 5;
 const MAX_EXCLUDE_CODES = 500;
 
-const isNotFound = (error: unknown): boolean =>
-  error instanceof Error &&
-  'status' in error &&
-  (error as { status?: number }).status === 404;
-
 const isFullscreenActive = (): boolean =>
   typeof document !== 'undefined' &&
   Boolean(
@@ -59,7 +54,6 @@ export function RandomVideoPage() {
 
   const [video, setVideo] = useState<RandomVideo | null>(null);
   const [status, setStatus] = useState<LoadStatus>('loading');
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -68,7 +62,6 @@ export function RandomVideoPage() {
   // 与随机图片一致：一次只加载一个视频，换一个时替换当前视频。
   const loadRandomVideo = useCallback(async () => {
     setStatus('loading');
-    setStatusMessage(null);
 
     try {
       let selected: RandomVideoInfo | undefined;
@@ -84,7 +77,6 @@ export function RandomVideoPage() {
 
       if (!selected) {
         setStatus('error');
-        setStatusMessage('暂时没找到新视频，请重试');
         return;
       }
 
@@ -97,11 +89,8 @@ export function RandomVideoPage() {
         pid: selected.pid ?? null,
       });
       setStatus('ready');
-    } catch (caught) {
+    } catch {
       setStatus('error');
-      setStatusMessage(
-        isNotFound(caught) ? '缓存视频已全部看完' : '视频加载失败，请稍后重试'
-      );
     }
   }, []);
 
@@ -211,26 +200,23 @@ export function RandomVideoPage() {
 
       {video ? (
         <div className={styles.stage}>
-          <VideoPlayer className={styles.player} src={video.src} autoPlay />
+          <VideoPlayer
+            className={styles.player}
+            src={video.src}
+            autoPlay
+            onError={() => {
+              // 与随机图片一致：媒体加载失败时清空当前内容，展示统一的失败面板。
+              setVideo(null);
+              setStatus('error');
+            }}
+          />
         </div>
       ) : status === 'error' ? (
         <div className={styles.overlay}>
           <div className={styles.statusPanel}>
-            <p className={styles.statusText}>{statusMessage}</p>
-            <button
-              type="button"
-              className={styles.retryButton}
-              onClick={() => void loadRandomVideo()}
-            >
-              <IconRefresh aria-hidden="true" />
-              重试
-            </button>
+            <p className={styles.statusText}>视频加载失败</p>
           </div>
         </div>
-      ) : null}
-
-      {status === 'error' && video ? (
-        <div className={styles.statusHint}>{statusMessage}</div>
       ) : null}
 
       <Modal

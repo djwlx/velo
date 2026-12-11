@@ -67,8 +67,7 @@ export type RandomPicInfo = {
 export const getRandomPic = async (): Promise<RandomPicInfo> => {
   const params = new URLSearchParams({ mode: 'json', t: String(Date.now()) });
   const response = await request<RandomPicInfo>(
-    `/115/random/pic?${params.toString()}`,
-    { toast: false }
+    `/115/random/pic?${params.toString()}`
   );
   return response.data;
 };
@@ -201,6 +200,12 @@ export const cachePics = (cids: string[]) =>
 
 export const cacheVideos = (cids: string[]) =>
   postCacheRequest('/115/cache/video', cids);
+
+export const clearPics = () =>
+  request<{ cleared: true }>('/115/cache/pic', { method: 'DELETE' });
+
+export const clearVideos = () =>
+  request<{ cleared: true }>('/115/cache/video', { method: 'DELETE' });
 
 export type {
   GetPan115FilesParams,

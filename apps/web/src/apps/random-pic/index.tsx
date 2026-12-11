@@ -5,6 +5,7 @@ import {
   IconFolderOpen,
   IconRefresh,
 } from '@douyinfe/semi-icons';
+import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
@@ -25,8 +26,11 @@ type FloatAction = {
 };
 
 export function RandomPicPage() {
+  const [, navigate] = useLocation();
+
   const [pic, setPic] = useState<RandomPicInfo | null>(null);
   const [status, setStatus] = useState<LoadStatus>('loading');
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -46,12 +50,14 @@ export function RandomPicPage() {
     void loadRandomPic();
   }, [loadRandomPic]);
 
-  // 快捷键：空格 / 回车刷新。焦点在按钮、输入框等控件上时交给原生行为，
-  // 避免和控件自身的键盘触发（按钮回车点击等）重复执行。
+  // 快捷键与随机视频一致：Esc 返回首页，空格 / 回车刷新。
+  // 焦点在按钮、输入框等控件上时交给原生行为，避免和控件自身的键盘触发（按钮回车点击等）重复执行。
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (deleteOpen || previewOpen) return;
+      if (event.key === 'Escape') navigate('/');
       if (event.key !== ' ' && event.key !== 'Enter') return;
-      if (event.repeat || deleteOpen) return;
+      if (event.repeat) return;
       const target = event.target;
       if (
         target instanceof HTMLElement &&
@@ -67,7 +73,7 @@ export function RandomPicPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deleteOpen, loadRandomPic, status]);
+  }, [deleteOpen, loadRandomPic, navigate, previewOpen, status]);
 
   const handleDelete = async () => {
     if (!pic || deleting) return;
@@ -127,6 +133,7 @@ export function RandomPicPage() {
             alt={pic.name || '随机图片'}
             className={styles.image}
             imgCls={styles.imageInner}
+            preview={{ onVisibleChange: setPreviewOpen }}
             onError={() => {
               setPic(null);
               setStatus('error');

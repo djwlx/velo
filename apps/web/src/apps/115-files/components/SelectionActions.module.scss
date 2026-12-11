@@ -1,0 +1,6 @@
+/* FloatButtonGroup 默认固定在右下角，选中操作栏需要在页面底部水平居中，故覆盖定位 */
+.group:global(.semi-floatButtonGroup) {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
