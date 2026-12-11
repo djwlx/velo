@@ -188,7 +188,7 @@ export function RandomVideoPage() {
 
       {video ? (
         <div className={styles.stage}>
-          <VideoPlayer src={video.src} autoPlay />
+          <VideoPlayer className={styles.player} src={video.src} autoPlay />
         </div>
       ) : status === 'loading' ? (
         <div className={styles.overlay}>

@@ -5,7 +5,8 @@ export interface VideoPlayerProps {
   type?: string;
   poster?: string;
   autoPlay?: boolean;
+  /** 播放器根节点（皮肤容器）的尺寸类，通常传 width/height 100%。 */
   className?: string;
-  /** 追加到默认控制条末尾、全屏按钮之前的自定义控件。 */
+  /** 渲染在播放器表面内的自定义层，位于画面之上、默认控件之下，随播放器一起全屏。 */
   children?: ReactNode;
 }
