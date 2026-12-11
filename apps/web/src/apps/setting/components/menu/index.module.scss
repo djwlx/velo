@@ -9,3 +9,11 @@
     display: none;
   }
 }
+
+/* sheet 内导航撑满 SideSheet，并去掉桌面端 Nav 的右边框与圆角 */
+.sheetNav {
+  width: 100%;
+  border-right: 0;
+  border-radius: 0;
+}
+

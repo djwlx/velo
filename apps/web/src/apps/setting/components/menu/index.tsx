@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useSidebar } from '@/stores/sidebar';
 import { useUser } from '@/stores/user';
 import {
   IconCloud,
@@ -6,13 +8,19 @@ import {
   IconUserCircle,
   IconUserGroup,
 } from '@douyinfe/semi-icons';
-import { Button, Nav, SideSheet } from '@douyinfe/semi-ui';
+import { Nav, SideSheet } from '@douyinfe/semi-ui';
 import { useLocation } from 'wouter';
 import { VersionBadge } from '../version';
 
 import styles from './index.module.scss';
 
-export function SettingMenu() {
+interface SettingNavProps {
+  className?: string;
+  /** 导航跳转后的回调，用于关闭移动端 sheet */
+  onNavigate?: () => void;
+}
+
+function SettingNav({ className, onNavigate }: SettingNavProps) {
   const [location, setLocation] = useLocation();
   const roles = useUser((state) => state.roles);
   const isAdmin = roles.some((role) => role.code === 'admin');
@@ -72,22 +80,45 @@ export function SettingMenu() {
   )?.itemKey;
 
   return (
+    <Nav
+      key={isAdmin ? 'admin' : 'user'}
+      aria-label="设置导航"
+      mode="vertical"
+      className={className}
+      items={items}
+      defaultOpenKeys={isAdmin ? ['personal', 'admin'] : ['personal']}
+      selectedKeys={activeKey ? [activeKey] : []}
+      onSelect={({ itemKey }) => {
+        if (typeof itemKey === 'string' && itemKey.startsWith('/setting/')) {
+          setLocation(itemKey);
+          onNavigate?.();
+        }
+      }}
+      footer={<VersionBadge />}
+    />
+  );
+}
+
+export function SettingMenu() {
+  const open = useSidebar((state) => state.open);
+  const register = useSidebar((state) => state.register);
+  const closeSidebar = useSidebar((state) => state.closeSidebar);
+
+  // 注册到全局 sidebar store，全局 Header 据此展示侧边栏入口按钮
+  useEffect(() => register('setting'), [register]);
+
+  return (
     <>
-      <Nav
-        key={isAdmin ? 'admin' : 'user'}
-        aria-label="设置导航"
-        mode="vertical"
-        className={styles.menu}
-        items={items}
-        defaultOpenKeys={isAdmin ? ['personal', 'admin'] : ['personal']}
-        selectedKeys={activeKey ? [activeKey] : []}
-        onSelect={({ itemKey }) => {
-          if (typeof itemKey === 'string' && itemKey.startsWith('/setting/')) {
-            setLocation(itemKey);
-          }
-        }}
-        footer={<VersionBadge />}
-      />
+      <SettingNav className={styles.menu} />
+      <SideSheet
+        title="设置"
+        placement="left"
+        width={300}
+        visible={open}
+        onCancel={closeSidebar}
+      >
+        <SettingNav className={styles.sheetNav} onNavigate={closeSidebar} />
+      </SideSheet>
     </>
   );
 }

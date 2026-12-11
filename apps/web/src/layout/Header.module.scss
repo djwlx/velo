@@ -1,0 +1,9 @@
+/* logo 左侧的侧边栏入口按钮；仅当页面左侧 sidebar 被隐藏的移动端展示（断点与 setting 菜单一致：768px） */
+/* 重复类名提高优先级，保证 display: none 一定覆盖 .semi-button 的 display: inline-flex */
+.menuButton.menuButton {
+  margin-right: 8px;
+
+  @media (min-width: 769px) {
+    display: none;
+  }
+}
