@@ -5,6 +5,28 @@ import { RequestError } from './error';
 import { getErrorMessage } from './messages';
 import type { BaseResponse, RequestOptions } from './types';
 
+const TOAST_DEDUPE_INTERVAL = 5_000;
+
+const lastToastAt = new Map<string, number>();
+
+function shouldShowToast(message: string) {
+  const now = Date.now();
+  const lastAt = lastToastAt.get(message);
+
+  if (lastAt !== undefined && now - lastAt < TOAST_DEDUPE_INTERVAL) {
+    return false;
+  }
+
+  for (const [key, timestamp] of lastToastAt) {
+    if (now - timestamp >= TOAST_DEDUPE_INTERVAL) {
+      lastToastAt.delete(key);
+    }
+  }
+
+  lastToastAt.set(message, now);
+  return true;
+}
+
 export async function request<T>(
   url: string,
   options: RequestOptions = {}
@@ -23,7 +45,10 @@ export async function request<T>(
           );
 
     if (showError) {
-      toast.add({ type: 'error', title: getErrorMessage(requestError) });
+      const message = getErrorMessage(requestError);
+      if (shouldShowToast(message)) {
+        toast.add({ type: 'error', title: message });
+      }
     }
 
     throw requestError;
