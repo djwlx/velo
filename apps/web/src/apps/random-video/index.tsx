@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
-  IconArrowLeft,
   IconDelete,
   IconFolderOpen,
-  IconLoading,
   IconRefresh,
 } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
-import clsx from 'clsx';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 import { VideoPlayer } from '@/components/video-player';
 
-import { Modal } from '@douyinfe/semi-ui';
+import { FloatButton, Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import {
   delete115Files,
@@ -32,6 +30,13 @@ type RandomVideo = {
 };
 
 type LoadStatus = 'loading' | 'ready' | 'error';
+
+/** 右下角悬浮操作按钮（semi FloatButton），自下而上排列 */
+type FloatAction = {
+  key: string;
+  icon: ReactNode;
+  onClick: () => void;
+};
 
 const MAX_DUPLICATE_RETRIES = 5;
 const MAX_EXCLUDE_CODES = 500;
@@ -108,13 +113,29 @@ export function RandomVideoPage() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (deleteOpen) return;
       if (event.key === 'Escape' && !isFullscreenActive()) navigate('/');
+
+      // 快捷键：空格 / 回车刷新。焦点在播放器、按钮等控件上时交给原生行为，
+      // 避免和控件自身的键盘触发（播放/暂停、按钮回车点击）重复执行。
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      if (event.repeat || isFullscreenActive()) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          'button, a, input, textarea, select, video, [contenteditable="true"]',
+        )
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (status !== 'loading') void loadRandomVideo();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deleteOpen, navigate]);
+  }, [deleteOpen, loadRandomVideo, navigate, status]);
 
-  const folderPath = getFileDirectoryLocation(video?.pid ?? '');
+  const folderPath = video?.pid ? getFileDirectoryLocation(video.pid) : null;
 
   const handleDelete = async () => {
     if (!video || deleting) return;
@@ -145,56 +166,54 @@ export function RandomVideoPage() {
     };
   }, [video?.name]);
 
+  // 自下而上：换一个（最近底部，避开播放控制条）、删除、打开文件夹。
+  // 删除/文件夹与随机图片页一致：视频加载成功后才显示。
+  // 加载中仅图标旋转，不传 disabled（否则按钮会渲染灰色禁用底色），回调内拦截重复点击。
+  const floatActions: FloatAction[] = [
+    {
+      key: 'refresh',
+      icon: <IconRefresh spin={status === 'loading'} />,
+      onClick: () => {
+        if (status !== 'loading') void loadRandomVideo();
+      },
+    },
+    ...(video
+      ? [
+          {
+            key: 'delete',
+            icon: <IconDelete />,
+            onClick: () => setDeleteOpen(true),
+          },
+        ]
+      : []),
+    ...(folderPath
+      ? [
+          {
+            key: 'folder',
+            icon: <IconFolderOpen />,
+            onClick: () => window.open(folderPath, '_blank', 'noopener'),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <main className={styles.page}>
-      <button
-        type="button"
-        aria-label="返回首页"
-        className={clsx(styles.controlButton, styles.backButton)}
-        onClick={() => navigate('/')}
-      >
-        <IconArrowLeft aria-hidden="true" />
-      </button>
-
-      <div className={styles.controls}>
-        <button
-          type="button"
-          aria-label="打开115文件管理"
-          className={styles.controlButton}
-          onClick={() => navigate(folderPath)}
-        >
-          <IconFolderOpen aria-hidden="true" />
-        </button>
-        {video ? (
-          <button
-            type="button"
-            aria-label="删除这个视频"
-            className={styles.controlButton}
-            onClick={() => setDeleteOpen(true)}
-          >
-            <IconDelete aria-hidden="true" />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-label={status === 'loading' ? '加载中' : '换一个视频'}
-          className={styles.controlButton}
-          disabled={status === 'loading'}
-          onClick={() => void loadRandomVideo()}
-        >
-          <IconRefresh spin={status === 'loading'} aria-hidden="true" />
-        </button>
-      </div>
+      {floatActions.map((action, index) => (
+        <FloatButton
+          key={action.key}
+          shape="square"
+          icon={action.icon}
+          style={{ bottom: 64 + index * 40 }}
+          onClick={action.onClick}
+        />
+      ))}
 
       {video ? (
         <div className={styles.stage}>
           <VideoPlayer className={styles.player} src={video.src} autoPlay />
         </div>
-      ) : status === 'loading' ? (
-        <div className={styles.overlay}>
-          <IconLoading spin className={styles.spinner} aria-label="加载中" />
-        </div>
-      ) : (
+      ) : status === 'error' ? (
         <div className={styles.overlay}>
           <div className={styles.statusPanel}>
             <p className={styles.statusText}>{statusMessage}</p>
@@ -208,7 +227,7 @@ export function RandomVideoPage() {
             </button>
           </div>
         </div>
-      )}
+      ) : null}
 
       {status === 'error' && video ? (
         <div className={styles.statusHint}>{statusMessage}</div>

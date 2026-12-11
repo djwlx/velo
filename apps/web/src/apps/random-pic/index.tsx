@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
-  IconArrowLeft,
   IconDelete,
   IconFolderOpen,
-  IconLoading,
   IconRefresh,
 } from '@douyinfe/semi-icons';
-import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
-import { Button, Image, Modal } from '@douyinfe/semi-ui';
+import { FloatButton, Image, Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import { delete115Files, getRandomPic } from '@/services/pan115';
 import type { RandomPicInfo } from '@/services/pan115';
@@ -19,16 +17,22 @@ import styles from './index.module.scss';
 
 type LoadStatus = 'loading' | 'ready' | 'error';
 
+/** 右下角悬浮操作按钮（semi FloatButton），自下而上排列 */
+type FloatAction = {
+  key: string;
+  icon: ReactNode;
+  onClick: () => void;
+};
+
 export function RandomPicPage() {
-  const [, navigate] = useLocation();
   const [pic, setPic] = useState<RandomPicInfo | null>(null);
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  // 与随机视频一致：换一张时不清空当前图片，旧图保留到新图就绪再替换。
   const loadRandomPic = useCallback(async () => {
     setStatus('loading');
-    setPic(null);
 
     try {
       setPic(await getRandomPic());
@@ -41,6 +45,29 @@ export function RandomPicPage() {
   useEffect(() => {
     void loadRandomPic();
   }, [loadRandomPic]);
+
+  // 快捷键：空格 / 回车刷新。焦点在按钮、输入框等控件上时交给原生行为，
+  // 避免和控件自身的键盘触发（按钮回车点击等）重复执行。
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+      if (event.repeat || deleteOpen) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          'button, a, input, textarea, select, video, [contenteditable="true"]',
+        )
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (status !== 'loading') void loadRandomPic();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deleteOpen, loadRandomPic, status]);
 
   const handleDelete = async () => {
     if (!pic || deleting) return;
@@ -60,6 +87,36 @@ export function RandomPicPage() {
 
   const folderPath = pic?.pid ? getFileDirectoryLocation(pic.pid) : null;
 
+  // 自下而上：换一张（最近底部，与随机视频页一致）、删除、打开文件夹。
+  // 加载中仅图标旋转，不传 disabled（否则按钮会渲染灰色禁用底色），回调内拦截重复点击。
+  const floatActions: FloatAction[] = [
+    {
+      key: 'refresh',
+      icon: <IconRefresh spin={status === 'loading'} />,
+      onClick: () => {
+        if (status !== 'loading') void loadRandomPic();
+      },
+    },
+    ...(pic
+      ? [
+          {
+            key: 'delete',
+            icon: <IconDelete />,
+            onClick: () => setDeleteOpen(true),
+          },
+        ]
+      : []),
+    ...(folderPath
+      ? [
+          {
+            key: 'folder',
+            icon: <IconFolderOpen />,
+            onClick: () => window.open(folderPath, '_blank', 'noopener'),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <main className={styles.page}>
       <div className={styles.viewport}>
@@ -68,70 +125,31 @@ export function RandomPicPage() {
             key={pic.pickCode}
             src={pic.url}
             alt={pic.name || '随机图片'}
-            preview={false}
             className={styles.image}
             imgCls={styles.imageInner}
-            onError={() => setStatus('error')}
+            onError={() => {
+              setPic(null);
+              setStatus('error');
+            }}
           />
-        ) : status === 'loading' ? (
-          <IconLoading spin size="large" aria-label="加载中" />
+        ) : status === 'error' ? (
+          <div className={styles.errorOverlay}>
+            <div className={styles.errorPanel}>
+              <p className={styles.errorText}>图片加载失败</p>
+            </div>
+          </div>
         ) : null}
       </div>
 
-      {status === 'error' ? (
-        <div className={styles.errorOverlay}>
-          <div className={styles.errorPanel}>
-            <p className={styles.errorText}>图片加载失败</p>
-          </div>
-        </div>
-      ) : null}
-
-      <div className={styles.toolbar}>
-        <Button
-          theme="borderless"
-          type="tertiary"
-          className={styles.control}
-          onClick={() => navigate('/')}
-          aria-label="返回"
-        >
-          <IconArrowLeft />
-        </Button>
-
-        <div className={styles.toolbarActions}>
-          {folderPath ? (
-            <Button
-              theme="borderless"
-              type="tertiary"
-              className={styles.control}
-              onClick={() => navigate(folderPath)}
-              aria-label="打开所在文件夹"
-            >
-              <IconFolderOpen />
-            </Button>
-          ) : null}
-          {pic ? (
-            <Button
-              theme="borderless"
-              type="tertiary"
-              className={styles.control}
-              onClick={() => setDeleteOpen(true)}
-              aria-label="删除这张图片"
-            >
-              <IconDelete />
-            </Button>
-          ) : null}
-          <Button
-            theme="borderless"
-            type="tertiary"
-            className={styles.control}
-            disabled={status === 'loading'}
-            onClick={() => void loadRandomPic()}
-            aria-label={status === 'loading' ? '加载中' : '换一张'}
-          >
-            <IconRefresh spin={status === 'loading'} />
-          </Button>
-        </div>
-      </div>
+      {floatActions.map((action, index) => (
+        <FloatButton
+          key={action.key}
+          shape="square"
+          icon={action.icon}
+          style={{ bottom: 64 + index * 40 }}
+          onClick={action.onClick}
+        />
+      ))}
 
       <Modal
         visible={deleteOpen}

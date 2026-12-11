@@ -32,43 +32,6 @@
   object-fit: contain;
 }
 
-.toolbar {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 20;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  pointer-events: none;
-}
-
-.toolbarActions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toolbar :global(.semi-button).control {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  padding: 0;
-  border-radius: 50%;
-  background-color: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  font-size: 20px;
-  pointer-events: auto;
-
-  &:hover {
-    background-color: rgba(0, 0, 0, 0.65);
-    color: #fff;
-  }
-}
-
 .errorOverlay {
   position: absolute;
   inset: 0;

@@ -9,43 +9,6 @@
   touch-action: none;
 }
 
-.controlButton {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.4);
-  color: #fff;
-  font-size: 20px;
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-  transition: background-color 0.2s ease;
-}
-
-.controlButton:hover {
-  background: rgba(0, 0, 0, 0.65);
-}
-
-.backButton {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 40;
-}
-
-.controls {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .stage {
   position: absolute;
   inset: 0;
@@ -78,12 +41,6 @@
   color: rgba(255, 255, 255, 0.8);
 }
 
-.statusMuted {
-  margin: 0;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
 .retryButton {
   display: inline-flex;
   align-items: center;
@@ -101,11 +58,6 @@
 
 .retryButton:hover {
   background: rgba(255, 255, 255, 0.25);
-}
-
-.spinner {
-  font-size: 32px;
-  color: rgba(255, 255, 255, 0.8);
 }
 
 .statusHint {
