@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type TouchEvent,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   IconArrowLeft,
   IconDelete,
@@ -16,6 +10,7 @@ import { useLocation } from 'wouter';
 import clsx from 'clsx';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
+import { VideoPlayer } from '@/components/video-player';
 
 import { Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
@@ -26,11 +21,9 @@ import {
   type RandomVideoInfo,
 } from '@/services/pan115';
 
-import { RandomVideoPlayer } from './RandomVideoPlayer';
-import { isShortcutBlocked, isTouchNavigationBlocked } from './shortcuts';
 import styles from './index.module.scss';
 
-type FeedVideo = {
+type RandomVideo = {
   id: string;
   fileId: string;
   name: string;
@@ -38,10 +31,8 @@ type FeedVideo = {
   pid: string | null;
 };
 
-const SEEK_SECONDS = 10;
-const WHEEL_THRESHOLD = 20;
-const SWIPE_THRESHOLD_PX = 60;
-const NAVIGATION_COOLDOWN_MS = 500;
+type LoadStatus = 'loading' | 'ready' | 'error';
+
 const MAX_DUPLICATE_RETRIES = 5;
 const MAX_EXCLUDE_CODES = 500;
 
@@ -61,24 +52,18 @@ const isFullscreenActive = (): boolean =>
 export function RandomVideoPage() {
   const [, navigate] = useLocation();
 
-  const [videos, setVideos] = useState<FeedVideo[]>([]);
-  const [index, setIndex] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [exhausted, setExhausted] = useState(false);
+  const [video, setVideo] = useState<RandomVideo | null>(null);
+  const [status, setStatus] = useState<LoadStatus>('loading');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const seenIds = useRef(new Set<string>());
-  const loadingRef = useRef(false);
-  const navigationLock = useRef(false);
-  const touchStartY = useRef<number | null>(null);
 
-  const loadMore = useCallback(async () => {
-    if (loadingRef.current) return;
-
-    loadingRef.current = true;
-    setError(null);
-    setExhausted(false);
+  // 与随机图片一致：一次只加载一个视频，换一个时替换当前视频。
+  const loadRandomVideo = useCallback(async () => {
+    setStatus('loading');
+    setStatusMessage(null);
 
     try {
       let selected: RandomVideoInfo | undefined;
@@ -93,161 +78,56 @@ export function RandomVideoPage() {
       }
 
       if (!selected) {
-        setError('暂时没找到新视频，请重试');
+        setStatus('error');
+        setStatusMessage('暂时没找到新视频，请重试');
         return;
       }
 
       seenIds.current.add(selected.pickCode);
-      setVideos((current) =>
-        current.some((item) => item.id === selected!.pickCode)
-          ? current
-          : [
-              ...current,
-              {
-                id: selected!.pickCode,
-                fileId: selected!.fileId,
-                name: selected!.name || '随机视频',
-                src: getRandomVideoStreamUrl(selected!.pickCode),
-                pid: selected!.pid ?? null,
-              },
-            ]
-      );
+      setVideo({
+        id: selected.pickCode,
+        fileId: selected.fileId,
+        name: selected.name || '随机视频',
+        src: getRandomVideoStreamUrl(selected.pickCode),
+        pid: selected.pid ?? null,
+      });
+      setStatus('ready');
     } catch (caught) {
-      if (isNotFound(caught)) {
-        setExhausted(true);
-      } else {
-        setError('视频加载失败，请稍后重试');
-      }
-    } finally {
-      loadingRef.current = false;
+      setStatus('error');
+      setStatusMessage(
+        isNotFound(caught) ? '缓存视频已全部看完' : '视频加载失败，请稍后重试'
+      );
     }
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadMore(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadMore]);
+    void loadRandomVideo();
+  }, [loadRandomVideo]);
 
   useEffect(() => {
-    if (error || exhausted || index < videos.length - 1) return;
-    const timer = window.setTimeout(() => void loadMore(), 0);
-    return () => window.clearTimeout(timer);
-  }, [error, exhausted, index, videos.length, loadMore]);
-
-  const go = useCallback(
-    (step: 1 | -1) => {
-      if (navigationLock.current) return;
-
-      navigationLock.current = true;
-      window.setTimeout(() => {
-        navigationLock.current = false;
-      }, NAVIGATION_COOLDOWN_MS);
-
-      setIndex((current) => {
-        const next = current + step;
-        return next >= 0 && next < videos.length ? next : current;
-      });
-    },
-    [videos.length]
-  );
-
-  useEffect(() => {
-    const seekVideo = (seconds: number) => {
-      const video = document.querySelector<HTMLVideoElement>(
-        '.random-video-player video'
-      );
-      if (!video || !Number.isFinite(video.duration)) return;
-      video.currentTime = Math.min(
-        Math.max(video.currentTime + seconds, 0),
-        video.duration
-      );
-    };
-
-    const handleWheel = (event: WheelEvent) => {
-      if (deleteOpen || Math.abs(event.deltaY) < WHEEL_THRESHOLD) return;
-      event.preventDefault();
-      go(event.deltaY > 0 ? 1 : -1);
-    };
-    const handleCaptureKeyDown = (event: KeyboardEvent) => {
-      if (deleteOpen) return;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        if (isShortcutBlocked(event.target)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        seekVideo(event.key === 'ArrowRight' ? SEEK_SECONDS : -SEEK_SECONDS);
-        return;
-      }
-      if (
-        isFullscreenActive() &&
-        (event.key === 'ArrowDown' || event.key === 'ArrowUp')
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-        go(event.key === 'ArrowDown' ? 1 : -1);
-      }
-    };
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (deleteOpen) return;
-      const fullscreen = isFullscreenActive();
-      if (event.key === 'Escape') {
-        if (!fullscreen) navigate('/');
-        return;
-      }
-      if (fullscreen || isShortcutBlocked(event.target)) return;
-      if (event.key === 'ArrowDown') go(1);
-      else if (event.key === 'ArrowUp') go(-1);
+      if (event.key === 'Escape' && !isFullscreenActive()) navigate('/');
     };
 
-    window.addEventListener('wheel', handleWheel, { passive: false });
-    window.addEventListener('keydown', handleCaptureKeyDown, true);
     window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('keydown', handleCaptureKeyDown, true);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [deleteOpen, go, navigate]);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deleteOpen, navigate]);
 
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (isTouchNavigationBlocked(event.target)) {
-      touchStartY.current = null;
-      return;
-    }
-    touchStartY.current = event.touches[0]?.clientY ?? null;
-  };
-
-  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (isTouchNavigationBlocked(event.target)) {
-      touchStartY.current = null;
-      return;
-    }
-    if (touchStartY.current === null) return;
-    const deltaY =
-      touchStartY.current -
-      (event.changedTouches[0]?.clientY ?? touchStartY.current);
-    touchStartY.current = null;
-    if (Math.abs(deltaY) < SWIPE_THRESHOLD_PX) return;
-    go(deltaY > 0 ? 1 : -1);
-  };
-
-  const activeVideo = videos[index];
-  const folderPath = getFileDirectoryLocation(activeVideo?.pid ?? '');
+  const folderPath = getFileDirectoryLocation(video?.pid ?? '');
 
   const handleDelete = async () => {
-    if (!activeVideo || deleting) return;
+    if (!video || deleting) return;
 
     setDeleting(true);
     try {
       await delete115Files({
-        ids: [activeVideo.fileId],
-        pickCodes: [activeVideo.id],
+        ids: [video.fileId],
+        pickCodes: [video.id],
       });
       toast.add({ type: 'success', title: '删除成功' });
       setDeleteOpen(false);
-      setVideos((current) =>
-        current.filter((item) => item.id !== activeVideo.id)
-      );
+      await loadRandomVideo();
     } catch {
       // 请求层已经提示错误，保持对话框打开以便重试。
     } finally {
@@ -259,18 +139,14 @@ export function RandomVideoPage() {
   // the current video instead of the app's default "velo" title.
   useEffect(() => {
     const originalTitle = document.title;
-    document.title = activeVideo?.name ?? originalTitle;
+    document.title = video?.name ?? originalTitle;
     return () => {
       document.title = originalTitle;
     };
-  }, [activeVideo?.name]);
+  }, [video?.name]);
 
   return (
-    <main
-      className={styles.page}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
+    <main className={styles.page}>
       <button
         type="button"
         aria-label="返回首页"
@@ -289,7 +165,7 @@ export function RandomVideoPage() {
         >
           <IconFolderOpen aria-hidden="true" />
         </button>
-        {activeVideo ? (
+        {video ? (
           <button
             type="button"
             aria-label="删除这个视频"
@@ -299,36 +175,43 @@ export function RandomVideoPage() {
             <IconDelete aria-hidden="true" />
           </button>
         ) : null}
+        <button
+          type="button"
+          aria-label={status === 'loading' ? '加载中' : '换一个视频'}
+          className={styles.controlButton}
+          disabled={status === 'loading'}
+          onClick={() => void loadRandomVideo()}
+        >
+          <IconRefresh spin={status === 'loading'} aria-hidden="true" />
+        </button>
       </div>
 
-      {activeVideo ? (
+      {video ? (
         <div className={styles.stage}>
-          <RandomVideoPlayer src={activeVideo.src} name={activeVideo.name} />
+          <VideoPlayer src={video.src} autoPlay />
+        </div>
+      ) : status === 'loading' ? (
+        <div className={styles.overlay}>
+          <IconLoading spin className={styles.spinner} aria-label="加载中" />
         </div>
       ) : (
         <div className={styles.overlay}>
-          {error ? (
-            <div className={styles.statusPanel}>
-              <p className={styles.statusText}>{error}</p>
-              <button
-                type="button"
-                className={styles.retryButton}
-                onClick={() => void loadMore()}
-              >
-                <IconRefresh aria-hidden="true" />
-                重试
-              </button>
-            </div>
-          ) : exhausted ? (
-            <p className={styles.statusMuted}>缓存视频已全部看完</p>
-          ) : (
-            <IconLoading spin className={styles.spinner} aria-label="加载中" />
-          )}
+          <div className={styles.statusPanel}>
+            <p className={styles.statusText}>{statusMessage}</p>
+            <button
+              type="button"
+              className={styles.retryButton}
+              onClick={() => void loadRandomVideo()}
+            >
+              <IconRefresh aria-hidden="true" />
+              重试
+            </button>
+          </div>
         </div>
       )}
 
-      {exhausted && activeVideo && index === videos.length - 1 ? (
-        <div className={styles.exhaustedHint}>已看完缓存视频，可上滑回看</div>
+      {status === 'error' && video ? (
+        <div className={styles.statusHint}>{statusMessage}</div>
       ) : null}
 
       <Modal
@@ -342,7 +225,7 @@ export function RandomVideoPage() {
         onCancel={() => setDeleteOpen(false)}
         onOk={() => void handleDelete()}
       >
-        确定要删除「{activeVideo?.name || '这个视频'}」吗？删除后将从 115
+        确定要删除「{video?.name || '这个视频'}」吗？删除后将从 115
         网盘中移除。
       </Modal>
     </main>
