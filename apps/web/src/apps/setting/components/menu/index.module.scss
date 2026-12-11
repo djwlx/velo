@@ -1,4 +1,11 @@
 .menu {
   min-height: 100%;
-  width: 100%;
+  width: 300px;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .menu {
+    display: none;
+  }
 }

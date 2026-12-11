@@ -3,11 +3,6 @@
   height: 100%;
   width: 100%;
 }
-.menu {
-  height: 100%;
-  width: 300px;
-  overflow-y: auto;
-}
 
 .content {
   height: 100%;
@@ -17,9 +12,10 @@
 }
 
 @media (max-width: 768px) {
-  .menu {
-    display: none;
+  .layout {
+    flex-direction: column;
   }
+
   .content {
     padding: 16px;
   }

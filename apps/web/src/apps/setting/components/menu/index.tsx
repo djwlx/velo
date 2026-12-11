@@ -6,7 +6,7 @@ import {
   IconUserCircle,
   IconUserGroup,
 } from '@douyinfe/semi-icons';
-import { Nav } from '@douyinfe/semi-ui';
+import { Button, Nav, SideSheet } from '@douyinfe/semi-ui';
 import { useLocation } from 'wouter';
 import { VersionBadge } from '../version';
 
@@ -72,20 +72,22 @@ export function SettingMenu() {
   )?.itemKey;
 
   return (
-    <Nav
-      key={isAdmin ? 'admin' : 'user'}
-      aria-label="设置导航"
-      mode="vertical"
-      className={styles.menu}
-      items={items}
-      defaultOpenKeys={isAdmin ? ['personal', 'admin'] : ['personal']}
-      selectedKeys={activeKey ? [activeKey] : []}
-      onSelect={({ itemKey }) => {
-        if (typeof itemKey === 'string' && itemKey.startsWith('/setting/')) {
-          setLocation(itemKey);
-        }
-      }}
-      footer={<VersionBadge />}
-    />
+    <>
+      <Nav
+        key={isAdmin ? 'admin' : 'user'}
+        aria-label="设置导航"
+        mode="vertical"
+        className={styles.menu}
+        items={items}
+        defaultOpenKeys={isAdmin ? ['personal', 'admin'] : ['personal']}
+        selectedKeys={activeKey ? [activeKey] : []}
+        onSelect={({ itemKey }) => {
+          if (typeof itemKey === 'string' && itemKey.startsWith('/setting/')) {
+            setLocation(itemKey);
+          }
+        }}
+        footer={<VersionBadge />}
+      />
+    </>
   );
 }

@@ -6,9 +6,7 @@ import { SettingMenu } from '../menu';
 export function SettingLayout({ children }: { children: ReactNode }) {
   return (
     <div className={styles.layout}>
-      <div className={styles.menu}>
-        <SettingMenu />
-      </div>
+      <SettingMenu />
       <div className={styles.content}>{children}</div>
     </div>
   );
