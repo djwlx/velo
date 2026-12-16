@@ -1,24 +1,23 @@
 # velo
 
-Turborepo monorepo for the Velo project.
+Bun repository for the Velo project. The Hono + Drizzle server lives at the
+repository root, and the Vite + React web client lives in `web/`.
 
-## Apps
+## Structure
 
-- `apps/web`: Vite + React web client (`@velo/web`)
-- `apps/server`: Hono + Drizzle API server (`@velo/server`)
-
-## Packages
-
-- `packages/shared` (`@velo/shared`): shared runtime code and types
+- `src/`: API server source (Bun runs TypeScript directly)
+- `drizzle/`: database migrations
+- `tests/`: server tests (`bun test`)
+- `shared/`: shared runtime code and types
+- `web/`: Vite + React web client
+- `data/`: runtime data (`index.db`, `app-secret`, `uploads/`, `logs/`)
 
 ## Environment
 
-Node version is pinned in the root `.nvmrc`; pnpm is pinned in `package.json`.
+The Bun runtime and package manager version is pinned in the root `.bun-version` and `package.json`.
 
 ```sh
-nvm install
-nvm use
-npm install --global pnpm@12.23.0
+curl -fsSL https://bun.sh/install | bash
 ```
 
 ## Development
@@ -26,28 +25,32 @@ npm install --global pnpm@12.23.0
 Install dependencies:
 
 ```sh
-pnpm install
+bun install
 ```
 
-Run all apps in dev mode:
+Run server and web in dev mode:
 
 ```sh
-pnpm dev
+bun run dev
 ```
 
-Run a single app:
+Run them separately:
 
 ```sh
-pnpm dev --filter=@velo/web
-pnpm dev --filter=@velo/server
+bun run dev:server
+bun run dev:web
 ```
 
 ## Tasks
 
-- `pnpm build`: build all apps
-- `pnpm lint`: lint all apps (oxlint)
-- `pnpm check-types`: type-check all apps
-- `pnpm format`: format all apps (oxfmt)
+- `bun run build`: build the web frontend into `web/dist`
+- `bun run start`: start the server from TypeScript source
+- `bun run test`: run server tests
+- `bun run lint`: lint server and web
+- `bun run check-types`: type-check server and web
+- `bun run format`: format server and web
+- `bun run migrate`: apply database migrations without starting HTTP
+- `bun run db:generate`: generate a new Drizzle migration
 
 ## Release
 
@@ -60,12 +63,12 @@ builds from that tag and updates package versions.
 Start the server without creating an env file:
 
 ```sh
-pnpm dev --filter=@velo/server
+bun run dev:server
 ```
 
 Startup prepares the data directories, applies database migrations, and then
 starts the HTTP server. New installations generate a private key in
-`apps/server/data/app-secret` automatically.
+`data/app-secret` automatically.
 
 The server reads its key exclusively from `data/app-secret`; environment variables
 and `.env` files are not used for the key. Existing persisted keys are reused
@@ -73,6 +76,49 @@ without modification. Back up the entire `data` directory, including `app-secret
 together with the database. If the key is missing from an existing installation,
 restore it from backup.
 
-To prepare data and run migrations without starting HTTP, use
-`pnpm --filter @velo/server migrate`. See
-[server migration instructions](apps/server/README.md#database-migrations).
+## Database migrations
+
+Startup applies the Drizzle migrations in `drizzle/` before business modules
+load. `data/index.db` is created automatically on first start. The current
+schema is defined by `src/modules/**/schema.ts` and `drizzle/0000_initial.sql`
+is the baseline for a fresh database.
+
+Run all pending migrations without starting HTTP:
+
+```sh
+bun run migrate
+# In the deployed production directory (/app):
+bun src/bootstrap.ts --migrate-only
+```
+
+To reset a development database, stop the server and remove `data/index.db`.
+
+## Server files
+
+Uploaded avatars are stored in `data/uploads` relative to the server working
+directory. In Docker this is `/app/data/uploads`, inside the existing
+`/app/data` volume. Daily logs are stored in `data/logs`.
+
+All file endpoints require login. `POST /api/files/upload` requires
+`file:write`, and `GET /api/files/:id` serves an uploaded file to its owner or
+an administrator.
+
+## Permissions
+
+Roles can grant `file:read` and `file:write`. The built-in `admin` role has
+administrator access; it is not grantable as an ordinary permission.
+
+Run the server tests with:
+
+```sh
+bun run test
+```
+
+Tests create and remove their own temporary database and files, without accessing development data.
+
+## Docker
+
+The Docker image builds the frontend and keeps the same layout as the repository:
+server files at `/app`, built frontend in `/app/web`, production dependencies in
+`/app/node_modules`, and `/app/data` as a volume. The server runs
+`bun src/bootstrap.ts` directly without a separate build step.

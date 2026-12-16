@@ -4,7 +4,7 @@
     "servers": {
       "semi-mcp": {
         "type": "local",
-        "command": ["npx", "-y", "@douyinfe/semi-mcp"],
+        "command": ["bunx", "@douyinfe/semi-mcp"],
         "environment": {
           "PATH": "{env:HOME}/.local/bin:{env:PATH}",
         },

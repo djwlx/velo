@@ -1,0 +1,6 @@
+# Keep Node.js-compatible behavior: do not auto-load .env files.
+env = false
+
+[run]
+# Run package binaries with Bun even when Node.js is installed.
+bun = true
