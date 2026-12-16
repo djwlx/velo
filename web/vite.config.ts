@@ -30,16 +30,16 @@ export default defineConfig({
   },
   build: {
     cssMinify: 'esbuild',
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return;
-          if (
-            id.includes('node_modules/react-dom/') ||
-            id.includes('node_modules/react/') ||
-            id.includes('node_modules/scheduler/')
-          )
-            return 'react';
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 10,
+            },
+          ],
         },
       },
     },
