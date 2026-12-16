@@ -1,4 +1,5 @@
-import { Modal } from '@douyinfe/semi-ui';
+import Button from '@douyinfe/semi-ui/lib/es/button';
+import Modal from '@douyinfe/semi-ui/lib/es/modal';
 
 import {
   Form,
@@ -6,7 +7,6 @@ import {
   FormInput,
   FormSubmit,
 } from '@/components/form';
-import { Button } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import type { PermissionInfo } from '@/services/permission/types';
 import { createRole, updateRole } from '@/services/role';

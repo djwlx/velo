@@ -1,4 +1,5 @@
-import { Modal } from '@douyinfe/semi-ui';
+import Button from '@douyinfe/semi-ui/lib/es/button';
+import Modal from '@douyinfe/semi-ui/lib/es/modal';
 import { useCallback } from 'react';
 
 import {
@@ -8,7 +9,6 @@ import {
   FormSelect,
   FormSubmit,
 } from '@/components/form';
-import { Button } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import type { RoleDetail } from '@/services/role/types';

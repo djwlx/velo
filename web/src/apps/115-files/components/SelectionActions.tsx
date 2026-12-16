@@ -7,7 +7,8 @@ import {
   IconVideo,
   IconImage
 } from '@douyinfe/semi-icons';
-import { FloatButtonGroup, Modal } from '@douyinfe/semi-ui';
+import FloatButtonGroup from '@douyinfe/semi-ui/lib/es/floatButton/floatButtonGroup';
+import Modal from '@douyinfe/semi-ui/lib/es/modal';
 
 import type { SemiIconComponent } from '@/lib/semi-icon';
 import { toast } from '@/lib/toast';

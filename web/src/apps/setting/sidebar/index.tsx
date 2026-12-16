@@ -1,4 +1,4 @@
-import { Nav } from '@douyinfe/semi-ui';
+import Nav from '@douyinfe/semi-ui/lib/es/navigation';
 import {
   IconCloud,
   IconGridSquare,

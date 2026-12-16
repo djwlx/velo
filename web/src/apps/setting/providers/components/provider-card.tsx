@@ -10,10 +10,11 @@ import {
 import type { SemiIconComponent } from '@/lib/semi-icon';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 
-import { Avatar, Tag } from '@douyinfe/semi-ui';
-import { Button } from '@douyinfe/semi-ui';
-import { Card } from '@douyinfe/semi-ui';
-import { Skeleton } from '@douyinfe/semi-ui';
+import Avatar from '@douyinfe/semi-ui/lib/es/avatar';
+import Button from '@douyinfe/semi-ui/lib/es/button';
+import Card from '@douyinfe/semi-ui/lib/es/card';
+import Skeleton from '@douyinfe/semi-ui/lib/es/skeleton';
+import Tag from '@douyinfe/semi-ui/lib/es/tag';
 import type { ProviderDefinition, ProviderView } from '@/services/providers';
 
 import styles from './provider-card.module.scss';

@@ -10,7 +10,8 @@ import { useLocation } from 'wouter';
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 import { VideoPlayer } from '@/components/video-player';
 
-import { FloatButton, Modal } from '@douyinfe/semi-ui';
+import FloatButton from '@douyinfe/semi-ui/lib/es/floatButton';
+import Modal from '@douyinfe/semi-ui/lib/es/modal';
 import { toast } from '@/lib/toast';
 import {
   delete115Files,

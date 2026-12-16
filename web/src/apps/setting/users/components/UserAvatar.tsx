@@ -1,4 +1,4 @@
-import { Avatar } from '@douyinfe/semi-ui';
+import Avatar from '@douyinfe/semi-ui/lib/es/avatar';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 
 import styles from './UserAvatar.module.scss';

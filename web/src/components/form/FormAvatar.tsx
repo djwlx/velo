@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { IconCamera, IconLoading } from '@douyinfe/semi-icons';
-import { Avatar, Upload } from '@douyinfe/semi-ui';
+import Avatar from '@douyinfe/semi-ui/lib/es/avatar';
+import Upload from '@douyinfe/semi-ui/lib/es/upload';
 import { withField } from '@douyinfe/semi-ui/lib/es/form';
 
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';

@@ -1,4 +1,5 @@
-import { Breadcrumb, Button } from '@douyinfe/semi-ui';
+import Breadcrumb from '@douyinfe/semi-ui/lib/es/breadcrumb';
+import Button from '@douyinfe/semi-ui/lib/es/button';
 import { IconRefresh } from '@douyinfe/semi-icons';
 import type { FileListPathEntry } from '@/apps/115-files/hooks/useFileList';
 

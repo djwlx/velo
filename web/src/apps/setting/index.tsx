@@ -1,13 +1,15 @@
+import { lazy } from 'react';
 import { Redirect, Route, Switch } from 'wouter';
 
 import { NotFound } from '@/components/states/not-found';
 
 import { SettingLayout } from './components/layout';
-import Providers from './providers';
-import AdminDashboard from './dashboard';
-import RoleManagement from './roles';
-import UserInfo from './me';
-import UserManagement from './users';
+
+const Providers = lazy(() => import('./providers'));
+const AdminDashboard = lazy(() => import('./dashboard'));
+const RoleManagement = lazy(() => import('./roles'));
+const UserInfo = lazy(() => import('./me'));
+const UserManagement = lazy(() => import('./users'));
 
 export function SettingRoutes() {
   return (

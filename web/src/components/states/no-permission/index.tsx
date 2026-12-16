@@ -1,5 +1,6 @@
 import { IconAlertCircle } from '@douyinfe/semi-icons';
-import { Space, Typography } from '@douyinfe/semi-ui';
+import Space from '@douyinfe/semi-ui/lib/es/space';
+import Typography from '@douyinfe/semi-ui/lib/es/typography';
 
 import styles from '../states.module.scss';
 

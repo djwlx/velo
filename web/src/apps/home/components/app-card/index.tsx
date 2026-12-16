@@ -1,4 +1,4 @@
-import { Card } from '@douyinfe/semi-ui';
+import Card from '@douyinfe/semi-ui/lib/es/card';
 import { Link } from 'wouter';
 
 import styles from './index.module.scss';

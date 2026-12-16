@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { withAuth } from '@/components/permission';
-import { Card, CardGroup } from '@douyinfe/semi-ui';
+import Card from '@douyinfe/semi-ui/lib/es/card';
+import CardGroup from '@douyinfe/semi-ui/lib/es/card/cardGroup';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { get115AccountStatus } from '@/services/pan115';
 import { ProviderItem } from './components/provider-item';

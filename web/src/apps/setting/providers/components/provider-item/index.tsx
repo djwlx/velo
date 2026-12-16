@@ -1,4 +1,6 @@
-import { Avatar, Button, Card } from '@douyinfe/semi-ui';
+import Avatar from '@douyinfe/semi-ui/lib/es/avatar';
+import Button from '@douyinfe/semi-ui/lib/es/button';
+import Card from '@douyinfe/semi-ui/lib/es/card';
 
 import styles from './index.module.scss';
 import { IconSetting } from '@douyinfe/semi-icons';

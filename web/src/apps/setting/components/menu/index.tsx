@@ -8,7 +8,8 @@ import {
   IconUserCircle,
   IconUserGroup,
 } from '@douyinfe/semi-icons';
-import { Nav, SideSheet } from '@douyinfe/semi-ui';
+import Nav from '@douyinfe/semi-ui/lib/es/navigation';
+import SideSheet from '@douyinfe/semi-ui/lib/es/sideSheet';
 import { useLocation } from 'wouter';
 import { VersionBadge } from '../version';
 

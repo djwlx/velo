@@ -9,7 +9,9 @@ import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
-import { FloatButton, Image, Modal } from '@douyinfe/semi-ui';
+import FloatButton from '@douyinfe/semi-ui/lib/es/floatButton';
+import Image from '@douyinfe/semi-ui/lib/es/image';
+import Modal from '@douyinfe/semi-ui/lib/es/modal';
 import { toast } from '@/lib/toast';
 import { delete115Files, getRandomPic } from '@/services/pan115';
 import type { RandomPicInfo } from '@/services/pan115';
