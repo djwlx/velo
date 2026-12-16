@@ -9,7 +9,7 @@ import {
   IconVideo,
 } from '@douyinfe/semi-icons';
 
-import Typography from '@douyinfe/semi-ui/lib/es/typography';
+import { Typography } from '@douyinfe/semi-ui';
 import { isVideoFileName } from '@/utils/video';
 import clsx from 'clsx';
 

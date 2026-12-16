@@ -1,4 +1,4 @@
-import SemiToast from '@douyinfe/semi-ui/lib/es/toast';
+import { Toast as SemiToast } from '@douyinfe/semi-ui';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 

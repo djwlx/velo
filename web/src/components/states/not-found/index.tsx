@@ -1,4 +1,4 @@
-import Typography from '@douyinfe/semi-ui/lib/es/typography';
+import { Typography } from '@douyinfe/semi-ui';
 
 import styles from '../states.module.scss';
 

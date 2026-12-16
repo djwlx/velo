@@ -1,5 +1,4 @@
-import Card from '@douyinfe/semi-ui/lib/es/card';
-import Table from '@douyinfe/semi-ui/lib/es/table';
+import { Card, Table } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'wouter';

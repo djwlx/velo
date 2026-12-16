@@ -1,4 +1,4 @@
-import Card from '@douyinfe/semi-ui/lib/es/card';
+import { Card } from '@douyinfe/semi-ui';
 
 import { Form, FormAvatar, FormInput, FormSubmit } from '@/components/form';
 import { withAuth } from '@/components/permission';

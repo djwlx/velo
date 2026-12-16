@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Redirect, useLocation, useSearchParams } from 'wouter';
 
 import { Form, FormInput, FormSubmit } from '@/components/form';
-import Card from '@douyinfe/semi-ui/lib/es/card';
+import { Card } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import { useUser } from '@/stores/user';
 

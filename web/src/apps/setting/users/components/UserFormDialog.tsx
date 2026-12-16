@@ -1,5 +1,4 @@
-import Button from '@douyinfe/semi-ui/lib/es/button';
-import Modal from '@douyinfe/semi-ui/lib/es/modal';
+import { Button, Modal } from '@douyinfe/semi-ui';
 import { useCallback } from 'react';
 
 import {

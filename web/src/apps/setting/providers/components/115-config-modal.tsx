@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import Modal from '@douyinfe/semi-ui/lib/es/modal';
+import { Modal } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 
 import { Form, FormSwitch, FormTextArea } from '@/components/form';

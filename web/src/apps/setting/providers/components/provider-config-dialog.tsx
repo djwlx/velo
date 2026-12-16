@@ -1,8 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import Button from '@douyinfe/semi-ui/lib/es/button';
-import Checkbox from '@douyinfe/semi-ui/lib/es/checkbox';
-import Input from '@douyinfe/semi-ui/lib/es/input';
-import Modal from '@douyinfe/semi-ui/lib/es/modal';
+import { Button, Checkbox, Input, Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import type { ProviderDefinition, ProviderView } from '@/services/providers';
 import { saveProvider } from '@/services/providers';

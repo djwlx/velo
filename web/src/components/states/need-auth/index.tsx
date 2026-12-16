@@ -1,7 +1,5 @@
 import { IconLock } from '@douyinfe/semi-icons';
-import Button from '@douyinfe/semi-ui/lib/es/button';
-import Space from '@douyinfe/semi-ui/lib/es/space';
-import Typography from '@douyinfe/semi-ui/lib/es/typography';
+import { Button, Space, Typography } from '@douyinfe/semi-ui';
 import { useLocation } from 'wouter';
 
 import styles from '../states.module.scss';

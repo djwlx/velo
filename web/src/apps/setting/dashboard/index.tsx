@@ -1,9 +1,5 @@
 import { useState } from 'react';
-import Button from '@douyinfe/semi-ui/lib/es/button';
-import Card from '@douyinfe/semi-ui/lib/es/card';
-import Descriptions from '@douyinfe/semi-ui/lib/es/descriptions';
-import Modal from '@douyinfe/semi-ui/lib/es/modal';
-import Space from '@douyinfe/semi-ui/lib/es/space';
+import { Button, Card, Descriptions, Modal, Space } from '@douyinfe/semi-ui';
 
 import { withAuth } from '@/components/permission';
 import { useRequestQuery } from '@/hooks/useRequestQuery';

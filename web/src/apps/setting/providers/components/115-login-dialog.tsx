@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { IconCloud, IconLoading, IconRefresh } from '@douyinfe/semi-icons';
 
-import Button from '@douyinfe/semi-ui/lib/es/button';
-import Modal from '@douyinfe/semi-ui/lib/es/modal';
+import { Button, Modal } from '@douyinfe/semi-ui';
 import { toast } from '@/lib/toast';
 import { poll115QrLogin, start115QrLogin } from '@/services/pan115';
 

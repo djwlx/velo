@@ -1,7 +1,4 @@
-import Avatar from '@douyinfe/semi-ui/lib/es/avatar';
-import Button from '@douyinfe/semi-ui/lib/es/button';
-import Dropdown from '@douyinfe/semi-ui/lib/es/dropdown';
-import Nav from '@douyinfe/semi-ui/lib/es/navigation';
+import { Avatar, Button, Dropdown, Nav } from '@douyinfe/semi-ui';
 import { IconExit, IconMenu, IconSetting } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
