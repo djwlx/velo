@@ -30,51 +30,17 @@ export default defineConfig({
   },
   build: {
     cssMinify: 'esbuild',
-    rolldownOptions: {
+    rollupOptions: {
       output: {
-        strictExecutionOrder: true,
-        codeSplitting: {
-          groups: [
-            {
-              name: 'react',
-              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
-              priority: 100,
-            },
-            {
-              name: 'video',
-              test: /node_modules[\\/]@videojs[\\/]/,
-              priority: 90,
-            },
-            {
-              name: 'vendor',
-              test: (id: string) =>
-                id.includes('node_modules') &&
-                !id.includes('node_modules/@douyinfe/') &&
-                !id.includes('node_modules/@videojs/') &&
-                !/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(
-                  id
-                ),
-              priority: 85,
-            },
-            {
-              name: 'semi-form',
-              test: /node_modules[\\/]@douyinfe[\\/]semi-(?:ui|foundation)[\\/]lib[\\/]es[\\/](?:form|input|inputNumber|select|checkbox|radio|datePicker|switch|slider|timePicker|treeSelect|cascader|autoComplete|upload|tagInput)[\\/]/,
-              priority: 82,
-              includeDependenciesRecursively: false,
-            },
-            {
-              name: 'semi-table',
-              test: /node_modules[\\/]@douyinfe[\\/]semi-(?:ui|foundation)[\\/]lib[\\/]es[\\/]table[\\/]/,
-              priority: 81,
-              includeDependenciesRecursively: false,
-            },
-            {
-              name: 'semi',
-              test: /node_modules[\\/]@douyinfe[\\/]/,
-              priority: 80,
-              includeDependenciesRecursively: false,
-            },
-          ],
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('node_modules/@videojs/')) return 'videojs';
+          if (
+            id.includes('node_modules/react-dom/') ||
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/scheduler/')
+          )
+            return 'react';
         },
       },
     },
