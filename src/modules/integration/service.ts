@@ -5,6 +5,7 @@ import { DEFAULT_USER_AGENT } from './providers/http.js';
 import { findPicProvider, picProviders } from './providers/index.js';
 import { shuffled } from './providers/utils.js';
 import { parseRandomPicQuery } from './schema.js';
+import { getDisabledPicProviderKeys } from './settings.js';
 import type { PicCategory, PicItem, PicProvider } from './types.js';
 
 export type RandomPicOptions = {
@@ -38,6 +39,14 @@ export type ProviderAvailability = {
   providerName: string;
   category: PicCategory;
   available: boolean;
+  enabled: boolean;
+};
+
+export type ProviderSummary = {
+  provider: string;
+  providerName: string;
+  category: PicCategory;
+  enabled: boolean;
 };
 
 export type RandomPicServiceResult =
@@ -66,8 +75,10 @@ export async function getRandomPic(
   query: { category?: 1 | 2; keyword?: string; provider?: string },
   options: RandomPicOptions = {},
 ): Promise<PicItem | null> {
+  const disabledProviders = getDisabledPicProviderKeys();
   const candidates = shuffled(selectPicProviders(query)).filter(
-    (provider) => !options.excludeProviderKeys?.has(provider.key),
+    (provider) =>
+      !disabledProviders.has(provider.key) && !options.excludeProviderKeys?.has(provider.key),
   );
   if (!candidates.length) return null;
 
@@ -181,24 +192,48 @@ function createRequestSignal(externalSignal?: AbortSignal): {
   };
 }
 
+async function checkProviderAvailability(
+  provider: PicProvider,
+  disabledProviders: ReadonlySet<string>,
+  options: RandomPicOptions,
+): Promise<ProviderAvailability> {
+  let available = false;
+  try {
+    available = await provider.isAvailable(options);
+  } catch {
+    available = false;
+  }
+  return {
+    provider: provider.key,
+    providerName: provider.name,
+    category: provider.category,
+    available,
+    enabled: !disabledProviders.has(provider.key),
+  };
+}
+
+export function listPicProviders(): ProviderSummary[] {
+  const disabledProviders = getDisabledPicProviderKeys();
+  return picProviders.map((provider) => ({
+    provider: provider.key,
+    providerName: provider.name,
+    category: provider.category,
+    enabled: !disabledProviders.has(provider.key),
+  }));
+}
+
 export async function getProviderAvailability(
   options: RandomPicOptions = {},
+  providerKey?: string,
 ): Promise<ProviderAvailability[]> {
+  const disabledProviders = getDisabledPicProviderKeys();
+  const providers = providerKey
+    ? picProviders.filter((provider) => provider.key === providerKey)
+    : picProviders;
   return Promise.all(
-    picProviders.map(async (provider) => {
-      let available = false;
-      try {
-        available = await provider.isAvailable(options);
-      } catch {
-        available = false;
-      }
-      return {
-        provider: provider.key,
-        providerName: provider.name,
-        category: provider.category,
-        available,
-      };
-    }),
+    providers.map((provider) =>
+      checkProviderAvailability(provider, disabledProviders, options),
+    ),
   );
 }
 

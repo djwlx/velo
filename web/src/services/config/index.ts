@@ -6,7 +6,7 @@ export interface AppVersion {
 
 export const getVersion = () => request<AppVersion>('/config/version');
 
-export type ConfigValueKey = 'cookie115' | 'proxy115';
+export type ConfigValueKey = 'cookie115' | 'proxy115' | 'disabledPicProviders';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

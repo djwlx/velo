@@ -1,14 +1,26 @@
 import { Hono } from 'hono';
 
 import { fail, success } from '../../utils/response.js';
-import { getProviderAvailability, handleRandomPicRequest } from './service.js';
+import {
+  getProviderAvailability,
+  handleRandomPicRequest,
+  listPicProviders,
+} from './service.js';
 
 export const integrationRoute = new Hono();
 
 integrationRoute.get('/pic/providers', async (c) => {
   c.header('Cache-Control', 'no-store');
-  const providers = await getProviderAvailability({ signal: c.req.raw.signal });
+  const providers = await getProviderAvailability(
+    { signal: c.req.raw.signal },
+    c.req.query('provider') || undefined,
+  );
   return c.json(success(providers));
+});
+
+integrationRoute.get('/pic/providers/list', (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(success(listPicProviders()));
 });
 
 integrationRoute.get('/pic/random', async (c) => {
