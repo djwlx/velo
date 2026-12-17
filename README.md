@@ -103,6 +103,18 @@ All file endpoints require login. `POST /api/files/upload` requires
 `file:write`, and `GET /api/files/:id` serves an uploaded file to its owner or
 an administrator.
 
+## Random picture integration
+
+`GET /api/integration/pic/random` picks one image from the bundled providers.
+Without parameters it randomly chooses a provider.
+
+- `category`: `1` for 三次元 (PixiBB, 秀人网, PornPics, CosplayTele, NudeCosplay), `2` for 二次元 (Danbooru, yande.re, Gelbooru)
+- `keyword`: optional search keyword, passed to the selected providers
+- `provider`: optional provider key or alias to pin a single provider (`pixibb`, `xiuren`, `pornpics`, `cosplaytele`, `nudecosplay`, `danbooru`, `yandere`, `gelbooru`); `source` is accepted as an alias
+- `mode`: optional; `image` proxies the image, `json` returns metadata (default for API requests)
+
+`GET /api/integration/pic/providers` checks each provider with its `isAvailable()` method and returns availability status.
+
 ## Permissions
 
 Roles can grant `file:read` and `file:write`. The built-in `admin` role has

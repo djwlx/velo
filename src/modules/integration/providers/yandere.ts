@@ -1,0 +1,99 @@
+import { pickRandom } from '../../../utils/number.js';
+import type {
+  PicProvider,
+  PicRequestOptions,
+  PicSearchOptions,
+  ProviderPic,
+} from '../types.js';
+import { fetchJson, probeUrl } from './http.js';
+import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
+
+const YANDERE_BASE = 'https://yande.re';
+const YANDERE_REFERER = 'https://yande.re/';
+const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp']);
+
+type YanderePost = {
+  id?: number | string;
+  file_url?: string;
+  jpeg_url?: string;
+  sample_url?: string;
+  preview_url?: string;
+  file_ext?: string;
+  tags?: string;
+  rating?: string;
+  score?: number;
+  width?: number;
+  height?: number;
+};
+
+function toItem(post: YanderePost): ProviderPic | null {
+  const id = String(post?.id ?? '');
+  if (!/^[1-9]\d{0,11}$/.test(id)) return null;
+  const rawUrl = post.file_url || post.jpeg_url || post.sample_url || post.preview_url;
+  if (!rawUrl) return null;
+  if (post.file_ext && !IMAGE_EXTENSIONS.has(post.file_ext.toLowerCase())) return null;
+  const url = resolveHttpsUrl(rawUrl, `${YANDERE_BASE}/`, ['yande.re']);
+  if (!url) return null;
+
+  const tags = splitTags(post.tags);
+  const width = positiveNumber(post.width);
+  const height = positiveNumber(post.height);
+  return {
+    id,
+    title: stripHtml(tags.slice(0, 8).join(' ')) || `yande.re #${id}`,
+    url,
+    pageUrl: `${YANDERE_BASE}/post/show/${id}`,
+    tags: [
+      ...(post.rating ? [`rating:${post.rating}`] : []),
+      ...tags,
+    ],
+    ...(width ? { width } : {}),
+    ...(height ? { height } : {}),
+  };
+}
+
+export const yandereProvider: PicProvider = {
+  key: 'yandere',
+  name: 'yande.re',
+  category: 2,
+  referer: YANDERE_REFERER,
+  isAvailable(options: PicRequestOptions = {}) {
+    return probeUrl(`${YANDERE_BASE}/post.json`, {
+      params: { limit: 1 },
+      headers: {
+        Accept: 'application/json',
+        Referer: YANDERE_REFERER,
+      },
+      signal: options.signal,
+    });
+  },
+  async random(options = {}) {
+    const keyword = options.keyword?.trim();
+    const { data } = await fetchJson<unknown>(`${YANDERE_BASE}/post.json`, {
+      params: {
+        limit: 20,
+        tags: keyword || undefined,
+      },
+      headers: {
+        Accept: 'application/json',
+        Referer: YANDERE_REFERER,
+      },
+      signal: options.signal,
+    });
+    if (!Array.isArray(data)) return null;
+    const items = shuffled(data as YanderePost[])
+      .map(toItem)
+      .filter((item): item is ProviderPic => Boolean(item));
+    return pickRandom(items) ?? null;
+  },
+};
+
+/** 从 yande.re 随机获取一张图片。 */
+export function randomPic(options: PicSearchOptions = {}): Promise<ProviderPic | null> {
+  return yandereProvider.random(options);
+}
+
+/** 检查 yande.re 是否可用。 */
+export function isAvailable(options: PicRequestOptions = {}): Promise<boolean> {
+  return yandereProvider.isAvailable(options);
+}

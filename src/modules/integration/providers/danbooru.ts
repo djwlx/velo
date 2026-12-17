@@ -1,0 +1,115 @@
+import { pickRandom } from '../../../utils/number.js';
+import type {
+  PicProvider,
+  PicRequestOptions,
+  PicSearchOptions,
+  ProviderPic,
+} from '../types.js';
+import { fetchJson, probeUrl } from './http.js';
+import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
+
+const DANBOORU_API = 'https://danbooru.donmai.us';
+const DANBOORU_UA = 'HentaiPark (Danbooru image integration)';
+const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif']);
+
+type DanbooruPost = {
+  id?: number | string;
+  file_url?: string;
+  large_file_url?: string;
+  preview_file_url?: string;
+  file_ext?: string;
+  is_deleted?: boolean;
+  is_banned?: boolean;
+  rating?: string;
+  tag_string_artist?: string;
+  tag_string_copyright?: string;
+  tag_string_character?: string;
+  tag_string_general?: string;
+  image_width?: number;
+  image_height?: number;
+};
+
+function readablePost(post: DanbooruPost): boolean {
+  if (!post || post.is_deleted || post.is_banned) return false;
+  if (post.file_ext && !IMAGE_EXTENSIONS.has(post.file_ext.toLowerCase())) return false;
+  const id = String(post.id ?? '');
+  if (!/^[1-9]\d{0,11}$/.test(id)) return false;
+  return Boolean(post.file_url || post.large_file_url || post.preview_file_url);
+}
+
+function toItem(post: DanbooruPost): ProviderPic | null {
+  if (!readablePost(post)) return null;
+  const id = String(post.id);
+  const rawUrl = post.file_url || post.large_file_url || post.preview_file_url;
+  const url = resolveHttpsUrl(rawUrl, `${DANBOORU_API}/`, ['donmai.us']);
+  if (!url) return null;
+
+  const titleParts = [
+    ...splitTags(post.tag_string_character),
+    ...splitTags(post.tag_string_copyright),
+  ].map((tag) => tag.replace(/_/g, ' '));
+  const tags = [
+    ...splitTags(post.tag_string_artist),
+    ...splitTags(post.tag_string_copyright),
+    ...splitTags(post.tag_string_character),
+    ...splitTags(post.tag_string_general),
+  ];
+  if (typeof post.rating === 'string' && post.rating) tags.unshift(`rating:${post.rating}`);
+
+  const width = positiveNumber(post.image_width);
+  const height = positiveNumber(post.image_height);
+  return {
+    id,
+    title: stripHtml(titleParts.join('、')) || `Danbooru #${id}`,
+    url,
+    pageUrl: `${DANBOORU_API}/posts/${id}`,
+    tags,
+    ...(width ? { width } : {}),
+    ...(height ? { height } : {}),
+  };
+}
+
+export const danbooruProvider: PicProvider = {
+  key: 'danbooru',
+  name: 'Danbooru',
+  category: 2,
+  isAvailable(options: PicRequestOptions = {}) {
+    return probeUrl(`${DANBOORU_API}/posts.json`, {
+      params: { limit: 1 },
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': DANBOORU_UA,
+      },
+      signal: options.signal,
+    });
+  },
+  async random(options = {}) {
+    const keyword = options.keyword?.trim();
+    const { data } = await fetchJson<unknown>(`${DANBOORU_API}/posts.json`, {
+      params: {
+        limit: 20,
+        tags: keyword || undefined,
+      },
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': DANBOORU_UA,
+      },
+      signal: options.signal,
+    });
+    if (!Array.isArray(data)) return null;
+    const items = shuffled(data as DanbooruPost[])
+      .map(toItem)
+      .filter((item): item is ProviderPic => Boolean(item));
+    return pickRandom(items) ?? null;
+  },
+};
+
+/** 从 Danbooru 随机获取一张图片。 */
+export function randomPic(options: PicSearchOptions = {}): Promise<ProviderPic | null> {
+  return danbooruProvider.random(options);
+}
+
+/** 检查 Danbooru 是否可用。 */
+export function isAvailable(options: PicRequestOptions = {}): Promise<boolean> {
+  return danbooruProvider.isAvailable(options);
+}

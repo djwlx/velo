@@ -38,6 +38,11 @@ export const zhCN = {
   invalidFileId: '文件 ID 无效',
   fileNotFound: '文件不存在或无权访问',
   noCachedPic: '暂无缓存的图片',
+  invalidCategory: 'category 参数无效，支持 1（三次元）或 2（二次元）',
+  invalidProvider: 'provider 参数无效或与 category 不匹配',
+  noRandomPic: '暂无符合条件的图片',
+  fetchRandomPicFailed: '获取随机图片失败',
+
   picCacheRunning: '图片缓存任务正在运行',
   noCachedVideo: '暂无缓存的视频',
   videoCacheRunning: '视频缓存任务正在运行',
