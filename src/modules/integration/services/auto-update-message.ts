@@ -11,50 +11,48 @@ import type { AutoUpdateNotificationData } from '../auto-update-notification.js'
 import { formatAutoUpdateNotificationText } from '../auto-update-notification.js';
 import { listExternalFileRowsByDateRange } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
-import { fetchProviderImageBySource } from './image.js';
+import { fetchExternalRowImage, saveExternalImageBytes } from './image.js';
 import { extensionFromImage } from './local-files.js';
 
 const AUTO_UPDATE_IMAGE_LIMIT = 5;
+const AUTO_UPDATE_IMAGE_HISTORY_LIMIT = 35;
 
 function errorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 500);
 }
 
-function sentImageKey(row: CachedPicRow): string {
-  return (
-    row.remoteUrl?.trim() ||
-    row.localPath?.trim() ||
-    `${row.source}:${row.seriesId}:${row.position}:${row.id}`
-  );
-}
-
-function readSentImageKeys(): Set<string> {
+function readSentImageIds(): number[] {
   const raw = getConfigValue(ConfigKey.autoUpdateMessageSentImages);
-  if (!raw) return new Set();
+  if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(parsed.filter((item): item is string => typeof item === 'string'));
+    if (!Array.isArray(parsed)) return [];
+    const ids = parsed.filter(
+      (item): item is number => typeof item === 'number' && Number.isSafeInteger(item) && item > 0,
+    );
+    return [...new Set(ids)];
   } catch {
-    return new Set();
+    return [];
   }
 }
 
-function writeSentImageKeys(keys: Set<string>): void {
-  setConfigValue(ConfigKey.autoUpdateMessageSentImages, JSON.stringify([...keys]));
+function writeSentImageIds(ids: number[]): void {
+  setConfigValue(
+    ConfigKey.autoUpdateMessageSentImages,
+    JSON.stringify(ids.slice(-AUTO_UPDATE_IMAGE_HISTORY_LIMIT)),
+  );
 }
 
 export function pickRandomUpdatedImages(
   rows: CachedPicRow[],
-  excludedKeys: Set<string>,
+  excludedIds: Set<number>,
   limit = AUTO_UPDATE_IMAGE_LIMIT,
 ): CachedPicRow[] {
-  const unique = new Map<string, CachedPicRow>();
+  const unique = new Map<number, CachedPicRow>();
   for (const row of rows) {
     if (!row.remoteUrl?.trim()) continue;
-    const key = sentImageKey(row);
-    if (excludedKeys.has(key) || unique.has(key)) continue;
-    unique.set(key, row);
+    if (excludedIds.has(row.id) || unique.has(row.id)) continue;
+    unique.set(row.id, row);
   }
 
   const pool = [...unique.values()];
@@ -70,15 +68,18 @@ export function pickRandomUpdatedImages(
 }
 
 async function downloadUpdatedImage(row: CachedPicRow): Promise<AstrBotNotificationImage> {
-  const remoteUrl = row.remoteUrl?.trim();
-  if (!remoteUrl) throw new Error('缺少远程链接');
-  const image = await fetchProviderImageBySource(row.source, remoteUrl);
+  const image = await fetchExternalRowImage(row);
   if (!image.contentType.toLowerCase().startsWith('image/')) {
     throw new Error(`invalid content type: ${image.contentType}`);
   }
   const bytes = new Uint8Array(await new Response(image.body).arrayBuffer());
   if (!bytes.length) throw new Error('empty file');
-  const extension = extensionFromImage(remoteUrl, image.contentType);
+  if (!image.fromLocal) {
+    void saveExternalImageBytes(row, bytes, image.contentType).catch((error) => {
+      rootLogger.error({ err: error, fileId: row.id }, 'auto update image local save failed');
+    });
+  }
+  const extension = extensionFromImage(row.remoteUrl ?? row.localPath, image.contentType);
   return {
     data: new Blob([bytes], { type: image.contentType }),
     filename: `image-${row.id}.${extension}`,
@@ -119,10 +120,10 @@ export async function sendAutoUpdateMessageNotification(
     }
   }
 
-  const sentKeys = readSentImageKeys();
+  const sentIds = readSentImageIds();
   const candidates = selectionError
     ? []
-    : pickRandomUpdatedImages(rows, sentKeys, AUTO_UPDATE_IMAGE_LIMIT);
+    : pickRandomUpdatedImages(rows, new Set(sentIds), AUTO_UPDATE_IMAGE_LIMIT);
 
   const summaryLines = [formatAutoUpdateNotificationText(input), ''];
   if (selectionError) summaryLines.push('本次图片选取失败。');
@@ -143,13 +144,13 @@ export async function sendAutoUpdateMessageNotification(
   }
   if (!candidates.length) return;
 
-  const uploaded: Array<{ key: string; attachmentId: string }> = [];
+  const uploaded: Array<{ id: number; attachmentId: string }> = [];
   const failures: Array<{ row: CachedPicRow; error: unknown }> = [];
   for (const row of candidates) {
     try {
       const image = await downloadUpdatedImage(row);
       const attachmentId = await uploadConfiguredAstrBotImage(image);
-      uploaded.push({ key: sentImageKey(row), attachmentId });
+      uploaded.push({ id: row.id, attachmentId });
     } catch (error) {
       rootLogger.error(
         { err: error, provider: row.source, seriesId: row.seriesId },
@@ -178,9 +179,8 @@ export async function sendAutoUpdateMessageNotification(
   }
 
   try {
-    const nextSent = readSentImageKeys();
-    for (const item of uploaded) nextSent.add(item.key);
-    writeSentImageKeys(nextSent);
+    const nextIds = [...new Set([...readSentImageIds(), ...uploaded.map((item) => item.id)])];
+    writeSentImageIds(nextIds);
   } catch (error) {
     rootLogger.error({ err: error }, 'auto update sent image state save failed');
   }

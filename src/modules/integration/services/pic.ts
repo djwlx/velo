@@ -3,14 +3,12 @@ import { ErrorCode } from '@velo/shared';
 import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
 import { shuffled } from '../providers/utils.js';
-import {
-  cachedRowToPicItem,
-  findRandomCachedPic,
-} from '../repositories/external-files.js';
+import { cachedRowToPicItem, findRandomCachedPic } from '../repositories/external-files.js';
+import type { CachedPicRow } from '../repositories/external-files.js';
 import { parseRandomPicQuery } from '../schema.js';
 import { getDisabledPicProviderKeys } from '../settings.js';
 import type { PicItem } from '../types.js';
-import { fetchPicImage } from './image.js';
+import { fetchExternalRowImage, saveExternalImageBodyAsync } from './image.js';
 import { selectPicProviders } from './providers.js';
 
 export type RandomPicOptions = {
@@ -39,10 +37,10 @@ export type RandomPicServiceResult =
 const MAX_IMAGE_ATTEMPTS = 8;
 const REQUEST_BUDGET_MS = 28_000;
 
-export async function getRandomPic(
+export async function getRandomPicRow(
   query: { category?: 1 | 2; keyword?: string; provider?: string },
   options: RandomPicOptions = {},
-): Promise<PicItem | null> {
+): Promise<CachedPicRow | null> {
   const disabledProviders = getDisabledPicProviderKeys();
   const candidates = shuffled(selectPicProviders(query)).filter(
     (provider) =>
@@ -51,16 +49,25 @@ export async function getRandomPic(
   if (!candidates.length) return null;
 
   try {
-    const cached = findRandomCachedPic({
-      providerKeys: candidates.map((provider) => provider.key),
-      ...(query.category ? { category: query.category } : {}),
-      ...(query.keyword ? { keyword: query.keyword } : {}),
-    });
-    return cached ? cachedRowToPicItem(cached) : null;
+    return (
+      findRandomCachedPic({
+        providerKeys: candidates.map((provider) => provider.key),
+        ...(query.category ? { category: query.category } : {}),
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+      }) ?? null
+    );
   } catch (error) {
     rootLogger.error({ err: error }, 'read cached integration pic failed');
     return null;
   }
+}
+
+export async function getRandomPic(
+  query: { category?: 1 | 2; keyword?: string; provider?: string },
+  options: RandomPicOptions = {},
+): Promise<PicItem | null> {
+  const row = await getRandomPicRow(query, options);
+  return row ? cachedRowToPicItem(row) : null;
 }
 
 function createRequestSignal(externalSignal?: AbortSignal): {
@@ -118,21 +125,31 @@ export async function handleRandomPicRequest(
     const failedProviders = new Set<string>();
     let lastError: unknown;
     for (let attempt = 0; attempt < MAX_IMAGE_ATTEMPTS; attempt += 1) {
-      const pic = await getRandomPic(parsed.value, {
+      const row = await getRandomPicRow(parsed.value, {
         excludeProviderKeys: failedProviders,
       });
-      if (!pic) break;
+      if (!row) break;
       try {
-        const image = await fetchPicImage(pic, signal);
+        const image = await fetchExternalRowImage(row, signal);
+        if (image.fromLocal) {
+          return {
+            ok: true,
+            kind: 'image',
+            body: image.body,
+            contentType: image.contentType,
+          };
+        }
+        const [responseBody, saveBody] = image.body.tee();
+        saveExternalImageBodyAsync(row, saveBody, image.contentType);
         return {
           ok: true,
           kind: 'image',
-          body: image.body,
+          body: responseBody,
           contentType: image.contentType,
         };
       } catch (error) {
         lastError = error;
-        failedProviders.add(pic.provider);
+        failedProviders.add(row.source);
       }
     }
 

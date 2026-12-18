@@ -120,7 +120,10 @@ Downloaded files are stored under `data/downloads` using the layout
 `downloads/YYYY/MM/DD/<collection title>/<image>` with `local_path` relative to `data`.
 Per-image download status, MIME type, size, SHA-256, and path are stored in
 `velo_files_external`. Random image and external gallery image requests prefer the local
-file when one exists, falling back to the remote URL.
+file when one exists, falling back to the remote URL. Random image requests return the local
+file immediately when available; otherwise they stream the remote image and save it to disk
+asynchronously for later requests. Auto-update AstrBot image notifications follow the same
+local-first behavior and asynchronously cache remote images after download.
 
 `POST /api/integration/gallery/download` starts a background local download for selected
 folders (`{ folders: [{ provider, seriesId }] }`), and
@@ -188,8 +191,9 @@ notification messages). `GET /api/astrbot/status` reports connection status, and
 supports both email notifications (`autoUpdateMailNotify`) and AstrBot message notifications
 (`autoUpdateMessageNotify`); when message notifications are enabled, Velo first sends the update
 result summary to `astrbotRecipient`, then picks up to 5 random new images from the run's date
-range, uploads them to AstrBot, and sends them as an image-only message. Pushed image URLs are
-recorded in `autoUpdateMessageSentImages` so later daily pushes avoid duplicates. Download, upload,
+range, uploads them to AstrBot, and sends them as an image-only message. Pushed image row IDs are
+recorded in `autoUpdateMessageSentImages` (latest 35 IDs retained) so later daily pushes avoid
+duplicates. Download, upload,
 send, and auto-update failures also send failure messages to the recipient when possible.
 
 Mail is sent with `nodemailer`; mail configuration can be read via `getMailConfig()` in `src/modules/mail/config.ts`.

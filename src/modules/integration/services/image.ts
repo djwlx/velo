@@ -1,7 +1,17 @@
-import { readLocalImage } from './local-files.js';
+import { createHash } from 'node:crypto';
+
+import { rootLogger } from '../../../libs/logger.js';
 import { DEFAULT_USER_AGENT } from '../providers/http.js';
 import { findPicProvider } from '../providers/index.js';
-import type { PicItem } from '../types.js';
+import { updateExternalFileLocalState } from '../repositories/external-files.js';
+import type { CachedPicRow } from '../repositories/external-files.js';
+import {
+  buildRelativeDownloadPath,
+  extensionFromImage,
+  readLocalImage,
+  resolveLocalDownloadPath,
+  writeDownloadFile,
+} from './local-files.js';
 
 const IMAGE_REQUEST_HEADERS: Record<string, string> = {
   Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
@@ -15,6 +25,12 @@ const IMAGE_REQUEST_HEADERS: Record<string, string> = {
 type ImageFetchResult =
   | { ok: true; body: NonNullable<Response['body']>; contentType: string }
   | { ok: false; status: number };
+
+export type FetchedExternalImage = {
+  body: NonNullable<Response['body']>;
+  contentType: string;
+  fromLocal: boolean;
+};
 
 async function requestImage(
   url: string,
@@ -66,13 +82,73 @@ export async function fetchProviderImageBySource(
   return { body: upstream.body, contentType: upstream.contentType };
 }
 
-export async function fetchPicImage(
-  pic: Pick<PicItem, 'provider' | 'url' | 'localPath'>,
-  signal?: AbortSignal,
-): Promise<{ body: NonNullable<Response['body']>; contentType: string }> {
-  if (pic.localPath) {
-    const local = await readLocalImage(pic.localPath, signal);
-    if (local) return local;
+function localPathForRow(row: CachedPicRow, contentType: string): string {
+  const existing = row.localPath?.trim();
+  if (existing && resolveLocalDownloadPath(existing)) return existing;
+  const extension = extensionFromImage(row.remoteUrl, contentType);
+  return buildRelativeDownloadPath({
+    date: row.publishedAt ?? row.createdAt,
+    collectionTitle: row.title.trim(),
+    seriesId: row.seriesId,
+    position: row.position,
+    extension,
+  });
+}
+
+export async function saveExternalImageBytes(
+  row: CachedPicRow,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<void> {
+  if (!contentType.toLowerCase().startsWith('image/')) {
+    throw new Error(`invalid content type: ${contentType}`);
   }
-  return fetchProviderImageBySource(pic.provider, pic.url, signal);
+  if (!bytes.length) throw new Error('empty file');
+
+  const localPath = localPathForRow(row, contentType);
+  const buffer = Buffer.from(bytes);
+  const sha256 = createHash('sha256').update(buffer).digest('hex');
+  await writeDownloadFile(localPath, buffer);
+  updateExternalFileLocalState(row.id, {
+    downloadStatus: 'done',
+    localPath,
+    downloadError: '',
+    mimeType: contentType,
+    fileSize: buffer.length,
+    sha256,
+    downloadedAt: new Date(),
+  });
+}
+
+export async function saveExternalImageBody(
+  row: CachedPicRow,
+  body: ReadableStream<Uint8Array>,
+  contentType: string,
+): Promise<void> {
+  const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+  await saveExternalImageBytes(row, bytes, contentType);
+}
+
+export async function fetchExternalRowImage(
+  row: CachedPicRow,
+  signal?: AbortSignal,
+): Promise<FetchedExternalImage> {
+  if (row.localPath) {
+    const local = await readLocalImage(row.localPath, signal);
+    if (local) return { ...local, fromLocal: true };
+  }
+  const remoteUrl = row.remoteUrl?.trim();
+  if (!remoteUrl) throw new Error('缺少远程链接');
+  const remote = await fetchProviderImageBySource(row.source, remoteUrl, signal);
+  return { ...remote, fromLocal: false };
+}
+
+export function saveExternalImageBodyAsync(
+  row: CachedPicRow,
+  body: ReadableStream<Uint8Array>,
+  contentType: string,
+): void {
+  void saveExternalImageBody(row, body, contentType).catch((error) => {
+    rootLogger.error({ err: error, fileId: row.id }, 'save external image to local failed');
+  });
 }
