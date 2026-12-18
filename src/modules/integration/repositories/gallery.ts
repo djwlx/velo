@@ -8,6 +8,11 @@ const imageWhere = and(eq(externalFiles.mediaType, 'image'), isNull(externalFile
 const dateExpression = sql<string>`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch')`;
 const folderKeyExpression = sql`${externalFiles.source} || ':' || coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`;
 
+function galleryImageWhere(provider?: string) {
+  if (!provider) return imageWhere;
+  return and(imageWhere, eq(externalFiles.source, provider));
+}
+
 export type GalleryFolderSummaryRow = {
   source: string;
   sourceName: string;
@@ -19,12 +24,12 @@ export type GalleryFolderSummaryRow = {
   coverImageId: number;
 };
 
-export function getGalleryDateCount(): number {
+export function getGalleryDateCount(provider?: string): number {
   return (
     db
       .select({ value: sql<number>`count(distinct ${dateExpression})` })
       .from(externalFiles)
-      .where(imageWhere)
+      .where(galleryImageWhere(provider))
       .get()?.value ?? 0
   );
 }
@@ -32,6 +37,7 @@ export function getGalleryDateCount(): number {
 export function getGalleryDateSummaryRows(
   page: number,
   pageSize: number,
+  provider?: string,
 ): Array<{ date: string; imageCount: number; seriesCount: number }> {
   return db
     .select({
@@ -40,7 +46,7 @@ export function getGalleryDateSummaryRows(
       seriesCount: sql<number>`count(distinct ${folderKeyExpression})`,
     })
     .from(externalFiles)
-    .where(imageWhere)
+    .where(galleryImageWhere(provider))
     .groupBy(dateExpression)
     .orderBy(desc(dateExpression))
     .limit(pageSize)
@@ -48,22 +54,26 @@ export function getGalleryDateSummaryRows(
     .all();
 }
 
-export function listGalleryPreviewRowsByDate(date: string, limit: number): CachedPicRow[] {
+export function listGalleryPreviewRowsByDate(
+  date: string,
+  limit: number,
+  provider?: string,
+): CachedPicRow[] {
   return db
     .select()
     .from(externalFiles)
-    .where(and(imageWhere, sql`${dateExpression} = ${date}`))
+    .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
     .orderBy(desc(externalFiles.id))
     .limit(limit)
     .all();
 }
 
-export function getGalleryFolderCountForDate(date: string): number {
+export function getGalleryFolderCountForDate(date: string, provider?: string): number {
   return (
     db
       .select({ value: sql<number>`count(distinct ${folderKeyExpression})` })
       .from(externalFiles)
-      .where(and(imageWhere, sql`${dateExpression} = ${date}`))
+      .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
       .get()?.value ?? 0
   );
 }
@@ -72,6 +82,7 @@ export function listGalleryFolderSummaryRowsByDate(
   date: string,
   page: number,
   pageSize: number,
+  provider?: string,
 ): GalleryFolderSummaryRow[] {
   return db
     .select({
@@ -85,7 +96,7 @@ export function listGalleryFolderSummaryRowsByDate(
       coverImageId: sql<number>`min(${externalFiles.id})`,
     })
     .from(externalFiles)
-    .where(and(imageWhere, sql`${dateExpression} = ${date}`))
+    .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
     .groupBy(externalFiles.source, sql`coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`)
     .orderBy(externalFiles.source, sql`max(${externalFiles.seriesId})`)
     .limit(pageSize)
@@ -97,8 +108,9 @@ export function listGalleryImageRowsByDate(
   date: string,
   page: number,
   pageSize: number,
+  provider?: string,
 ): { rows: CachedPicRow[]; total: number } {
-  const where = and(imageWhere, sql`${dateExpression} = ${date}`);
+  const where = and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`);
   const total = db.select({ value: count() }).from(externalFiles).where(where).get()?.value ?? 0;
   const rows = db
     .select()

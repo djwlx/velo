@@ -5,7 +5,14 @@ import {
   IconLoading,
   IconRefresh,
 } from '@douyinfe/semi-icons';
-import { Button, List, Modal, RadioGroup, Space } from '@douyinfe/semi-ui';
+import {
+  Button,
+  List,
+  Modal,
+  RadioGroup,
+  Select,
+  Space,
+} from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
 import {
@@ -22,12 +29,14 @@ import { DownloadProgress } from './components/download-progress';
 import { FolderModal } from './components/folder-modal';
 import { GalleryDateSection } from './components/date-section';
 import { useExternalGallery } from './hooks/useExternalGallery';
+import { useGalleryProviders } from './hooks/useGalleryProviders';
 import { useLocalDownload } from './hooks/useLocalDownload';
 import { folderKey, VIEW_OPTIONS } from './utils';
 import type { ViewMode } from './utils';
 import styles from './index.module.scss';
 
 export function ExternalGalleryPage() {
+  const [providerFilter, setProviderFilter] = useState<string | undefined>();
   const [viewMode, setViewMode] = useState<ViewMode>('images');
   const [selectedFolders, setSelectedFolders] = useState<
     Record<string, ExternalGalleryFolder>
@@ -52,12 +61,20 @@ export function ExternalGalleryPage() {
     loadMore,
     expandDate,
     expandFolders,
-  } = useExternalGallery();
+  } = useExternalGallery(providerFilter);
+  const providers = useGalleryProviders();
   const {
     job: downloadJob,
     starting: startingDownload,
     startDownload,
   } = useLocalDownload();
+  const providerOptions = [
+    { label: '全部提供方', value: '' },
+    ...providers.map((provider) => ({
+      label: provider.providerName,
+      value: provider.provider,
+    })),
+  ];
 
   const allFolders = groups.flatMap(
     (group) => expandedFolders[group.date]?.folders ?? group.folders
@@ -125,6 +142,14 @@ export function ExternalGalleryPage() {
     }
   };
 
+  const handleProviderChange = (value: unknown) => {
+    const nextProvider = typeof value === 'string' && value ? value : undefined;
+    setProviderFilter(nextProvider);
+    setSelectedFolders({});
+    setFolderTarget(null);
+    setFolderImages([]);
+  };
+
   const handleDownloadSelected = async () => {
     const started = await startDownload(Object.values(selectedFolders));
     if (started) setSelectedFolders({});
@@ -186,6 +211,13 @@ export function ExternalGalleryPage() {
           </div>
         </div>
         <Space wrap>
+          <Select
+            className={styles.providerFilter}
+            value={providerFilter ?? ''}
+            optionList={providerOptions}
+            insetLabel="提供方"
+            onChange={handleProviderChange}
+          />
           <RadioGroup
             type="button"
             value={viewMode}

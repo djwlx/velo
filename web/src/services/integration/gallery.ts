@@ -10,11 +10,17 @@ import type {
 } from './types';
 
 export const getExternalGallery = (
-  options: { page?: number; pageSize?: number; signal?: AbortSignal } = {}
+  options: {
+    page?: number;
+    pageSize?: number;
+    provider?: string;
+    signal?: AbortSignal;
+  } = {}
 ) => {
   const params = new URLSearchParams();
   if (options.page) params.set('page', String(options.page));
   if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  if (options.provider) params.set('provider', options.provider);
   const query = params.toString();
   return request<ExternalGalleryDatesPage>(
     `/integration/gallery${query ? `?${query}` : ''}`,
@@ -24,11 +30,17 @@ export const getExternalGallery = (
 
 export const getExternalGalleryDate = (
   date: string,
-  options: { page?: number; pageSize?: number; signal?: AbortSignal } = {}
+  options: {
+    page?: number;
+    pageSize?: number;
+    provider?: string;
+    signal?: AbortSignal;
+  } = {}
 ) => {
   const params = new URLSearchParams({ date });
   if (options.page) params.set('page', String(options.page));
   if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  if (options.provider) params.set('provider', options.provider);
   return request<ExternalGalleryDateImagesPage>(
     `/integration/gallery/date?${params.toString()}`,
     { toast: false, signal: options.signal }
@@ -37,11 +49,17 @@ export const getExternalGalleryDate = (
 
 export const getExternalGalleryFolders = (
   date: string,
-  options: { page?: number; pageSize?: number; signal?: AbortSignal } = {}
+  options: {
+    page?: number;
+    pageSize?: number;
+    provider?: string;
+    signal?: AbortSignal;
+  } = {}
 ) => {
   const params = new URLSearchParams({ date });
   if (options.page) params.set('page', String(options.page));
   if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  if (options.provider) params.set('provider', options.provider);
   return request<ExternalGalleryFoldersPage>(
     `/integration/gallery/folders?${params.toString()}`,
     { toast: false, signal: options.signal }

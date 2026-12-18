@@ -167,14 +167,20 @@ function folderSummaryToGalleryFolder(
   };
 }
 
-export function listGalleryDates(page: number, pageSize: number): GalleryDatesPage {
-  const total = getGalleryDateCount();
-  const dateRows = getGalleryDateSummaryRows(page, pageSize);
+export function listGalleryDates(
+  page: number,
+  pageSize: number,
+  provider?: string,
+): GalleryDatesPage {
+  const total = getGalleryDateCount(provider);
+  const dateRows = getGalleryDateSummaryRows(page, pageSize, provider);
   const items: GalleryDateGroup[] = dateRows.map((row) => {
-    const folders = listGalleryFolderSummaryRowsByDate(row.date, 1, 12).map((folder) =>
-      folderSummaryToGalleryFolder(folder, row.date),
+    const folders = listGalleryFolderSummaryRowsByDate(row.date, 1, 12, provider).map(
+      (folder) => folderSummaryToGalleryFolder(folder, row.date),
     );
-    const previewImages = listGalleryPreviewRowsByDate(row.date, 12).map(rowToImage);
+    const previewImages = listGalleryPreviewRowsByDate(row.date, 12, provider).map(
+      rowToImage,
+    );
     return {
       date: row.date,
       imageCount: row.imageCount,
@@ -190,9 +196,10 @@ export function listGalleryFoldersByDate(
   date: string,
   page: number,
   pageSize: number,
+  provider?: string,
 ): GalleryFoldersPage {
-  const total = getGalleryFolderCountForDate(date);
-  const rows = listGalleryFolderSummaryRowsByDate(date, page, pageSize);
+  const total = getGalleryFolderCountForDate(date, provider);
+  const rows = listGalleryFolderSummaryRowsByDate(date, page, pageSize, provider);
   return {
     date,
     items: rows.map((row) => folderSummaryToGalleryFolder(row, date)),
@@ -206,8 +213,9 @@ export function listGalleryImagesByDate(
   date: string,
   page: number,
   pageSize: number,
+  provider?: string,
 ): GalleryDateImagesPage {
-  const { rows, total } = listGalleryImageRowsByDate(date, page, pageSize);
+  const { rows, total } = listGalleryImageRowsByDate(date, page, pageSize, provider);
   return {
     date,
     items: rows.map(rowToImage),

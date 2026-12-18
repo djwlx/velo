@@ -29,7 +29,7 @@ export type ExpandedFolderState = {
   loading: boolean;
 };
 
-export function useExternalGallery() {
+export function useExternalGallery(provider?: string) {
   const [groups, setGroups] = useState<ExternalGalleryDateGroup[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -50,6 +50,7 @@ export function useExternalGallery() {
         const result = await getExternalGallery({
           page: nextPage,
           pageSize: GALLERY_PAGE_SIZE,
+          ...(provider ? { provider } : {}),
           ...(signal ? { signal } : {}),
         });
         if (signal?.aborted) return;
@@ -69,11 +70,19 @@ export function useExternalGallery() {
         }
       }
     },
-    []
+    [provider]
   );
 
   useEffect(() => {
     const controller = new AbortController();
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setGroups([]);
+    setTotal(0);
+    setPage(1);
+    setExpandedDates({});
+    setExpandedFolders({});
+    setError(null);
     void loadGallery(1, false, controller.signal);
     return () => controller.abort();
   }, [loadGallery]);
@@ -112,6 +121,7 @@ export function useExternalGallery() {
         const result = await getExternalGalleryDate(group.date, {
           page: loadedPage + 1,
           pageSize: DATE_IMAGE_PAGE_SIZE,
+          ...(provider ? { provider } : {}),
         });
         setExpandedDates((previous) => {
           const latest = previous[group.date] ?? {
@@ -142,7 +152,7 @@ export function useExternalGallery() {
         });
       }
     },
-    [expandedDates]
+    [expandedDates, provider]
   );
 
   const expandFolders = useCallback(
@@ -168,6 +178,7 @@ export function useExternalGallery() {
         const result = await getExternalGalleryFolders(group.date, {
           page: loadedPage + 1,
           pageSize: DATE_FOLDER_PAGE_SIZE,
+          ...(provider ? { provider } : {}),
         });
         setExpandedFolders((previous) => {
           const latest = previous[group.date] ?? {
@@ -202,7 +213,7 @@ export function useExternalGallery() {
         });
       }
     },
-    [expandedFolders]
+    [expandedFolders, provider]
   );
 
   return {

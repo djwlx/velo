@@ -16,6 +16,16 @@ import { parsePositiveInt } from './utils.js';
 
 export const galleryRoute = new Hono();
 
+function parseGalleryProvider(
+  raw: string | undefined,
+): { ok: true; provider?: string } | { ok: false } {
+  const value = raw?.trim();
+  if (!value) return { ok: true };
+  const provider = findPicProvider(value);
+  if (!provider) return { ok: false };
+  return { ok: true, provider: provider.key };
+}
+
 galleryRoute.get('/', (c) => {
   c.header('Cache-Control', 'no-store');
   const page = parsePositiveInt(c.req.query('page'), 1);
@@ -23,7 +33,11 @@ galleryRoute.get('/', (c) => {
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  return c.json(success(listGalleryDates(page, pageSize)));
+  const provider = parseGalleryProvider(c.req.query('provider') ?? c.req.query('source'));
+  if (!provider.ok) {
+    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
+  }
+  return c.json(success(listGalleryDates(page, pageSize, provider.provider)));
 });
 
 galleryRoute.get('/date', (c) => {
@@ -37,7 +51,11 @@ galleryRoute.get('/date', (c) => {
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 500) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  return c.json(success(listGalleryImagesByDate(date, page, pageSize)));
+  const provider = parseGalleryProvider(c.req.query('provider') ?? c.req.query('source'));
+  if (!provider.ok) {
+    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
+  }
+  return c.json(success(listGalleryImagesByDate(date, page, pageSize, provider.provider)));
 });
 
 galleryRoute.get('/folders', (c) => {
@@ -51,7 +69,13 @@ galleryRoute.get('/folders', (c) => {
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  return c.json(success(listGalleryFoldersByDate(date, page, pageSize)));
+  const provider = parseGalleryProvider(c.req.query('provider') ?? c.req.query('source'));
+  if (!provider.ok) {
+    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
+  }
+  return c.json(
+    success(listGalleryFoldersByDate(date, page, pageSize, provider.provider)),
+  );
 });
 
 galleryRoute.post('/trash', async (c) => {
