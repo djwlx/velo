@@ -33,23 +33,72 @@ export type FetchedExternalImage = {
   fromLocal: boolean;
 };
 
+const IMAGE_REQUEST_TIMEOUT_MS = 15_000;
+const IMAGE_RETRY_ATTEMPTS = 2;
+const IMAGE_RETRY_DELAY_MS = 300;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function requestImage(
   url: string,
   headers: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<ImageFetchResult> {
-  const upstream = await fetch(url, {
-    headers,
-    ...(signal ? { signal } : {}),
-  });
-  if (!upstream.ok || !upstream.body) {
-    return { ok: false, status: upstream.status };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), IMAGE_REQUEST_TIMEOUT_MS);
+  const abort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', abort, { once: true });
   }
-  return {
-    ok: true,
-    body: upstream.body,
-    contentType: upstream.headers.get('content-type') ?? 'image/jpeg',
-  };
+
+  try {
+    const upstream = await fetch(url, {
+      headers,
+      signal: controller.signal,
+    });
+    if (!upstream.ok || !upstream.body) {
+      return { ok: false, status: upstream.status };
+    }
+    return {
+      ok: true,
+      body: upstream.body,
+      contentType: upstream.headers.get('content-type') ?? 'image/jpeg',
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (controller.signal.aborted) {
+      throw new Error(`image fetch timed out: ${url}`, { cause: error });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
+async function requestImageWithRetry(
+  url: string,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<ImageFetchResult> {
+  let lastResult: ImageFetchResult | null = null;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= IMAGE_RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      const result = await requestImage(url, headers, signal);
+      if (result.ok || (result.status < 500 && result.status !== 429)) return result;
+      lastResult = result;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      lastError = error;
+    }
+    if (attempt < IMAGE_RETRY_ATTEMPTS) await sleep(IMAGE_RETRY_DELAY_MS);
+  }
+  if (lastResult) return lastResult;
+  throw lastError instanceof Error ? lastError : new Error('image fetch failed');
 }
 
 export async function fetchProviderImageBySource(
@@ -58,29 +107,30 @@ export async function fetchProviderImageBySource(
   signal?: AbortSignal,
 ): Promise<{ body: NonNullable<Response['body']>; contentType: string }> {
   const provider = findPicProvider(providerKey);
-  if (provider?.referer) {
-    const withReferer = await requestImage(
-      url,
-      { ...IMAGE_REQUEST_HEADERS, Referer: provider.referer },
-      signal,
-    );
-    if (withReferer.ok) return { body: withReferer.body, contentType: withReferer.contentType };
-    // 部分图片 CDN 会因为 Referer 不匹配返回 403，去掉 Referer 再试一次。
-    if (withReferer.status === 403) {
-      const withoutReferer = await requestImage(url, IMAGE_REQUEST_HEADERS, signal);
-      if (withoutReferer.ok) {
-        return { body: withoutReferer.body, contentType: withoutReferer.contentType };
+  const headerVariants = provider?.referer
+    ? [{ ...IMAGE_REQUEST_HEADERS, Referer: provider.referer }, IMAGE_REQUEST_HEADERS]
+    : [IMAGE_REQUEST_HEADERS];
+  let lastError: unknown;
+
+  for (const headers of headerVariants) {
+    try {
+      const result = await requestImageWithRetry(url, headers, signal);
+      if (result.ok) return { body: result.body, contentType: result.contentType };
+      if (result.status === 403) {
+        lastError = new Error(`image fetch failed (${providerKey}): ${result.status}`);
+        continue;
       }
-      throw new Error(`image fetch failed (${providerKey}): ${withoutReferer.status}`);
+      throw new Error(`image fetch failed (${providerKey}): ${result.status}`);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (error instanceof Error && error.message.startsWith('image fetch failed')) {
+        throw error;
+      }
+      lastError = error;
     }
-    throw new Error(`image fetch failed (${providerKey}): ${withReferer.status}`);
   }
 
-  const upstream = await requestImage(url, IMAGE_REQUEST_HEADERS, signal);
-  if (!upstream.ok) {
-    throw new Error(`image fetch failed (${providerKey}): ${upstream.status}`);
-  }
-  return { body: upstream.body, contentType: upstream.contentType };
+  throw lastError instanceof Error ? lastError : new Error(`image fetch failed (${providerKey})`);
 }
 
 function localPathForRow(row: CachedPicRow, contentType: string): string {
