@@ -1,0 +1,21 @@
+.preview {
+  :global(.semi-image-preview-footer-wrapper) {
+    inline-size: max-content;
+    max-inline-size: calc(100vw - 32px);
+  }
+
+  @media (max-width: 640px) {
+    :global(.semi-image-preview-footer-content) {
+      block-size: auto;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 8px 12px;
+      row-gap: 8px;
+    }
+
+    :global(.semi-image-preview-footer .semi-slider) {
+      inline-size: 96px;
+      padding-inline: 8px;
+    }
+  }
+}

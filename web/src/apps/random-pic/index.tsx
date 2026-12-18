@@ -6,6 +6,7 @@ import { useLocation } from 'wouter';
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
 
 import { FloatButton, Image, Modal } from '@douyinfe/semi-ui';
+import { ResponsiveImagePreview } from '@/components/image-preview';
 import { toast } from '@/lib/toast';
 import { delete115Files, getRandomPic } from '@/services/pan115';
 import type { RandomPicInfo } from '@/services/pan115';
@@ -123,18 +124,26 @@ export function RandomPicPage() {
     <main className={styles.page}>
       <div className={styles.viewport}>
         {pic ? (
-          <Image
-            key={pic.pickCode}
-            src={pic.url}
-            alt={pic.name || '随机图片'}
-            className={styles.image}
-            imgCls={styles.imageInner}
-            preview={{ onVisibleChange: setPreviewOpen }}
-            onError={() => {
-              setPic(null);
-              setStatus('error');
-            }}
-          />
+          <>
+            <Image
+              key={pic.pickCode}
+              src={pic.url}
+              alt={pic.name || '随机图片'}
+              className={styles.image}
+              imgCls={styles.imageInner}
+              preview={false}
+              onClick={() => setPreviewOpen(true)}
+              onError={() => {
+                setPic(null);
+                setStatus('error');
+              }}
+            />
+            <ResponsiveImagePreview
+              visible={previewOpen}
+              src={pic.url}
+              onVisibleChange={setPreviewOpen}
+            />
+          </>
         ) : status === 'error' ? (
           <div className={styles.errorOverlay}>
             <div className={styles.errorPanel}>

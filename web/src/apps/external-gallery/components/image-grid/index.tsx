@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Image } from '@douyinfe/semi-ui';
 
+import { ResponsiveImagePreview } from '@/components/image-preview';
 import { useInView } from '@/hooks/useInView';
 import { getExternalGalleryImageUrl } from '@/services/integration';
 import type { ExternalGalleryImage } from '@/services/integration';
@@ -10,10 +12,12 @@ function GalleryImageItem({
   image,
   index,
   urls,
+  onPreview,
 }: {
   image: ExternalGalleryImage;
   index: number;
   urls: string[];
+  onPreview: (index: number) => void;
 }) {
   const { ref, inView } = useInView<HTMLDivElement>();
 
@@ -27,7 +31,8 @@ function GalleryImageItem({
           imgCls={styles.thumbImg}
           loading="lazy"
           decoding="async"
-          preview={{ src: urls, currentIndex: index }}
+          preview={false}
+          onClick={() => onPreview(index)}
         />
       ) : null}
     </div>
@@ -39,17 +44,31 @@ export function GalleryImageGrid({
 }: {
   images: ExternalGalleryImage[];
 }) {
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const urls = images.map((image) => getExternalGalleryImageUrl(image.id));
+
   return (
-    <div className={styles.imageGrid}>
-      {images.map((image, index) => (
-        <GalleryImageItem
-          key={image.id}
-          image={image}
-          index={index}
-          urls={urls}
-        />
-      ))}
-    </div>
+    <>
+      <div className={styles.imageGrid}>
+        {images.map((image, index) => (
+          <GalleryImageItem
+            key={image.id}
+            image={image}
+            index={index}
+            urls={urls}
+            onPreview={setPreviewIndex}
+          />
+        ))}
+      </div>
+      <ResponsiveImagePreview
+        visible={previewIndex !== null}
+        src={urls}
+        currentIndex={previewIndex ?? 0}
+        onVisibleChange={(visible) => {
+          if (!visible) setPreviewIndex(null);
+        }}
+        onChange={setPreviewIndex}
+      />
+    </>
   );
 }
