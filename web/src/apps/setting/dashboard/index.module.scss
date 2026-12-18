@@ -6,3 +6,72 @@
 .providersCard {
   margin-top: 16px;
 }
+
+.cacheProgressCell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+}
+
+.cacheModalContent {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cacheSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cacheSummaryText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--semi-color-text-1);
+}
+
+.cacheLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--semi-color-text-1);
+}
+
+.dateInputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.presetHint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+}
+
+.cacheProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--semi-color-border);
+}
+
+.cacheProgressMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--semi-color-text-1);
+}
+
+.cacheError {
+  margin: 0;
+  font-size: 13px;
+  color: var(--semi-color-danger);
+}

@@ -27,7 +27,17 @@ type DanbooruPost = {
   tag_string_general?: string;
   image_width?: number;
   image_height?: number;
+  created_at?: string | number;
 };
+
+function parseCreatedAt(value: unknown): Date | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return new Date(value < 1e12 ? value * 1000 : value);
+  }
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
 
 function readablePost(post: DanbooruPost): boolean {
   if (!post || post.is_deleted || post.is_banned) return false;
@@ -58,6 +68,7 @@ function toItem(post: DanbooruPost): ProviderPic | null {
 
   const width = positiveNumber(post.image_width);
   const height = positiveNumber(post.image_height);
+  const publishedAt = parseCreatedAt(post.created_at);
   return {
     id,
     title: stripHtml(titleParts.join('、')) || `Danbooru #${id}`,
@@ -66,6 +77,8 @@ function toItem(post: DanbooruPost): ProviderPic | null {
     tags,
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
+    ...(publishedAt ? { publishedAt } : {}),
+    images: [{ url, ...(width ? { width } : {}), ...(height ? { height } : {}) }],
   };
 }
 
@@ -101,6 +114,27 @@ export const danbooruProvider: PicProvider = {
       .map(toItem)
       .filter((item): item is ProviderPic => Boolean(item));
     return pickRandom(items) ?? null;
+  },
+  async listByDate(date, options = {}) {
+    const items: ProviderPic[] = [];
+    const headers = {
+      Accept: 'application/json',
+      'User-Agent': DANBOORU_UA,
+    };
+    for (let page = 1; page <= 100; page += 1) {
+      const { data } = await fetchJson<unknown>(`${DANBOORU_API}/posts.json`, {
+        params: { limit: 200, page, tags: `date:${date}` },
+        headers,
+        signal: options.signal,
+      });
+      if (!Array.isArray(data) || !data.length) break;
+      for (const post of data as DanbooruPost[]) {
+        const item = toItem(post);
+        if (item) items.push(item);
+      }
+      if (data.length < 200) break;
+    }
+    return items;
   },
 };
 

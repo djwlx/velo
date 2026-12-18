@@ -7,6 +7,7 @@ import { FileList115 } from './apps/115-files';
 import { SettingRoutes } from './apps/setting';
 import RandomVideo from './apps/random-video';
 import RandomPic from './apps/random-pic';
+import ExternalGalleryPage from './apps/external-gallery';
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
         <Route path="/setting/*?" component={SettingRoutes} />
         <Route path="/random-video" component={RandomVideo} />
         <Route path="/random-pic" component={RandomPic} />
+        <Route path="/external-gallery" component={ExternalGalleryPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

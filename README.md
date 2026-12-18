@@ -113,6 +113,25 @@ Without parameters it randomly chooses a provider.
 - `provider`: optional provider key or alias to pin a single provider (`pixibb`, `xiuren`, `pornpics`, `cosplaytele`, `nudecosplay`, `danbooru`, `yandere`, `gelbooru`); `source` is accepted as an alias
 - `mode`: optional; `image` proxies the image, `json` returns metadata (default for API requests)
 
+Random requests now pick directly from the `velo_files_external` table. Cache rows are filled
+by the provider cache jobs and store the source provider, page URL, title, tags, request
+keywords, and published date; duplicate remote URLs are merged instead of inserted again.
+Downloaded files are stored under `data/downloads` and referenced by the table's `local_path`
+column.
+
+`GET /api/integration/pic/search` searches cached images by `keyword` (matches title, tags,
+request keyword, provider, series ID, and page URL), with optional `category`, `provider`/`source`,
+`page` (default `1`), and `pageSize` (default `20`, max `100`).
+
+`GET /api/integration/pic/cache/stats` returns per-provider cached counts, local-file counts,
+covered date ranges, and the latest cache job progress. `POST /api/integration/pic/cache` starts a
+background date-by-date cache job with `{ provider, preset }`, where `preset` is `custom`
+(with `startDate` and `endDate` as `YYYY-MM-DD`), `previousWeek`, or `previousThreeMonths`.
+Cached rows store `published_at`, series information, and title, and duplicate remote URLs are
+merged. Jobs process every day in the range sequentially so coverage stays continuous;
+`previousWeek` and `previousThreeMonths` continue backwards from the earliest covered day.
+Covered date ranges are stored as JSON in the `velo_config` row `picCacheRanges`.
+
 `GET /api/integration/pic/providers` checks each provider with its `isAvailable()` method and returns availability status.
 
 ## Permissions

@@ -1,4 +1,5 @@
 import { pickRandom } from '../../../utils/number.js';
+import { dateStringToDate, todayDateString } from '../cache-dates.js';
 import type {
   PicProvider,
   PicRequestOptions,
@@ -55,12 +56,18 @@ function parseHtmlGalleries(html: string): Gallery[] {
   let match: RegExpExecArray | null;
   while ((match = anchorPattern.exec(html))) {
     const tag = match[0];
+    if (!/\bdata-gid\s*=/i.test(tag) && !GALLERY_ID_PATTERN.test(readHtmlAttribute(tag, 'href'))) {
+      continue;
+    }
     const href = readHtmlAttribute(tag, 'href');
     const url = resolveHttpsUrl(href, `${PORN_PICS_BASE}/`, ['pornpics.com']);
     if (!url) continue;
     const id = GALLERY_ID_PATTERN.exec(new URL(url).pathname)?.[1];
     if (!id || galleries.has(id)) continue;
-    const rawTitle = readHtmlAttribute(tag, 'title');
+    const rawTitle =
+      readHtmlAttribute(tag, 'title') ||
+      readHtmlAttribute(tag, 'data-title') ||
+      readHtmlAttribute(tag, 'aria-label');
     galleries.set(id, {
       id,
       url: `${PORN_PICS_BASE}/galleries/${id}/`,
@@ -93,6 +100,18 @@ async function listGalleries(
     return data
       .map(parseGalleryItem)
       .filter((gallery): gallery is Gallery => Boolean(gallery));
+  }
+
+  // 与 Hentai-Park 一致优先使用评分页的 HTML 卡片，命中后无需再请求热门接口。
+  try {
+    const { text: ratingHtml } = await fetchText(`${PORN_PICS_BASE}/rating/`, {
+      headers: { Accept: 'text/html,application/xhtml+xml', Referer: PORN_PICS_REFERER },
+      signal,
+    });
+    const ratingGalleries = parseHtmlGalleries(ratingHtml);
+    if (ratingGalleries.length) return ratingGalleries;
+  } catch (error) {
+    if (signal?.aborted) throw error;
   }
 
   const { text: html } = await fetchText(`${PORN_PICS_BASE}/popular/`, {
@@ -165,13 +184,31 @@ function extractGalleryTitle(html: string): string {
   return stripHtml(raw);
 }
 
+const GALLERY_TAGS_BLOCK_PATTERN =
+  /<div\b[^>]*class=["'][^"']*\bgallery-info__item\b[^"']*\btags\b[^"']*["'][^>]*>[\s\S]*?<\/div>\s*<\/div>/gi;
+
+function extractGalleryTags(html: string): string[] {
+  const blocks = html.match(GALLERY_TAGS_BLOCK_PATTERN);
+  if (!blocks?.length) return [];
+  const tags = new Set<string>();
+  for (const block of blocks) {
+    const linkPattern = /<a\b[^>]*>([\s\S]*?)<\/a>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = linkPattern.exec(block))) {
+      const name = stripHtml(match[1] ?? '');
+      if (name && name.length <= 100) tags.add(name);
+    }
+  }
+  return [...tags];
+}
+
 export const pornpicsProvider: PicProvider = {
   key: 'pornpics',
   name: 'PornPics',
   category: 1,
   referer: PORN_PICS_REFERER,
   isAvailable(options: PicRequestOptions = {}) {
-    return probeUrl(`${PORN_PICS_BASE}/popular/`, {
+    return probeUrl(`${PORN_PICS_BASE}/rating/`, {
       headers: {
         Accept: 'text/html,application/xhtml+xml',
         Referer: PORN_PICS_REFERER,
@@ -191,8 +228,8 @@ export const pornpicsProvider: PicProvider = {
           },
           signal: options.signal,
         });
-        const images = parseGalleryImages(html);
-        const url = pickRandom(images);
+        const urls = parseGalleryImages(html);
+        const url = pickRandom(urls);
         if (!url) continue;
         const title = extractGalleryTitle(html) || gallery.title;
         const item: ProviderPic = {
@@ -200,7 +237,8 @@ export const pornpicsProvider: PicProvider = {
           title,
           url,
           pageUrl: gallery.url,
-          tags: [],
+          tags: extractGalleryTags(html),
+          images: urls.map((imageUrl) => ({ url: imageUrl })),
         };
         return item;
       } catch (error) {
@@ -208,6 +246,38 @@ export const pornpicsProvider: PicProvider = {
       }
     }
     return null;
+  },
+  async listByDate(date, options = {}) {
+    // PornPics 页面未提供发布日期，只能按最新评分页缓存当天数据。
+    if (date !== todayDateString()) return [];
+    const galleries = (await listGalleries(undefined, options.signal)).slice(0, 12);
+    const items: ProviderPic[] = [];
+    const publishedAt = dateStringToDate(date);
+    for (const gallery of galleries) {
+      try {
+        const { text: html } = await fetchText(gallery.url, {
+          headers: {
+            Accept: 'text/html,application/xhtml+xml',
+            Referer: PORN_PICS_REFERER,
+          },
+          signal: options.signal,
+        });
+        const urls = parseGalleryImages(html);
+        if (!urls.length) continue;
+        items.push({
+          id: gallery.id,
+          title: extractGalleryTitle(html) || gallery.title,
+          url: urls[0] as string,
+          pageUrl: gallery.url,
+          tags: extractGalleryTags(html),
+          publishedAt,
+          images: urls.map((imageUrl) => ({ url: imageUrl })),
+        });
+      } catch (error) {
+        if (options.signal?.aborted) throw error;
+      }
+    }
+    return items;
   },
 };
 

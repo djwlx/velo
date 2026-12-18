@@ -4,6 +4,7 @@ import type {
   PicSearchOptions,
   ProviderPic,
 } from '../types.js';
+import { dateStringToDate } from '../cache-dates.js';
 import { buildUrl, fetchText, probeUrl } from './http.js';
 import {
   readHtmlAttribute,
@@ -57,6 +58,50 @@ function extractTitle(html: string, id: string): string {
   return title || `Gelbooru #${id}`;
 }
 
+function extractTags(html: string): string[] {
+  const tags = new Set<string>();
+  const linkPattern = /<a\b[^>]*>([\s\S]*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = linkPattern.exec(html))) {
+    const tag = /<a\b[^>]*>/i.exec(match[0])?.[0] ?? '';
+    const href = readHtmlAttribute(tag, 'href');
+    if (!/\bpage=post\b/i.test(href) || !/\bs=list\b/i.test(href) || !/\btags=/i.test(href)) {
+      continue;
+    }
+    const name = stripHtml(match[1] ?? '');
+    if (name && name.length <= 200 && !/^posts?$/i.test(name)) tags.add(name);
+  }
+  return [...tags];
+}
+
+async function loadPostById(
+  id: string,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+  publishedAt?: Date,
+): Promise<ProviderPic | null> {
+  const pageUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
+    page: 'post',
+    s: 'view',
+    id,
+  });
+  const { text: detailHtml } = await fetchText(pageUrl, {
+    headers,
+    signal,
+  });
+  const url = extractOriginalImage(detailHtml);
+  if (!url) return null;
+  return {
+    id,
+    title: extractTitle(detailHtml, id),
+    url,
+    pageUrl,
+    tags: extractTags(detailHtml),
+    ...(publishedAt ? { publishedAt } : {}),
+    images: [{ url }],
+  };
+}
+
 export const gelbooruProvider: PicProvider = {
   key: 'gelbooru',
   name: 'Gelbooru',
@@ -95,30 +140,45 @@ export const gelbooruProvider: PicProvider = {
     const ids = shuffled(extractPostIds(listHtml)).slice(0, 5);
     for (const id of ids) {
       try {
-        const pageUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
-          page: 'post',
-          s: 'view',
-          id,
-        });
-        const { text: detailHtml } = await fetchText(pageUrl, {
-          headers,
-          signal: options.signal,
-        });
-        const url = extractOriginalImage(detailHtml);
-        if (!url) continue;
-        const item: ProviderPic = {
-          id,
-          title: extractTitle(detailHtml, id),
-          url,
-          pageUrl,
-          tags: [],
-        };
-        return item;
+        const item = await loadPostById(id, headers, options.signal);
+        if (item) return item;
       } catch (error) {
         if (options.signal?.aborted) throw error;
       }
     }
     return null;
+  },
+  async listByDate(date, options = {}) {
+    const headers = {
+      Accept: 'text/html,application/xhtml+xml',
+      Referer: GELBOORU_REFERER,
+    };
+    const items: ProviderPic[] = [];
+    const seen = new Set<string>();
+    const publishedAt = dateStringToDate(date);
+    for (let page = 0; page < 200; page += 1) {
+      const listUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
+        page: 'post',
+        s: 'list',
+        tags: `date:${date}`,
+        pid: page * 42,
+      });
+      const { text: listHtml } = await fetchText(listUrl, {
+        headers,
+        signal: options.signal,
+      });
+      const ids = extractPostIds(listHtml);
+      let added = 0;
+      for (const id of ids) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        added += 1;
+        const item = await loadPostById(id, headers, options.signal, publishedAt);
+        if (item) items.push(item);
+      }
+      if (!ids.length || added === 0 || ids.length < 42) break;
+    }
+    return items;
   },
 };
 

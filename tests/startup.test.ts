@@ -77,7 +77,7 @@ test('fresh startup initializes one private key and reuses it on subsequent star
   const secret = readAppSecret(path.join(directory, 'data'));
   assert.match(secret, /^[A-Za-z0-9_-]{43}$/);
   if (process.platform !== 'win32') assert.equal(statSync(keyPath(directory)).mode & 0o777, 0o600);
-  for (const folder of ['uploads', 'logs'])
+  for (const folder of ['uploads', 'downloads', 'logs'])
     assert.ok(statSync(path.join(directory, 'data', folder)).isDirectory());
   const before = statSync(keyPath(directory));
   start(directory);
@@ -100,6 +100,7 @@ test('fresh startup creates only the current schema tables', () => {
       [
         'velo_config',
         'velo_files_115',
+        'velo_files_external',
         'velo_files_local',
         'velo_role_permissions',
         'velo_roles',

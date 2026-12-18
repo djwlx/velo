@@ -1,16 +1,25 @@
 import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../i18n/index.js';
+import { rootLogger } from '../../libs/logger.js';
 import { DEFAULT_USER_AGENT } from './providers/http.js';
 import { findPicProvider, picProviders } from './providers/index.js';
 import { shuffled } from './providers/utils.js';
-import { parseRandomPicQuery } from './schema.js';
+import {
+  cachedRowToPicItem,
+  cachedRowToSearchItem,
+  findRandomCachedPic,
+  listCachedPics,
+} from './repository.js';
+import type { CachedPicSearchItem } from './repository.js';
+import { parsePicSearchQuery, parseRandomPicQuery } from './schema.js';
 import { getDisabledPicProviderKeys } from './settings.js';
 import type { PicCategory, PicItem, PicProvider } from './types.js';
 
 export type RandomPicOptions = {
   signal?: AbortSignal;
   excludeProviderKeys?: ReadonlySet<string>;
+  refresh?: boolean;
 };
 
 const MAX_IMAGE_ATTEMPTS = 8;
@@ -29,6 +38,7 @@ export type RandomPicRequest = {
   keyword?: string;
   provider?: string;
   mode?: string;
+  refresh?: string;
   accept?: string;
   secFetchDest?: string;
   signal?: AbortSignal;
@@ -82,29 +92,17 @@ export async function getRandomPic(
   );
   if (!candidates.length) return null;
 
-  let failures = 0;
-  let lastError: unknown;
-  for (const provider of candidates) {
-    try {
-      const pic = await provider.random({
-        ...(query.keyword ? { keyword: query.keyword } : {}),
-        ...(options.signal ? { signal: options.signal } : {}),
-      });
-      if (!pic) continue;
-      return {
-        provider: provider.key,
-        providerName: provider.name,
-        category: provider.category,
-        ...pic,
-      };
-    } catch (error) {
-      failures += 1;
-      lastError = error;
-    }
+  try {
+    const cached = findRandomCachedPic({
+      providerKeys: candidates.map((provider) => provider.key),
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.keyword ? { keyword: query.keyword } : {}),
+    });
+    return cached ? cachedRowToPicItem(cached) : null;
+  } catch (error) {
+    rootLogger.error({ err: error }, 'read cached integration pic failed');
+    return null;
   }
-
-  if (failures === candidates.length && lastError) throw lastError;
-  return null;
 }
 
 function shouldReturnImage(request: Pick<RandomPicRequest, 'mode' | 'accept' | 'secFetchDest'>) {
@@ -142,34 +140,42 @@ async function requestImage(
   };
 }
 
-async function fetchProviderImage(
-  pic: PicItem,
+export async function fetchProviderImageBySource(
+  providerKey: string,
+  url: string,
   signal?: AbortSignal,
 ): Promise<{ body: NonNullable<Response['body']>; contentType: string }> {
-  const provider = findPicProvider(pic.provider);
+  const provider = findPicProvider(providerKey);
   if (provider?.referer) {
     const withReferer = await requestImage(
-      pic.url,
+      url,
       { ...IMAGE_REQUEST_HEADERS, Referer: provider.referer },
       signal,
     );
     if (withReferer.ok) return { body: withReferer.body, contentType: withReferer.contentType };
     // 部分图片 CDN 会因为 Referer 不匹配返回 403，去掉 Referer 再试一次。
     if (withReferer.status === 403) {
-      const withoutReferer = await requestImage(pic.url, IMAGE_REQUEST_HEADERS, signal);
+      const withoutReferer = await requestImage(url, IMAGE_REQUEST_HEADERS, signal);
       if (withoutReferer.ok) {
         return { body: withoutReferer.body, contentType: withoutReferer.contentType };
       }
-      throw new Error(`image fetch failed (${pic.provider}): ${withoutReferer.status}`);
+      throw new Error(`image fetch failed (${providerKey}): ${withoutReferer.status}`);
     }
-    throw new Error(`image fetch failed (${pic.provider}): ${withReferer.status}`);
+    throw new Error(`image fetch failed (${providerKey}): ${withReferer.status}`);
   }
 
-  const upstream = await requestImage(pic.url, IMAGE_REQUEST_HEADERS, signal);
+  const upstream = await requestImage(url, IMAGE_REQUEST_HEADERS, signal);
   if (!upstream.ok) {
-    throw new Error(`image fetch failed (${pic.provider}): ${upstream.status}`);
+    throw new Error(`image fetch failed (${providerKey}): ${upstream.status}`);
   }
   return { body: upstream.body, contentType: upstream.contentType };
+}
+
+async function fetchProviderImage(
+  pic: PicItem,
+  signal?: AbortSignal,
+): Promise<{ body: NonNullable<Response['body']>; contentType: string }> {
+  return fetchProviderImageBySource(pic.provider, pic.url, signal);
 }
 
 function createRequestSignal(externalSignal?: AbortSignal): {
@@ -235,6 +241,52 @@ export async function getProviderAvailability(
       checkProviderAvailability(provider, disabledProviders, options),
     ),
   );
+}
+
+export type PicSearchServiceResult =
+  | {
+      ok: true;
+      data: {
+        items: CachedPicSearchItem[];
+        total: number;
+        page: number;
+        pageSize: number;
+      };
+    }
+  | {
+      ok: false;
+      status: 400;
+      code: ErrorCode;
+      message: MessageKey;
+    };
+
+export function searchCachedPics(input: {
+  category?: string;
+  keyword?: string;
+  provider?: string;
+  page?: string;
+  pageSize?: string;
+}): PicSearchServiceResult {
+  const parsed = parsePicSearchQuery(input);
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      status: 400,
+      code: ErrorCode.ValidationFailed,
+      message: parsed.message,
+    };
+  }
+
+  const { rows, total } = listCachedPics(parsed.value);
+  return {
+    ok: true,
+    data: {
+      items: rows.map(cachedRowToSearchItem),
+      total,
+      page: parsed.value.page,
+      pageSize: parsed.value.pageSize,
+    },
+  };
 }
 
 export async function handleRandomPicRequest(

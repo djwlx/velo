@@ -24,7 +24,17 @@ type YanderePost = {
   score?: number;
   width?: number;
   height?: number;
+  created_at?: number | string;
 };
+
+function parseCreatedAt(value: unknown): Date | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return new Date(value < 1e12 ? value * 1000 : value);
+  }
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
 
 function toItem(post: YanderePost): ProviderPic | null {
   const id = String(post?.id ?? '');
@@ -38,6 +48,7 @@ function toItem(post: YanderePost): ProviderPic | null {
   const tags = splitTags(post.tags);
   const width = positiveNumber(post.width);
   const height = positiveNumber(post.height);
+  const publishedAt = parseCreatedAt(post.created_at);
   return {
     id,
     title: stripHtml(tags.slice(0, 8).join(' ')) || `yande.re #${id}`,
@@ -49,6 +60,8 @@ function toItem(post: YanderePost): ProviderPic | null {
     ],
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
+    ...(publishedAt ? { publishedAt } : {}),
+    images: [{ url, ...(width ? { width } : {}), ...(height ? { height } : {}) }],
   };
 }
 
@@ -85,6 +98,27 @@ export const yandereProvider: PicProvider = {
       .map(toItem)
       .filter((item): item is ProviderPic => Boolean(item));
     return pickRandom(items) ?? null;
+  },
+  async listByDate(date, options = {}) {
+    const items: ProviderPic[] = [];
+    const headers = {
+      Accept: 'application/json',
+      Referer: YANDERE_REFERER,
+    };
+    for (let page = 1; page <= 100; page += 1) {
+      const { data } = await fetchJson<unknown>(`${YANDERE_BASE}/post.json`, {
+        params: { limit: 100, page, tags: `date:${date}` },
+        headers,
+        signal: options.signal,
+      });
+      if (!Array.isArray(data) || !data.length) break;
+      for (const post of data as YanderePost[]) {
+        const item = toItem(post);
+        if (item) items.push(item);
+      }
+      if (data.length < 100) break;
+    }
+    return items;
   },
 };
 

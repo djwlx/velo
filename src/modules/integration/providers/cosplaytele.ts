@@ -15,6 +15,7 @@ export const cosplayteleProvider: PicProvider = createWordPressProvider({
   referer: 'https://cosplaytele.com/',
   categories: [193, 194],
   excludeCategories: [589],
+  titleNoise: /$^/,
 });
 
 /** 从 CosplayTele 随机获取一张图片。 */

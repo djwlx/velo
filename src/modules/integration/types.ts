@@ -13,6 +13,12 @@ export type PicSearchOptions = PicRequestOptions & {
   keyword?: string;
 };
 
+export type ProviderPicImage = {
+  url: string;
+  width?: number;
+  height?: number;
+};
+
 export type ProviderPic = {
   id: string;
   title: string;
@@ -21,6 +27,10 @@ export type ProviderPic = {
   tags: string[];
   width?: number;
   height?: number;
+  /** 内容发布日期，用于按日期缓存；部分来源可能缺失。 */
+  publishedAt?: Date;
+  /** 当前图片所属系列的全部图片；单图来源只有当前图片一项。 */
+  images: ProviderPicImage[];
 };
 
 export type PicItem = ProviderPic & {
@@ -36,4 +46,6 @@ export type PicProvider = {
   referer?: string;
   random(options?: PicSearchOptions): Promise<ProviderPic | null>;
   isAvailable(options?: PicRequestOptions): Promise<boolean>;
+  /** 获取某一天（YYYY-MM-DD）的全部内容，用于按日期缓存。 */
+  listByDate(date: string, options?: PicRequestOptions): Promise<ProviderPic[]>;
 };

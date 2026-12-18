@@ -1,4 +1,4 @@
-import { IconFolderOpen, IconImage, IconVideo } from '@douyinfe/semi-icons';
+import { IconFolderOpen, IconGallery, IconImage, IconVideo } from '@douyinfe/semi-icons';
 
 import styles from './index.module.scss';
 import { AppCard } from './components/app-card';
@@ -27,6 +27,13 @@ export function Home() {
           description="全屏刷视频，滑动切换"
           icon={<IconVideo />}
           tone="orange"
+        />
+        <AppCard
+          href="/external-gallery"
+          title="外部图库"
+          description="按日期浏览图片与合集文件夹"
+          icon={<IconGallery />}
+          tone="blue"
         />
       </div>
     </main>

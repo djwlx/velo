@@ -15,6 +15,7 @@ export const xiurenProvider: PicProvider = createWordPressProvider({
   referer: 'https://xiuren.biz/',
   excludeCategories: [1558],
   excludeTags: [1559, 1560],
+  titleNoise: /$^/,
 });
 
 /** 从秀人网随机获取一张图片。 */

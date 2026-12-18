@@ -40,6 +40,11 @@ export const zhCN = {
   noCachedPic: '暂无缓存的图片',
   invalidCategory: 'category 参数无效，支持 1（三次元）或 2（二次元）',
   invalidProvider: 'provider 参数无效或与 category 不匹配',
+  invalidPagination: 'page 或 pageSize 参数无效',
+  providerCacheRunning: '该提供方的缓存任务正在运行',
+  cacheDateRangeInvalid: '缓存日期范围无效',
+  galleryFolderNotFound: '图库文件夹不存在',
+  fetchExternalFileFailed: '获取外部文件失败',
   noRandomPic: '暂无符合条件的图片',
   fetchRandomPicFailed: '获取随机图片失败',
 

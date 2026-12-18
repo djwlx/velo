@@ -5,6 +5,7 @@ import type {
   PicRequestOptions,
   PicSearchOptions,
   ProviderPic,
+  ProviderPicImage,
 } from '../types.js';
 import { fetchJson, probeUrl } from './http.js';
 import {
@@ -30,6 +31,7 @@ export type WordPressProviderConfig = {
 
 type WpTerm = {
   taxonomy?: string;
+  id?: number;
   name?: string;
 };
 
@@ -44,6 +46,8 @@ type WpMedia = {
 type WpPost = {
   id?: number;
   link?: string;
+  date?: string;
+  date_gmt?: string;
   title?: { rendered?: string };
   content?: { rendered?: string };
   _embedded?: {
@@ -68,10 +72,11 @@ function postParams(
   config: WordPressProviderConfig,
   page: number,
   keyword?: string,
+  perPage = 20,
 ): Record<string, string | number> {
   const params: Record<string, string | number> = {
     _embed: 'wp:term,wp:featuredmedia',
-    per_page: 20,
+    per_page: perPage,
     page,
   };
   if (keyword) params.search = keyword;
@@ -83,8 +88,39 @@ function postParams(
   return params;
 }
 
-function postImageUrls(post: WpPost, config: WordPressProviderConfig): string[] {
-  const urls: string[] = [];
+function allowedImageUrl(url: string, config: WordPressProviderConfig): boolean {
+  try {
+    const pathname = new URL(url).pathname;
+    if (!IMAGE_EXTENSION_PATTERN.test(pathname)) return false;
+    // Hentai-Park 中除 PixiBB 外仍要求图片位于 WordPress 上传目录；
+    // 图片允许使用独立 CDN 域名，不再限制必须与站点同域。
+    if (config.key !== 'pixibb' && !IMAGE_PATH_PATTERN.test(pathname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function pushImage(
+  images: ProviderPicImage[],
+  seen: Set<string>,
+  raw: string,
+  config: WordPressProviderConfig,
+  width?: number,
+  height?: number,
+): void {
+  const url = resolveHttpsUrl(raw, `${config.baseUrl}/`);
+  if (!url || !allowedImageUrl(url, config) || seen.has(url)) return;
+  seen.add(url);
+  images.push({
+    url,
+    ...(width ? { width } : {}),
+    ...(height ? { height } : {}),
+  });
+}
+
+function postImages(post: WpPost, config: WordPressProviderConfig): ProviderPicImage[] {
+  const images: ProviderPicImage[] = [];
   const seen = new Set<string>();
   const content = post.content?.rendered;
   if (typeof content === 'string') {
@@ -94,32 +130,22 @@ function postImageUrls(post: WpPost, config: WordPressProviderConfig): string[] 
         readHtmlAttribute(tag, 'data-src') ||
         readHtmlAttribute(tag, 'data-lazy-src') ||
         readHtmlAttribute(tag, 'src');
-      const url = resolveHttpsUrl(raw, `${config.baseUrl}/`);
-      if (!url) continue;
-      const pathname = new URL(url).pathname;
-      if (!IMAGE_PATH_PATTERN.test(pathname) || !IMAGE_EXTENSION_PATTERN.test(pathname)) continue;
       const width = positiveNumber(readHtmlAttribute(tag, 'width'));
       const height = positiveNumber(readHtmlAttribute(tag, 'height'));
       if (width && height && Math.max(width, height) < 500) continue;
-      if (seen.has(url)) continue;
-      seen.add(url);
-      urls.push(url);
+      pushImage(images, seen, raw, config, width, height);
     }
   }
 
-  if (!urls.length) {
+  if (!images.length) {
     const media = post._embedded?.['wp:featuredmedia']?.[0];
     const raw = typeof media?.source_url === 'string' ? media.source_url : '';
-    const url = resolveHttpsUrl(raw, `${config.baseUrl}/`);
-    if (url) {
-      const pathname = new URL(url).pathname;
-      if (IMAGE_PATH_PATTERN.test(pathname) && IMAGE_EXTENSION_PATTERN.test(pathname)) {
-        urls.push(url);
-      }
-    }
+    const width = positiveNumber(media?.media_details?.width);
+    const height = positiveNumber(media?.media_details?.height);
+    pushImage(images, seen, raw, config, width, height);
   }
 
-  return urls;
+  return images;
 }
 
 function postTags(post: WpPost): string[] {
@@ -137,15 +163,19 @@ function postTags(post: WpPost): string[] {
   return [...tags];
 }
 
-function itemFromPost(
-  post: WpPost,
-  config: WordPressProviderConfig,
-): ProviderPic | null {
+function parsePostDate(post: WpPost): Date | undefined {
+  const raw = post.date_gmt ? `${post.date_gmt}Z` : post.date;
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+function itemFromPost(post: WpPost, config: WordPressProviderConfig): ProviderPic | null {
   if (!Number.isSafeInteger(post.id) || !post.id || post.id < 1) return null;
-  const images = postImageUrls(post, config);
+  const images = postImages(post, config);
   if (!images.length) return null;
-  const url = pickRandom(images);
-  if (!url) return null;
+  const selected = pickRandom(images);
+  if (!selected) return null;
 
   const rawTitle = typeof post.title?.rendered === 'string' ? post.title.rendered : '';
   const title = stripHtml(rawTitle)
@@ -154,17 +184,20 @@ function itemFromPost(
   const pageUrl =
     resolveHttpsUrl(post.link, `${config.baseUrl}/`) ?? `${config.baseUrl}/?p=${post.id}`;
   const media = post._embedded?.['wp:featuredmedia']?.[0];
-  const width = positiveNumber(media?.media_details?.width);
-  const height = positiveNumber(media?.media_details?.height);
+  const width = selected.width ?? positiveNumber(media?.media_details?.width);
+  const height = selected.height ?? positiveNumber(media?.media_details?.height);
+  const publishedAt = parsePostDate(post);
 
   return {
     id: String(post.id),
     title: title || `${config.name} #${post.id}`,
-    url,
+    url: selected.url,
     pageUrl,
     tags: postTags(post),
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
+    ...(publishedAt ? { publishedAt } : {}),
+    images,
   };
 }
 
@@ -207,6 +240,41 @@ export async function randomWordPressPic(
   return null;
 }
 
+export async function listWordPressPicsByDate(
+  config: WordPressProviderConfig,
+  date: string,
+  options: PicRequestOptions = {},
+): Promise<ProviderPic[]> {
+  const headers = requestHeaders(config);
+  const items: ProviderPic[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const { data, response } = await fetchJson<unknown>(`${config.apiUrl}/posts`, {
+      params: {
+        ...postParams(config, page, undefined, 100),
+        after: `${date}T00:00:00`,
+        before: `${date}T23:59:59`,
+        orderby: 'date',
+        order: 'desc',
+      },
+      headers,
+      signal: options.signal,
+    });
+    if (!Array.isArray(data)) break;
+    const posts = data as WpPost[];
+    for (const post of posts) {
+      const item = itemFromPost(post, config);
+      if (item) items.push(item);
+    }
+    const reportedPages = positiveNumber(response.headers.get('x-wp-totalpages'));
+    totalPages = reportedPages ? Math.min(Math.floor(reportedPages), 100) : 1;
+    if (posts.length < 100) break;
+    page += 1;
+  } while (page <= totalPages);
+  return items;
+}
+
 export function createWordPressProvider(config: WordPressProviderConfig): PicProvider {
   return {
     key: config.key,
@@ -215,6 +283,9 @@ export function createWordPressProvider(config: WordPressProviderConfig): PicPro
     referer: config.referer,
     random(options = {}) {
       return randomWordPressPic(config, options);
+    },
+    listByDate(date, options = {}) {
+      return listWordPressPicsByDate(config, date, options);
     },
     isAvailable(options: PicRequestOptions = {}) {
       return probeUrl(`${config.apiUrl}/posts`, {

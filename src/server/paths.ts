@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 export interface DataPaths {
   data: string;
   uploads: string;
+  downloads: string;
   logs: string;
   database: string;
   migrations: string;
@@ -15,6 +16,7 @@ export function resolveDataPaths(): DataPaths {
   return {
     data,
     uploads: path.join(data, 'uploads'),
+    downloads: path.join(data, 'downloads'),
     logs: path.join(data, 'logs'),
     database: path.join(data, 'index.db'),
     migrations: fileURLToPath(new URL('../../drizzle', import.meta.url)),
@@ -27,7 +29,7 @@ export function ensureDataDirectories(paths: DataPaths): void {
     throw new Error('Server data directory must be a directory, without symbolic links.');
   }
 
-  for (const directory of [paths.uploads, paths.logs]) {
+  for (const directory of [paths.uploads, paths.downloads, paths.logs]) {
     if (!lstatSync(directory, { throwIfNoEntry: false })) {
       mkdirSync(directory, { recursive: true, mode: 0o700 });
     }

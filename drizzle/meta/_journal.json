@@ -15,6 +15,34 @@
       "when": 1796830607449,
       "tag": "0001_blushing_quentin_quire",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797559650097,
+      "tag": "0002_add_pic_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797563781770,
+      "tag": "0003_files_external",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797564364919,
+      "tag": "0004_cache_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797568362374,
+      "tag": "0005_cache_ranges_config",
+      "breakpoints": true
     }
   ]
 }
