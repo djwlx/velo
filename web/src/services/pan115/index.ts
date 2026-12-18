@@ -1,4 +1,4 @@
-import { ACCESS_TOKEN_KEY, API_BASE_URL, request } from '@/utils/request';
+import { API_BASE_URL, request } from '@/utils/request';
 import type { GetPan115FilesParams, Pan115FileList } from './types';
 
 const DEFAULT_PAGE = 1;
@@ -108,21 +108,6 @@ export const getRandomVideoStreamUrl = (pickCode: string): string => {
   return `${API_BASE_URL}/115/random/video?pickCode=${encodeURIComponent(normalizedPickCode)}`;
 };
 
-export const getVideoStreamUrl = (pickCode: string): string => {
-  const normalizedPickCode = pickCode.trim();
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(normalizedPickCode)) {
-    throw new TypeError('Invalid pickCode');
-  }
-
-  const url = new URL(
-    `${API_BASE_URL}/115/files/${encodeURIComponent(normalizedPickCode)}/stream`,
-    window.location.origin
-  );
-  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
-  if (token) url.searchParams.set('token', token);
-  return url.toString();
-};
-
 export type Delete115FilesPayload = {
   /** 要删除的 115 文件 / 文件夹 ID */
   ids: string[];
@@ -152,20 +137,6 @@ export interface Pan115CacheStats {
 }
 
 export const get115CacheStats = () => request<Pan115CacheStats>('/115/stats');
-
-export const start115QrLogin = () =>
-  request<{ sessionId: string; imageDataUrl: string; expiresAt: number }>(
-    '/115/account/qr',
-    { method: 'POST' }
-  );
-
-export const poll115QrLogin = (sessionId: string) =>
-  request<{
-    status: 'waiting' | 'scanned' | 'authorized' | 'expired' | 'failed';
-  }>(`/115/account/qr/${encodeURIComponent(sessionId)}`);
-
-export const remove115Account = () =>
-  request<{ bound: false }>('/115/account', { method: 'DELETE' });
 
 const normalizeCacheCids = (cids: string[]): string[] => {
   if (!Array.isArray(cids)) {

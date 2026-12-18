@@ -113,10 +113,15 @@ function RoleManagement() {
   ];
 
   return (
-    <Card bordered={false} title="角色管理">
-      <Button icon={<IconPlus />} onClick={openCreate}>
-        新增角色
-      </Button>
+    <Card
+      bordered={false}
+      title="角色管理"
+      headerExtraContent={
+        <Button size="small" icon={<IconPlus />} onClick={openCreate}>
+          新增角色
+        </Button>
+      }
+    >
       <Table<RoleDetail>
         bordered={false}
         dataSource={roles}

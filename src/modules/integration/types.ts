@@ -1,10 +1,5 @@
 export type PicCategory = 1 | 2;
 
-export const PIC_CATEGORY_LABELS: Record<PicCategory, string> = {
-  1: '三次元',
-  2: '二次元',
-};
-
 export type PicRequestOptions = {
   signal?: AbortSignal;
 };

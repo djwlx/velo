@@ -1,19 +1,14 @@
-import { Button, Modal } from '@douyinfe/semi-ui';
+import { useRef, useState } from 'react';
+import { Modal } from '@douyinfe/semi-ui';
+import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 
-import {
-  Form,
-  FormCheckboxGroup,
-  FormInput,
-  FormSubmit,
-} from '@/components/form';
+import { Form, FormCheckboxGroup, FormInput } from '@/components/form';
 import { toast } from '@/lib/toast';
 import type { PermissionInfo } from '@/services/permission/types';
 import { createRole, updateRole } from '@/services/role';
 import type { RoleDetail, UpdateRolePayload } from '@/services/role/types';
 
 import { ADMIN_ROLE, type RoleFormValues } from '../types';
-
-import styles from './RoleFormDialog.module.scss';
 
 interface RoleFormDialogProps {
   open: boolean;
@@ -32,25 +27,34 @@ export function RoleFormDialog({
 }: RoleFormDialogProps) {
   const isEdit = role !== null;
   const isAdmin = role?.code === ADMIN_ROLE;
+  const [saving, setSaving] = useState(false);
+  const formApiRef = useRef<FormApi | null>(null);
 
   const onSubmit = async (values: RoleFormValues) => {
-    if (isEdit && role) {
-      const payload: UpdateRolePayload = {
-        name: values.name,
-        permissionCodes: values.permissionCodes ?? [],
-      };
-      await updateRole(role.id, payload);
-      toast.add({ type: 'success', title: '保存成功' });
-    } else {
-      await createRole({
-        code: values.code,
-        name: values.name,
-        permissionCodes: values.permissionCodes ?? [],
-      });
-      toast.add({ type: 'success', title: '创建成功' });
+    setSaving(true);
+    try {
+      if (isEdit && role) {
+        const payload: UpdateRolePayload = {
+          name: values.name,
+          permissionCodes: values.permissionCodes ?? [],
+        };
+        await updateRole(role.id, payload);
+        toast.add({ type: 'success', title: '保存成功' });
+      } else {
+        await createRole({
+          code: values.code,
+          name: values.name,
+          permissionCodes: values.permissionCodes ?? [],
+        });
+        toast.add({ type: 'success', title: '创建成功' });
+      }
+      onSaved();
+      onOpenChange(false);
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setSaving(false);
     }
-    onSaved();
-    onOpenChange(false);
   };
 
   return (
@@ -59,11 +63,22 @@ export function RoleFormDialog({
       centered
       width={480}
       title={isEdit ? '编辑角色' : '新增角色'}
-      onCancel={() => onOpenChange(false)}
-      footer={null}
+      okText={isEdit ? '保存' : '创建'}
+      cancelText="取消"
+      confirmLoading={saving}
+      okButtonProps={{ disabled: saving }}
+      cancelButtonProps={{ disabled: saving }}
+      onOk={() => formApiRef.current?.submitForm()}
+      onCancel={() => {
+        if (!saving) onOpenChange(false);
+      }}
     >
       <Form
         key={`${role?.id ?? 'new'}-${open}`}
+        disabled={saving}
+        getFormApi={(api) => {
+          formApiRef.current = api;
+        }}
         initValues={{
           code: role?.code ?? '',
           name: role?.name ?? '',
@@ -116,17 +131,6 @@ export function RoleFormDialog({
             disabled: isAdmin,
           }))}
         />
-        <div className={styles.actions}>
-          <Button
-            htmlType="button"
-            theme="outline"
-            type="tertiary"
-            onClick={() => onOpenChange(false)}
-          >
-            取消
-          </Button>
-          <FormSubmit />
-        </div>
       </Form>
     </Modal>
   );

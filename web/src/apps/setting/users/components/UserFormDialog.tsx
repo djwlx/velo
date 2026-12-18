@@ -1,12 +1,12 @@
-import { Button, Modal } from '@douyinfe/semi-ui';
-import { useCallback } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { Modal } from '@douyinfe/semi-ui';
+import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 
 import {
   Form,
   FormCheckboxGroup,
   FormInput,
   FormSelect,
-  FormSubmit,
 } from '@/components/form';
 import { toast } from '@/lib/toast';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
@@ -15,8 +15,6 @@ import { createUser, getUser, updateUser } from '@/services/user';
 import type { UpdateUserPayload } from '@/services/user/types';
 
 import type { UserFormValues } from '../types';
-
-import styles from './UserFormDialog.module.scss';
 
 const STATUS_OPTIONS = [
   { label: '启用', value: 'active' },
@@ -56,6 +54,8 @@ export function UserFormDialog({
   onSaved,
 }: UserFormDialogProps) {
   const isEdit = userId !== null;
+  const [saving, setSaving] = useState(false);
+  const formApiRef = useRef<FormApi | null>(null);
   const fetchUser = useCallback(() => getUser(userId as number), [userId]);
   const { data, loading } = useRequestQuery(fetchUser, {
     enabled: open && isEdit,
@@ -63,29 +63,36 @@ export function UserFormDialog({
   const user = data?.data.user;
 
   const onSubmit = async (values: UserFormValues) => {
-    if (isEdit && userId !== null) {
-      const payload: UpdateUserPayload = {
-        nickname: values.nickname,
-        avatar: values.avatar ?? '',
-        status: values.status,
-        roleIds: values.roleIds ?? [],
-      };
-      if (values.password) payload.password = values.password;
-      await updateUser(userId, payload);
-      toast.add({ type: 'success', title: '保存成功' });
-    } else {
-      await createUser({
-        email: values.email,
-        password: values.password,
-        nickname: values.nickname,
-        avatar: values.avatar ?? '',
-        status: values.status,
-        roleIds: values.roleIds ?? [],
-      });
-      toast.add({ type: 'success', title: '创建成功' });
+    setSaving(true);
+    try {
+      if (isEdit && userId !== null) {
+        const payload: UpdateUserPayload = {
+          nickname: values.nickname,
+          avatar: values.avatar ?? '',
+          status: values.status,
+          roleIds: values.roleIds ?? [],
+        };
+        if (values.password) payload.password = values.password;
+        await updateUser(userId, payload);
+        toast.add({ type: 'success', title: '保存成功' });
+      } else {
+        await createUser({
+          email: values.email,
+          password: values.password,
+          nickname: values.nickname,
+          avatar: values.avatar ?? '',
+          status: values.status,
+          roleIds: values.roleIds ?? [],
+        });
+        toast.add({ type: 'success', title: '创建成功' });
+      }
+      onSaved();
+      onOpenChange(false);
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setSaving(false);
     }
-    onSaved();
-    onOpenChange(false);
   };
 
   return (
@@ -94,11 +101,22 @@ export function UserFormDialog({
       centered
       width={520}
       title={isEdit ? '编辑用户' : '新增用户'}
-      onCancel={() => onOpenChange(false)}
-      footer={null}
+      okText={isEdit ? '保存' : '创建'}
+      cancelText="取消"
+      confirmLoading={saving}
+      okButtonProps={{ disabled: saving || loading }}
+      cancelButtonProps={{ disabled: saving }}
+      onOk={() => formApiRef.current?.submitForm()}
+      onCancel={() => {
+        if (!saving) onOpenChange(false);
+      }}
     >
       <Form
         key={`${userId ?? 'new'}-${open}-${data ? 'loaded' : 'empty'}`}
+        disabled={saving}
+        getFormApi={(api) => {
+          formApiRef.current = api;
+        }}
         initValues={{
           email: user?.email ?? '',
           password: '',
@@ -180,17 +198,6 @@ export function UserFormDialog({
             label: `${role.name} (${role.code})`,
           }))}
         />
-        <div className={styles.actions}>
-          <Button
-            htmlType="button"
-            theme="outline"
-            type="tertiary"
-            onClick={() => onOpenChange(false)}
-          >
-            取消
-          </Button>
-          <FormSubmit disabled={loading} />
-        </div>
       </Form>
     </Modal>
   );

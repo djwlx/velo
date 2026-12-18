@@ -33,7 +33,7 @@ galleryRoute.get('/', (c) => {
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  const provider = parseGalleryProvider(c.req.query('provider') ?? c.req.query('source'));
+  const provider = parseGalleryProvider(c.req.query('provider'));
   if (!provider.ok) {
     return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
   }
@@ -51,7 +51,7 @@ galleryRoute.get('/date', (c) => {
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 500) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  const provider = parseGalleryProvider(c.req.query('provider') ?? c.req.query('source'));
+  const provider = parseGalleryProvider(c.req.query('provider'));
   if (!provider.ok) {
     return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
   }
@@ -69,7 +69,7 @@ galleryRoute.get('/folders', (c) => {
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  const provider = parseGalleryProvider(c.req.query('provider') ?? c.req.query('source'));
+  const provider = parseGalleryProvider(c.req.query('provider'));
   if (!provider.ok) {
     return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
   }
@@ -113,7 +113,7 @@ galleryRoute.post('/trash', async (c) => {
 
 galleryRoute.get('/folder', (c) => {
   c.header('Cache-Control', 'no-store');
-  const provider = findPicProvider(c.req.query('provider') ?? c.req.query('source') ?? '');
+  const provider = findPicProvider(c.req.query('provider') ?? '');
   if (!provider) {
     return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
   }

@@ -76,7 +76,7 @@ function cachedWhere(options: {
 function normalizeSeriesImages(pic: PicItem): ProviderPicImage[] {
   const images: ProviderPicImage[] = [];
   const seen = new Set<string>();
-  for (const image of pic.images.length ? pic.images : []) {
+  for (const image of pic.images) {
     if (!image.url || seen.has(image.url)) continue;
     seen.add(image.url);
     images.push(image);
@@ -107,7 +107,6 @@ export function savePicSeries(pic: PicItem, keyword = ''): number {
         .values({
           source: pic.provider,
           sourceName: pic.providerName,
-          sourceType: 'provider',
           mediaType: 'image',
           category: pic.category,
           seriesId: pic.id,
@@ -128,7 +127,6 @@ export function savePicSeries(pic: PicItem, keyword = ''): number {
           set: {
             source: sql`excluded."source"`,
             sourceName: sql`excluded."source_name"`,
-            sourceType: sql`excluded."source_type"`,
             mediaType: sql`excluded."media_type"`,
             category: sql`excluded."category"`,
             seriesId: sql`excluded."series_id"`,

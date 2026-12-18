@@ -136,7 +136,7 @@ picRoute.get('/search', (c) => {
   const result = searchCachedPics({
     category: c.req.query('category'),
     keyword: c.req.query('keyword'),
-    provider: c.req.query('provider') ?? c.req.query('source'),
+    provider: c.req.query('provider'),
     page: c.req.query('page'),
     pageSize: c.req.query('pageSize'),
   });
@@ -196,7 +196,7 @@ picRoute.get('/random', async (c) => {
   const result = await handleRandomPicRequest({
     category: c.req.query('category'),
     keyword: c.req.query('keyword'),
-    provider: c.req.query('provider') ?? c.req.query('source'),
+    provider: c.req.query('provider'),
     mode: c.req.query('mode'),
     signal: c.req.raw.signal,
   });

@@ -1,4 +1,4 @@
-import { IconDelete, IconEdit } from '@douyinfe/semi-icons';
+import { IconDelete, IconEdit, IconPlus } from '@douyinfe/semi-icons';
 import { Button, Card, Modal, Table, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useCallback, useState } from 'react';
@@ -32,6 +32,11 @@ function UserManagement() {
   const users = data?.data.list ?? [];
   const total = data?.data.total ?? 0;
   const roles = rolesData?.data.list ?? [];
+
+  const openCreate = () => {
+    setFormUserId(null);
+    setFormOpen(true);
+  };
 
   const openEdit = (id: number) => {
     setFormUserId(id);
@@ -124,7 +129,15 @@ function UserManagement() {
   ];
 
   return (
-    <Card title="用户管理" bordered={false}>
+    <Card
+      title="用户管理"
+      bordered={false}
+      headerExtraContent={
+        <Button size="small" icon={<IconPlus />} onClick={openCreate}>
+          新增用户
+        </Button>
+      }
+    >
       <Table<UserSummary>
         bordered={false}
         dataSource={users}

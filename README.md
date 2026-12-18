@@ -110,7 +110,7 @@ an administrator.
 
 - `category`: `1` for 三次元 (PixiBB, 秀人网, PornPics, CosplayTele, NudeCosplay), `2` for 二次元 (Danbooru, yande.re, Gelbooru)
 - `keyword`: optional search keyword
-- `provider`: optional provider key or alias to filter a single provider (`pixibb`, `xiuren`, `pornpics`, `cosplaytele`, `nudecosplay`, `danbooru`, `yandere`, `gelbooru`); `source` is accepted as an alias
+- `provider`: optional provider key or alias to filter a single provider (`pixibb`, `xiuren`, `pornpics`, `cosplaytele`, `nudecosplay`, `danbooru`, `yandere`, `gelbooru`)
 - `mode`: optional; defaults to `image` (proxies the image), `json` returns metadata
 
 Random requests now pick directly from the `velo_files_external` table. Cache rows are filled
@@ -143,7 +143,7 @@ N calendar days, trims covered date ranges, and removes older local files. An op
 `deleted_at`; hidden rows are excluded from random picks, search, stats, and the external gallery.
 
 `GET /api/integration/pic/search` searches cached images by `keyword` (matches title, tags,
-request keyword, provider, series ID, and page URL), with optional `category`, `provider`/`source`,
+request keyword, provider, series ID, and page URL), with optional `category`, `provider`,
 `page` (default `1`), and `pageSize` (default `20`, max `100`).
 
 `GET /api/integration/pic/cache/stats` returns per-provider cached counts, local-file counts,

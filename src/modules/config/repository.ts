@@ -21,7 +21,3 @@ export function setConfig(key: ConfigKey, value: string): void {
 export function deleteConfig(key: ConfigKey): void {
   db.delete(appConfig).where(eq(appConfig.key, key)).run();
 }
-
-export function listConfigs(): Array<typeof appConfig.$inferSelect> {
-  return db.select().from(appConfig).all();
-}

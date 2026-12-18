@@ -67,7 +67,7 @@ export async function cleanupPicCache(input: {
 }): Promise<CacheCleanupResult> {
   const providerInput = input.provider?.trim();
   let providerKey: string | undefined;
-  if (providerInput && providerInput !== 'all') {
+  if (providerInput) {
     const provider = findPicProvider(providerInput);
     if (!provider) {
       return {

@@ -1,8 +1,7 @@
 import { getCurrentUser, login, register } from '@/services/user';
 import type { UserProfile, UserRole } from '@/services/user/types';
+import { ACCESS_TOKEN_KEY } from '@/utils/request';
 import { create } from 'zustand';
-
-const ACCESS_TOKEN_KEY = 'velo_access_token';
 
 interface UserState {
   user: UserProfile | null;
