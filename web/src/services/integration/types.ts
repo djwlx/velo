@@ -144,6 +144,7 @@ export interface ExternalGalleryTrashResult {
 export interface PicAutoUpdateStatus {
   enabled: boolean;
   mailNotify: boolean;
+  messageNotify: boolean;
   providers: string[];
   lastRunAt: number | null;
   nextRunAt: number | null;

@@ -31,16 +31,20 @@ export function usePicAutoUpdate() {
     };
   }, [pollKey]);
 
-  const updateConfig = useCallback(async (payload: {
-    enabled?: boolean;
-    mailNotify?: boolean;
-    providers?: string[];
-  }) => {
-    const result = await updatePicAutoUpdateConfig(payload);
-    setStatus(result.data);
-    setPollKey((value) => value + 1);
-    return result.data;
-  }, []);
+  const updateConfig = useCallback(
+    async (payload: {
+      enabled?: boolean;
+      mailNotify?: boolean;
+      messageNotify?: boolean;
+      providers?: string[];
+    }) => {
+      const result = await updatePicAutoUpdateConfig(payload);
+      setStatus(result.data);
+      setPollKey((value) => value + 1);
+      return result.data;
+    },
+    []
+  );
 
   const runNow = useCallback(async () => {
     await runPicAutoUpdate();

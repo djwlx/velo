@@ -181,8 +181,12 @@ per-domain API classes such as `SystemAPI`, `ConfigProfilesAPI`, `BotsAPI`, `Pro
 `ChatAPI`, `ImAPI`, `FilesAPI`, `PluginsAPI`, `McpAPI`, `SkillsAPI`, `PersonasAPI`,
 `SessionsAPI`, `ConversationsAPI`, `T2iAPI`, `AgentConfigsAPI`). It covers all 247 operations in
 AstrBot OpenAPI v1, with Velo provider integration kept in `src/modules/astrbot`. It can be configured
-under Settings → 提供商 → AstrBot with `astrbotBaseUrl` and the encrypted `astrbotApiKey` (sent
-as the `X-API-Key` header). `GET /api/astrbot/status` reports connection status, and
-`POST /api/astrbot/test` tests the OpenAPI v1 endpoint without saving.
+under Settings → 提供商 → AstrBot with `astrbotBaseUrl`, the encrypted `astrbotApiKey` (sent
+as the `X-API-Key` header), and `astrbotRecipient` (the target UMO for automatic-update
+notification messages). `GET /api/astrbot/status` reports connection status, and
+`POST /api/astrbot/test` tests the OpenAPI v1 endpoint without saving. The auto-update card
+supports both email notifications (`autoUpdateMailNotify`) and AstrBot message notifications
+(`autoUpdateMessageNotify`); when enabled, a message is sent to `astrbotRecipient` after an
+auto-update run completes.
 
 Mail is sent with `nodemailer`; mail configuration can be read via `getMailConfig()` in `src/modules/mail/config.ts`.

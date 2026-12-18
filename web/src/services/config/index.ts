@@ -14,6 +14,7 @@ export type ConfigValueKey =
   | 'autoUpdatePicProviders'
   | 'picAutoUpdateState'
   | 'autoUpdateMailNotify'
+  | 'autoUpdateMessageNotify'
   | 'mailHost'
   | 'mailPort'
   | 'mailSecure'
@@ -22,7 +23,8 @@ export type ConfigValueKey =
   | 'mailFrom'
   | 'mailFromName'
   | 'astrbotBaseUrl'
-  | 'astrbotApiKey';
+  | 'astrbotApiKey'
+  | 'astrbotRecipient';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

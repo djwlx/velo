@@ -7,6 +7,7 @@ export enum ConfigKey {
   autoUpdatePicProviders = 'autoUpdatePicProviders',
   picAutoUpdateState = 'picAutoUpdateState',
   autoUpdateMailNotify = 'autoUpdateMailNotify',
+  autoUpdateMessageNotify = 'autoUpdateMessageNotify',
   mailHost = 'mailHost',
   mailPort = 'mailPort',
   mailSecure = 'mailSecure',
@@ -16,6 +17,7 @@ export enum ConfigKey {
   mailFromName = 'mailFromName',
   astrbotBaseUrl = 'astrbotBaseUrl',
   astrbotApiKey = 'astrbotApiKey',
+  astrbotRecipient = 'astrbotRecipient',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([

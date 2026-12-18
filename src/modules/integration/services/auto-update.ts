@@ -2,19 +2,18 @@ import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
+import { sendAutoUpdateSuccessMessage } from '../../astrbot/services/notifications.js';
 import { getConfigValue, setConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
 import { sendAutoUpdateSuccessMail } from '../../mail/notifications.js';
 import { addDays, todayDateString } from '../cache-dates.js';
 import { findPicProvider, picProviders } from '../providers/index.js';
-import {
-  startProviderCache,
-  waitForProviderCacheJob,
-} from './cache.js';
+import { startProviderCache, waitForProviderCacheJob } from './cache.js';
 
 export type AutoUpdateStatus = {
   enabled: boolean;
   mailNotify: boolean;
+  messageNotify: boolean;
   providers: string[];
   lastRunAt: number | null;
   nextRunAt: number | null;
@@ -91,6 +90,10 @@ function isMailNotifyEnabled(): boolean {
   return getConfigValue(ConfigKey.autoUpdateMailNotify) === 'true';
 }
 
+function isMessageNotifyEnabled(): boolean {
+  return getConfigValue(ConfigKey.autoUpdateMessageNotify) === 'true';
+}
+
 function readSelectedProviders(): string[] {
   const raw = getConfigValue(ConfigKey.autoUpdatePicProviders);
   if (!raw) return [];
@@ -124,6 +127,7 @@ export function getAutoUpdateStatus(): AutoUpdateStatus {
   return {
     enabled,
     mailNotify: isMailNotifyEnabled(),
+    messageNotify: isMessageNotifyEnabled(),
     providers: readSelectedProviders(),
     lastRunAt: state.lastRunAt ?? null,
     nextRunAt: enabled ? (state.nextRunAt ?? computeNextRunAt()) : null,
@@ -216,17 +220,26 @@ function startAutoUpdateRun(options: {
       } catch (error) {
         rootLogger.error({ err: error }, 'auto update run failed');
       }
+      const notification = {
+        providers,
+        startDate: options.startDate,
+        endDate: options.endDate,
+        results,
+      };
       if (succeeded && isMailNotifyEnabled()) {
         try {
-          await sendAutoUpdateSuccessMail({
-            providers,
-            startDate: options.startDate,
-            endDate: options.endDate,
-            results,
-          });
+          await sendAutoUpdateSuccessMail(notification);
           rootLogger.info({ providers }, 'auto update mail notification sent');
         } catch (error) {
           rootLogger.error({ err: error }, 'auto update mail notification failed');
+        }
+      }
+      if (succeeded && isMessageNotifyEnabled()) {
+        try {
+          await sendAutoUpdateSuccessMessage(notification);
+          rootLogger.info({ providers }, 'auto update message notification sent');
+        } catch (error) {
+          rootLogger.error({ err: error }, 'auto update message notification failed');
         }
       }
     } finally {
@@ -261,6 +274,7 @@ export function runAutoUpdateNow(): AutoUpdateRunResult {
 export function updateAutoUpdateConfig(input: {
   enabled?: boolean;
   mailNotify?: boolean;
+  messageNotify?: boolean;
   providers?: string[];
 }): AutoUpdateMutationResult {
   let normalizedProviders: string[] | undefined;
@@ -307,6 +321,9 @@ export function updateAutoUpdateConfig(input: {
   if (input.mailNotify !== undefined) {
     setConfigValue(ConfigKey.autoUpdateMailNotify, input.mailNotify ? 'true' : 'false');
   }
+  if (input.messageNotify !== undefined) {
+    setConfigValue(ConfigKey.autoUpdateMessageNotify, input.messageNotify ? 'true' : 'false');
+  }
   const enabled = input.enabled ?? wasEnabled;
   const state = readState();
 
@@ -327,18 +344,14 @@ export function updateAutoUpdateConfig(input: {
       if (!runResult.ok) {
         writeState({
           ...state,
-          nextRunAt: state.nextRunAt && state.nextRunAt > Date.now()
-            ? state.nextRunAt
-            : computeNextRunAt(),
+          nextRunAt:
+            state.nextRunAt && state.nextRunAt > Date.now() ? state.nextRunAt : computeNextRunAt(),
         });
       }
     } else {
       writeState({ ...state, nextRunAt: computeNextRunAt() });
     }
-  } else if (
-    !state.nextRunAt ||
-    state.nextRunAt <= Date.now()
-  ) {
+  } else if (!state.nextRunAt || state.nextRunAt <= Date.now()) {
     writeState({ ...state, nextRunAt: computeNextRunAt() });
   }
   return { ok: true, status: getAutoUpdateStatus() };

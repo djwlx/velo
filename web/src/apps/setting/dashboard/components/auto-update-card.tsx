@@ -22,17 +22,21 @@ export function AutoUpdateCard({
   status,
   toggling,
   togglingMailNotify,
+  togglingMessageNotify,
   starting,
   onToggleEnabled,
   onToggleMailNotify,
+  onToggleMessageNotify,
   onRunNow,
 }: {
   status: PicAutoUpdateStatus | null;
   toggling: boolean;
   togglingMailNotify: boolean;
+  togglingMessageNotify: boolean;
   starting: boolean;
   onToggleEnabled: (enabled: boolean) => void;
   onToggleMailNotify: (enabled: boolean) => void;
+  onToggleMessageNotify: (enabled: boolean) => void;
   onRunNow: () => void;
 }) {
   const enabled = status?.enabled ?? false;
@@ -61,6 +65,15 @@ export function AutoUpdateCard({
             />
             <span>邮件通知</span>
           </Space>
+          <Space>
+            <Switch
+              checked={status?.messageNotify ?? false}
+              loading={togglingMessageNotify}
+              aria-label="消息通知"
+              onChange={onToggleMessageNotify}
+            />
+            <span>消息通知</span>
+          </Space>
           <Button
             type="primary"
             loading={starting}
@@ -69,12 +82,15 @@ export function AutoUpdateCard({
           >
             立即执行
           </Button>
-          <Tag color={running ? 'blue' : 'grey'}>{running ? '运行中' : '空闲'}</Tag>
+          <Tag color={running ? 'blue' : 'grey'}>
+            {running ? '运行中' : '空闲'}
+          </Tag>
           <Tag>{providerCount} 个提供方</Tag>
         </Space>
 
         <p className={styles.hint}>
-          开启后会立即缓存当天所选提供方数据，后续每天自动更新并覆盖最近两天的全部时间段；开启邮件通知后，更新完成会发送邮件给管理员。
+          开启后会立即缓存当天所选提供方数据，后续每天自动更新并覆盖最近两天的全部时间段；开启邮件通知后，更新完成会发送邮件给管理员，开启消息通知后会通过
+          AstrBot 发送消息给配置的收件人。
         </p>
 
         <div className={styles.meta}>

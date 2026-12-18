@@ -33,11 +33,16 @@ function AdminDashboardPage() {
   const [clearing, setClearing] = useState(false);
   const [cacheTarget, setCacheTarget] = useState<PicProviderRow | null>(null);
   const [cacheDialogKey, setCacheDialogKey] = useState(0);
-  const [cleanupProvider, setCleanupProvider] = useState<PicProviderRow | null>(null);
+  const [cleanupProvider, setCleanupProvider] = useState<PicProviderRow | null>(
+    null
+  );
   const [togglingAutoUpdate, setTogglingAutoUpdate] = useState(false);
   const [togglingMailNotify, setTogglingMailNotify] = useState(false);
+  const [togglingMessageNotify, setTogglingMessageNotify] = useState(false);
   const [startingAutoUpdate, setStartingAutoUpdate] = useState(false);
-  const [togglingAutoProvider, setTogglingAutoProvider] = useState<string | null>(null);
+  const [togglingAutoProvider, setTogglingAutoProvider] = useState<
+    string | null
+  >(null);
 
   const {
     providers,
@@ -46,7 +51,8 @@ function AdminDashboardPage() {
     refreshProviders,
     toggleProvider,
   } = usePicProviders();
-  const { cacheStats, refreshCacheStats, updateProviderJob } = usePicCacheStats();
+  const { cacheStats, refreshCacheStats, updateProviderJob } =
+    usePicCacheStats();
   const {
     status: autoUpdateStatus,
     updateConfig: updateAutoUpdateConfig,
@@ -116,6 +122,22 @@ function AdminDashboardPage() {
       // 请求层已经提示错误。
     } finally {
       setTogglingMailNotify(false);
+    }
+  };
+
+  const handleToggleMessageNotify = async (enabled: boolean) => {
+    if (togglingMessageNotify) return;
+    setTogglingMessageNotify(true);
+    try {
+      await updateAutoUpdateConfig({ messageNotify: enabled });
+      toast.add({
+        type: 'success',
+        title: enabled ? '已开启自动更新消息通知' : '已关闭自动更新消息通知',
+      });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setTogglingMessageNotify(false);
     }
   };
 
@@ -191,7 +213,8 @@ function AdminDashboardPage() {
           onCancel={() => setClearOpen(false)}
           onOk={() => void handleClear()}
         >
-          确定要清空全部{clearLabel}吗？清空后随机页面将取不到内容，直到重新缓存文件列表。
+          确定要清空全部{clearLabel}
+          吗？清空后随机页面将取不到内容，直到重新缓存文件列表。
         </Modal>
       </Card>
 
@@ -200,9 +223,13 @@ function AdminDashboardPage() {
           status={autoUpdateStatus}
           toggling={togglingAutoUpdate}
           togglingMailNotify={togglingMailNotify}
+          togglingMessageNotify={togglingMessageNotify}
           starting={startingAutoUpdate}
           onToggleEnabled={(enabled) => void handleToggleAutoUpdate(enabled)}
           onToggleMailNotify={(enabled) => void handleToggleMailNotify(enabled)}
+          onToggleMessageNotify={(enabled) =>
+            void handleToggleMessageNotify(enabled)
+          }
           onRunNow={() => void handleRunAutoUpdate()}
         />
       </div>
@@ -240,7 +267,9 @@ function AdminDashboardPage() {
           togglingProvider={togglingProvider}
           autoUpdateProviders={autoUpdateStatus?.providers ?? []}
           togglingAutoUpdateProvider={togglingAutoProvider}
-          onToggle={(provider, enabled) => void toggleProvider(provider, enabled)}
+          onToggle={(provider, enabled) =>
+            void toggleProvider(provider, enabled)
+          }
           onToggleAutoUpdate={(provider, enabled) =>
             void handleToggleAutoUpdateProvider(provider, enabled)
           }

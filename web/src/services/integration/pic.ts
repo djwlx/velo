@@ -53,7 +53,9 @@ export const cleanupPicCache = (payload: {
     body: JSON.stringify(payload),
   });
 
-export const getPicAutoUpdateStatus = (options: { signal?: AbortSignal } = {}) =>
+export const getPicAutoUpdateStatus = (
+  options: { signal?: AbortSignal } = {}
+) =>
   request<PicAutoUpdateStatus>('/integration/pic/auto-update', {
     toast: false,
     signal: options.signal,
@@ -62,6 +64,7 @@ export const getPicAutoUpdateStatus = (options: { signal?: AbortSignal } = {}) =
 export const updatePicAutoUpdateConfig = (payload: {
   enabled?: boolean;
   mailNotify?: boolean;
+  messageNotify?: boolean;
   providers?: string[];
 }) =>
   request<PicAutoUpdateStatus>('/integration/pic/auto-update', {

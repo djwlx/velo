@@ -1,10 +1,7 @@
 import type { MessageKey } from '../../i18n/index.js';
 import { ConfigKey } from './types.js';
 
-export function validateAstrBotConfigValue(
-  key: ConfigKey,
-  value: string,
-): MessageKey | undefined {
+export function validateAstrBotConfigValue(key: ConfigKey, value: string): MessageKey | undefined {
   const trimmed = value.trim();
   if (trimmed === '') return undefined;
   if (key === ConfigKey.astrbotBaseUrl) {
@@ -23,9 +20,10 @@ export function validateAstrBotConfigValue(
     }
   }
   if (key === ConfigKey.astrbotApiKey) {
-    return value.length <= 4096 && !/[\r\n]/.test(value)
-      ? undefined
-      : 'invalidAstrbotConfig';
+    return value.length <= 4096 && !/[\r\n]/.test(value) ? undefined : 'invalidAstrbotConfig';
+  }
+  if (key === ConfigKey.astrbotRecipient) {
+    return trimmed.length <= 512 && !/\s/.test(trimmed) ? undefined : 'invalidAstrbotConfig';
   }
   return undefined;
 }

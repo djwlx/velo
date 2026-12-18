@@ -8,8 +8,8 @@ import {
   runAutoUpdateNow,
   updateAutoUpdateConfig,
 } from '../services/auto-update.js';
-import { listProviderCacheStats, startProviderCache } from '../services/cache.js';
 import { cleanupPicCache } from '../services/cache-cleanup.js';
+import { listProviderCacheStats, startProviderCache } from '../services/cache.js';
 import { getGalleryFileById } from '../services/gallery.js';
 import { fetchProviderImageBySource } from '../services/image.js';
 import { readLocalImage } from '../services/local-files.js';
@@ -57,12 +57,18 @@ picRoute.put('/auto-update', async (c) => {
   if (record.mailNotify !== undefined && typeof record.mailNotify !== 'boolean') {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
+  if (record.messageNotify !== undefined && typeof record.messageNotify !== 'boolean') {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
   if (record.providers !== undefined && !Array.isArray(record.providers)) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
   const result = updateAutoUpdateConfig({
     ...(record.enabled !== undefined ? { enabled: record.enabled as boolean } : {}),
     ...(record.mailNotify !== undefined ? { mailNotify: record.mailNotify as boolean } : {}),
+    ...(record.messageNotify !== undefined
+      ? { messageNotify: record.messageNotify as boolean }
+      : {}),
     ...(record.providers !== undefined ? { providers: record.providers as string[] } : {}),
   });
   if (!result.ok) {
@@ -167,11 +173,7 @@ picRoute.get('/file/:id/image', async (c) => {
     return c.json(fail('fileNotFound', ErrorCode.ResourceNotFound), 404);
   }
   try {
-    const image = await fetchProviderImageBySource(
-      row.source,
-      row.remoteUrl,
-      c.req.raw.signal,
-    );
+    const image = await fetchProviderImageBySource(row.source, row.remoteUrl, c.req.raw.signal);
     return new Response(image.body, {
       status: 200,
       headers: {
@@ -216,4 +218,3 @@ picRoute.get('/random', async (c) => {
 
   return c.json(success(result.pic));
 });
-

@@ -14,6 +14,7 @@ import styles from './astrbot-config-modal.module.scss';
 type AstrBotFormValues = {
   astrbotBaseUrl: string;
   astrbotApiKey: string;
+  astrbotRecipient: string;
 };
 
 export function AstrBotConfigModal({
@@ -33,7 +34,9 @@ export function AstrBotConfigModal({
 
   const handleTestConnection = async () => {
     if (testing) return;
-    const formValues = formApiRef.current?.getValues() as Partial<AstrBotFormValues> | undefined;
+    const formValues = formApiRef.current?.getValues() as
+      | Partial<AstrBotFormValues>
+      | undefined;
     if (!formValues) return;
     setTesting(true);
     try {
@@ -63,8 +66,11 @@ export function AstrBotConfigModal({
     setSaving(true);
     try {
       await saveConfigValues({
-        astrbotBaseUrl: String(formValues.astrbotBaseUrl ?? '').trim().replace(/\/+$/, ''),
+        astrbotBaseUrl: String(formValues.astrbotBaseUrl ?? '')
+          .trim()
+          .replace(/\/+$/, ''),
         astrbotApiKey: String(formValues.astrbotApiKey ?? '').trim(),
+        astrbotRecipient: String(formValues.astrbotRecipient ?? '').trim(),
       });
       toast.add({ type: 'success', title: 'AstrBot 配置已保存' });
       onOpenChange(false);
@@ -101,6 +107,7 @@ export function AstrBotConfigModal({
         initValues={{
           astrbotBaseUrl: values?.astrbotBaseUrl ?? 'http://localhost:6185',
           astrbotApiKey: values?.astrbotApiKey ?? '',
+          astrbotRecipient: values?.astrbotRecipient ?? '',
         }}
         onSubmit={onSubmit}
       >
@@ -134,6 +141,24 @@ export function AstrBotConfigModal({
               type: 'string',
               max: 4096,
               message: 'API Key 长度不能超过 4096 个字符',
+            },
+          ]}
+        />
+        <FormInput
+          field="astrbotRecipient"
+          label="收件人"
+          required
+          placeholder="webchat:FriendMessage:openapi_probe"
+          extraText="自动更新消息通知的接收目标 UMO，可在 AstrBot 会话中查看"
+          rules={[
+            {
+              type: 'string',
+              max: 512,
+              message: '收件人长度不能超过 512 个字符',
+            },
+            {
+              pattern: /^\S+$/,
+              message: '收件人不能包含空白字符',
             },
           ]}
         />
