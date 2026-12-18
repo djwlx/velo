@@ -61,6 +61,7 @@ export const getPicAutoUpdateStatus = (options: { signal?: AbortSignal } = {}) =
 
 export const updatePicAutoUpdateConfig = (payload: {
   enabled?: boolean;
+  mailNotify?: boolean;
   providers?: string[];
 }) =>
   request<PicAutoUpdateStatus>('/integration/pic/auto-update', {

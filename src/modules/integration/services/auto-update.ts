@@ -174,60 +174,63 @@ function startAutoUpdateRun(options: {
       error?: string;
     }> = [];
     try {
-      const startedProviders: string[] = [];
-      for (const providerKey of providers) {
-        const result = startProviderCache({
-          provider: providerKey,
-          preset: 'custom',
-          startDate: options.startDate,
-          endDate: options.endDate,
-          force: true,
-        });
-        if (result.ok) {
-          startedProviders.push(providerKey);
-        } else {
-          rootLogger.warn(
-            { provider: providerKey, result },
-            'auto update provider cache start skipped',
-          );
+      try {
+        const startedProviders: string[] = [];
+        for (const providerKey of providers) {
+          const result = startProviderCache({
+            provider: providerKey,
+            preset: 'custom',
+            startDate: options.startDate,
+            endDate: options.endDate,
+            force: true,
+          });
+          if (result.ok) {
+            startedProviders.push(providerKey);
+          } else {
+            rootLogger.warn(
+              { provider: providerKey, result },
+              'auto update provider cache start skipped',
+            );
+          }
+        }
+        results = await Promise.all(
+          startedProviders.map(async (provider) => {
+            const job = await waitForProviderCacheJob(provider);
+            return {
+              provider,
+              state: job?.state ?? 'unknown',
+              cachedItems: job?.cachedItems ?? 0,
+              ...(job?.error ? { error: job.error } : {}),
+            };
+          }),
+        );
+        succeeded = true;
+        rootLogger.info(
+          {
+            providers: startedProviders,
+            startDate: options.startDate,
+            endDate: options.endDate,
+          },
+          'auto update run done',
+        );
+      } catch (error) {
+        rootLogger.error({ err: error }, 'auto update run failed');
+      }
+      if (succeeded && isMailNotifyEnabled()) {
+        try {
+          await sendAutoUpdateSuccessMail({
+            providers,
+            startDate: options.startDate,
+            endDate: options.endDate,
+            results,
+          });
+          rootLogger.info({ providers }, 'auto update mail notification sent');
+        } catch (error) {
+          rootLogger.error({ err: error }, 'auto update mail notification failed');
         }
       }
-      results = await Promise.all(
-        startedProviders.map(async (provider) => {
-          const job = await waitForProviderCacheJob(provider);
-          return {
-            provider,
-            state: job?.state ?? 'unknown',
-            cachedItems: job?.cachedItems ?? 0,
-            ...(job?.error ? { error: job.error } : {}),
-          };
-        }),
-      );
-      succeeded = true;
-      rootLogger.info(
-        {
-          providers: startedProviders,
-          startDate: options.startDate,
-          endDate: options.endDate,
-        },
-        'auto update run done',
-      );
-    } catch (error) {
-      rootLogger.error({ err: error }, 'auto update run failed');
     } finally {
       autoUpdateRunning = false;
-    }
-    if (succeeded && isMailNotifyEnabled()) {
-      try {
-        await sendAutoUpdateSuccessMail({
-          providers,
-          startDate: options.startDate,
-          endDate: options.endDate,
-          results,
-        });
-      } catch (error) {
-        rootLogger.error({ err: error }, 'auto update mail notification failed');
-      }
     }
   })();
 

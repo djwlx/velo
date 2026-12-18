@@ -176,4 +176,13 @@ server files at `/app`, built frontend in `/app/web`, production dependencies in
 
 ## Email configuration
 
-Administrators can configure the outgoing mail account in Settings → 提供商 → 邮件服务. The configuration is stored in `velo_config` under `mailHost`, `mailPort`, `mailSecure`, `mailUser`, `mailPassword`, `mailFrom`, and `mailFromName`; `mailPassword` is encrypted at rest. The email settings page provides a “测试连接” action using `POST /api/mail/test`, which checks the SMTP host, port, TLS handshake, and 220 greeting (without sending a message or testing credentials). Future features can read the resolved configuration via `getMailConfig()` in `src/modules/mail/config.ts`. 
+Administrators can configure the outgoing mail account in Settings → 提供商 → 邮件服务. The configuration is stored in `velo_config` under `mailHost`, `mailPort`, `mailSecure`, `mailUser`, `mailPassword`, `mailFrom`, and `mailFromName`; `mailPassword` is encrypted at rest. AstrBot is exposed as a standalone SDK in `src/libs/astrbot` (`AstrBotClient`, `HttpClient`, and
+per-domain API classes such as `SystemAPI`, `ConfigProfilesAPI`, `BotsAPI`, `ProvidersAPI`,
+`ChatAPI`, `ImAPI`, `FilesAPI`, `PluginsAPI`, `McpAPI`, `SkillsAPI`, `PersonasAPI`,
+`SessionsAPI`, `ConversationsAPI`, `T2iAPI`, `AgentConfigsAPI`). It covers all 247 operations in
+AstrBot OpenAPI v1, with Velo provider integration kept in `src/modules/astrbot`. It can be configured
+under Settings → 提供商 → AstrBot with `astrbotBaseUrl` and the encrypted `astrbotApiKey` (sent
+as the `X-API-Key` header). `GET /api/astrbot/status` reports connection status, and
+`POST /api/astrbot/test` tests the OpenAPI v1 endpoint without saving.
+
+Mail is sent with `nodemailer`; mail configuration can be read via `getMailConfig()` in `src/modules/mail/config.ts`.

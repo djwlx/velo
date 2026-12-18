@@ -7,6 +7,7 @@ import { fail, success } from '../../utils/response.js';
 import { getAppVersion } from '../../utils/version.js';
 import { deleteConfig, getConfig, setConfig } from './repository.js';
 import { ConfigKey } from './types.js';
+import { validateAstrBotConfigValue } from './astrbot.js';
 import { validateMailConfigValue } from './mail.js';
 import { isConfigKey, isSensitive } from './utils.js';
 
@@ -76,7 +77,8 @@ export const setConfigHandler: Handler = async (c) => {
     if (!isConfigKey(key)) {
       return c.json(fail('invalidConfigKey', ErrorCode.ValidationFailed), 400);
     }
-    const validationError = validateMailConfigValue(key, value);
+    const validationError =
+      validateMailConfigValue(key, value) ?? validateAstrBotConfigValue(key, value);
     if (validationError) {
       return c.json(fail(validationError, ErrorCode.ValidationFailed), 400);
     }

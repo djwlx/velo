@@ -14,9 +14,12 @@ export enum ConfigKey {
   mailPassword = 'mailPassword',
   mailFrom = 'mailFrom',
   mailFromName = 'mailFromName',
+  astrbotBaseUrl = 'astrbotBaseUrl',
+  astrbotApiKey = 'astrbotApiKey',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([
   ConfigKey.cookie115,
   ConfigKey.mailPassword,
+  ConfigKey.astrbotApiKey,
 ]);

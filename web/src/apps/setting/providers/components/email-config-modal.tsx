@@ -1,17 +1,13 @@
 import { useRef, useState } from 'react';
-import { Button, Modal } from '@douyinfe/semi-ui';
+import { Modal } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 
 import { Form, FormInput, FormSwitch } from '@/components/form';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { toast } from '@/lib/toast';
-import {
-  saveConfigValues,
-  testMailConnection,
-} from '@/services/config';
+import { saveConfigValues } from '@/services/config';
 
 import { loadMailConfig } from '../mail-config';
-import styles from './email-config-modal.module.scss';
 
 type MailFormValues = {
   mailHost: string;
@@ -35,37 +31,7 @@ export function EmailConfigModal({
   const { data, refetch } = useRequestQuery(loadMailConfig);
   const values = data?.data.values;
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const formApiRef = useRef<FormApi | null>(null);
-
-  const handleTestConnection = async () => {
-    if (testing) return;
-    const formValues = formApiRef.current?.getValues() as Partial<MailFormValues> | undefined;
-    if (!formValues) return;
-    setTesting(true);
-    try {
-      const result = await testMailConnection({
-        host: String(formValues.mailHost ?? '').trim(),
-        port: String(formValues.mailPort ?? '').trim(),
-        secure: formValues.mailSecure !== false,
-      });
-      if (result.data.connected) {
-        toast.add({
-          type: 'success',
-          title: `SMTP 连接成功，延迟 ${result.data.latencyMs}ms`,
-        });
-      } else {
-        toast.add({
-          type: 'error',
-          title: `SMTP 连接失败：${result.data.error ?? '未知错误'}`,
-        });
-      }
-    } catch {
-      // 请求层已经提示错误。
-    } finally {
-      setTesting(false);
-    }
-  };
 
   const onSubmit = async (formValues: MailFormValues) => {
     setSaving(true);
@@ -98,7 +64,7 @@ export function EmailConfigModal({
       okText="保存"
       cancelText="取消"
       confirmLoading={saving}
-      okButtonProps={{ disabled: !values || saving || testing }}
+      okButtonProps={{ disabled: !values || saving }}
       cancelButtonProps={{ disabled: saving }}
       onOk={() => formApiRef.current?.submitForm()}
       onCancel={() => {
@@ -220,18 +186,6 @@ export function EmailConfigModal({
             },
           ]}
         />
-        <div className={styles.testAction}>
-          <Button
-            htmlType="button"
-            theme="outline"
-            type="tertiary"
-            loading={testing}
-            disabled={!values || saving}
-            onClick={() => void handleTestConnection()}
-          >
-            测试连接
-          </Button>
-        </div>
       </Form>
     </Modal>
   );
