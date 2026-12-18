@@ -186,7 +186,10 @@ as the `X-API-Key` header), and `astrbotRecipient` (the target UMO for automatic
 notification messages). `GET /api/astrbot/status` reports connection status, and
 `POST /api/astrbot/test` tests the OpenAPI v1 endpoint without saving. The auto-update card
 supports both email notifications (`autoUpdateMailNotify`) and AstrBot message notifications
-(`autoUpdateMessageNotify`); when enabled, a message is sent to `astrbotRecipient` after an
-auto-update run completes.
+(`autoUpdateMessageNotify`); when message notifications are enabled, Velo first sends the update
+result summary to `astrbotRecipient`, then picks up to 5 random new images from the run's date
+range, uploads them to AstrBot, and sends them as an image-only message. Pushed image URLs are
+recorded in `autoUpdateMessageSentImages` so later daily pushes avoid duplicates. Download, upload,
+send, and auto-update failures also send failure messages to the recipient when possible.
 
 Mail is sent with `nodemailer`; mail configuration can be read via `getMailConfig()` in `src/modules/mail/config.ts`.

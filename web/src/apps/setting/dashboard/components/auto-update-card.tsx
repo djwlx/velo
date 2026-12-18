@@ -90,7 +90,7 @@ export function AutoUpdateCard({
 
         <p className={styles.hint}>
           开启后会立即缓存当天所选提供方数据，后续每天自动更新并覆盖最近两天的全部时间段；开启邮件通知后，更新完成会发送邮件给管理员，开启消息通知后会通过
-          AstrBot 发送消息给配置的收件人。
+          AstrBot 向配置的收件人发送更新结果和最多 5 张不重复的随机更新图片。
         </p>
 
         <div className={styles.meta}>

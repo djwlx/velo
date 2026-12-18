@@ -8,6 +8,7 @@ export enum ConfigKey {
   picAutoUpdateState = 'picAutoUpdateState',
   autoUpdateMailNotify = 'autoUpdateMailNotify',
   autoUpdateMessageNotify = 'autoUpdateMessageNotify',
+  autoUpdateMessageSentImages = 'autoUpdateMessageSentImages',
   mailHost = 'mailHost',
   mailPort = 'mailPort',
   mailSecure = 'mailSecure',

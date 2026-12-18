@@ -274,10 +274,7 @@ export function getExternalFileCounts(): Array<{
   }));
 }
 
-export function listExternalFileRowsBySeries(
-  source: string,
-  seriesId: string,
-): CachedPicRow[] {
+export function listExternalFileRowsBySeries(source: string, seriesId: string): CachedPicRow[] {
   return db
     .select()
     .from(externalFiles)
@@ -318,9 +315,10 @@ export function getExternalFileById(id: number): CachedPicRow | undefined {
     .get();
 }
 
-export function trashExternalFileFolders(
-  folders: Array<{ provider: string; seriesId: string }>,
-): { trashedImages: number; trashedFolders: number } {
+export function trashExternalFileFolders(folders: Array<{ provider: string; seriesId: string }>): {
+  trashedImages: number;
+  trashedFolders: number;
+} {
   const now = new Date();
   let trashedImages = 0;
   let trashedFolders = 0;
@@ -345,6 +343,27 @@ export function trashExternalFileFolders(
     }
   });
   return { trashedImages, trashedFolders };
+}
+
+export function listExternalFileRowsByDateRange(
+  providerKeys: readonly string[],
+  startDate: string,
+  endDate: string,
+): CachedPicRow[] {
+  if (!providerKeys.length) return [];
+  return db
+    .select()
+    .from(externalFiles)
+    .where(
+      and(
+        isNull(externalFiles.deletedAt),
+        inArray(externalFiles.source, [...providerKeys]),
+        sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') >= ${startDate}`,
+        sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') <= ${endDate}`,
+      ),
+    )
+    .orderBy(externalFiles.source, externalFiles.seriesId, externalFiles.position, externalFiles.id)
+    .all();
 }
 
 export function hasExternalFilesForDate(source: string, date: string): boolean {

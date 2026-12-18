@@ -2,12 +2,15 @@ import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
-import { sendAutoUpdateSuccessMessage } from '../../astrbot/services/notifications.js';
 import { getConfigValue, setConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
 import { sendAutoUpdateSuccessMail } from '../../mail/notifications.js';
 import { addDays, todayDateString } from '../cache-dates.js';
 import { findPicProvider, picProviders } from '../providers/index.js';
+import {
+  sendAutoUpdateFailureMessage,
+  sendAutoUpdateMessageNotification,
+} from './auto-update-message.js';
 import { startProviderCache, waitForProviderCacheJob } from './cache.js';
 
 export type AutoUpdateStatus = {
@@ -219,6 +222,14 @@ function startAutoUpdateRun(options: {
         );
       } catch (error) {
         rootLogger.error({ err: error }, 'auto update run failed');
+        if (isMessageNotifyEnabled()) {
+          try {
+            await sendAutoUpdateFailureMessage(error);
+            rootLogger.info({ providers }, 'auto update failure message notification sent');
+          } catch (sendError) {
+            rootLogger.error({ err: sendError }, 'auto update failure message notification failed');
+          }
+        }
       }
       const notification = {
         providers,
@@ -236,7 +247,7 @@ function startAutoUpdateRun(options: {
       }
       if (succeeded && isMessageNotifyEnabled()) {
         try {
-          await sendAutoUpdateSuccessMessage(notification);
+          await sendAutoUpdateMessageNotification(notification);
           rootLogger.info({ providers }, 'auto update message notification sent');
         } catch (error) {
           rootLogger.error({ err: error }, 'auto update message notification failed');
