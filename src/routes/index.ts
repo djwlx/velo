@@ -5,6 +5,7 @@ import { authRoute } from '../modules/auth/route.js';
 import { configRoute } from '../modules/config/route.js';
 import { filesRoute } from '../modules/files/route.js';
 import { integrationRoute } from '../modules/integration/route.js';
+import { mailRoute } from '../modules/mail/route.js';
 import { pan115Route } from '../modules/pan115/route.js';
 
 export const api = new Hono();
@@ -14,3 +15,4 @@ api.route('/115', pan115Route);
 api.route('/config', configRoute);
 api.route('/files', filesRoute);
 api.route('/integration', integrationRoute);
+api.route('/mail', mailRoute);

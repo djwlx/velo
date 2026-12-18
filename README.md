@@ -126,6 +126,12 @@ file when one exists, falling back to the remote URL.
 folders (`{ folders: [{ provider, seriesId }] }`), and
 `GET /api/integration/gallery/download/status` returns job progress.
 
+`GET /api/integration/pic/auto-update` returns auto-update settings, selected providers, last/next
+run times, and running state. `PUT /api/integration/pic/auto-update` updates `enabled` and/or
+`providers`; enabling triggers today's cache immediately. `POST /api/integration/pic/auto-update/run`
+runs the selected providers now. The scheduler runs daily at 04:00 local time, re-caching the
+previous two days plus today so newly published content is picked up regardless of publish time.
+
 `POST /api/integration/pic/cache/cleanup` clears cached external files. Body `{ "mode": "all" }`
 deletes every record and local file; `{ "mode": "keepRecentDays", "days": 7 }` keeps the latest
 N calendar days, trims covered date ranges, and removes older local files. An optional
@@ -167,3 +173,7 @@ The Docker image builds the frontend and keeps the same layout as the repository
 server files at `/app`, built frontend in `/app/web`, production dependencies in
 `/app/node_modules`, and `/app/data` as a volume. The server runs
 `bun src/bootstrap.ts` directly without a separate build step.
+
+## Email configuration
+
+Administrators can configure the outgoing mail account in Settings → 提供商 → 邮件服务. The configuration is stored in `velo_config` under `mailHost`, `mailPort`, `mailSecure`, `mailUser`, `mailPassword`, `mailFrom`, and `mailFromName`; `mailPassword` is encrypted at rest. The email settings page provides a “测试连接” action using `POST /api/mail/test`, which checks the SMTP host, port, TLS handshake, and 220 greeting (without sending a message or testing credentials). Future features can read the resolved configuration via `getMailConfig()` in `src/modules/mail/config.ts`. 

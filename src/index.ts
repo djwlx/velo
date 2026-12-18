@@ -1,4 +1,7 @@
 import { app } from './app.js';
+import { startAutoUpdateScheduler } from './modules/integration/services/auto-update.js';
+
+startAutoUpdateScheduler();
 
 const server = Bun.serve({
   fetch: app.fetch,

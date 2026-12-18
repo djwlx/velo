@@ -16,7 +16,10 @@ export function ProviderTable({
   loading,
   cacheStats,
   togglingProvider,
+  autoUpdateProviders,
+  togglingAutoUpdateProvider,
   onToggle,
+  onToggleAutoUpdate,
   onPreview,
   onCache,
   onCleanup,
@@ -25,7 +28,10 @@ export function ProviderTable({
   loading: boolean;
   cacheStats: Record<string, PicProviderCacheStats>;
   togglingProvider: string | null;
+  autoUpdateProviders: string[];
+  togglingAutoUpdateProvider: string | null;
   onToggle: (provider: PicProviderRow, enabled: boolean) => void;
+  onToggleAutoUpdate: (provider: PicProviderRow, enabled: boolean) => void;
   onPreview: (provider: PicProviderRow) => void;
   onCache: (provider: PicProviderRow) => void;
   onCleanup: (provider: PicProviderRow) => void;
@@ -75,6 +81,27 @@ export function ProviderTable({
           onChange={(checked) => onToggle(item, checked)}
         />
       ),
+    },
+    {
+      key: 'autoUpdate',
+      title: '自动更新',
+      width: 110,
+      render: (_value, item) => {
+        const autoUpdateEnabled = autoUpdateProviders.includes(item.provider);
+        return (
+          <Switch
+            checked={autoUpdateEnabled}
+            loading={togglingAutoUpdateProvider === item.provider}
+            disabled={
+              loading ||
+              (togglingAutoUpdateProvider !== null &&
+                togglingAutoUpdateProvider !== item.provider)
+            }
+            aria-label={`${autoUpdateEnabled ? '关闭' : '开启'} ${item.providerName} 自动更新`}
+            onChange={(checked) => onToggleAutoUpdate(item, checked)}
+          />
+        );
+      },
     },
     {
       key: 'cachedCount',

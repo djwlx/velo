@@ -6,7 +6,21 @@ export interface AppVersion {
 
 export const getVersion = () => request<AppVersion>('/config/version');
 
-export type ConfigValueKey = 'cookie115' | 'proxy115' | 'disabledPicProviders';
+export type ConfigValueKey =
+  | 'cookie115'
+  | 'proxy115'
+  | 'disabledPicProviders'
+  | 'autoUpdatePicEnabled'
+  | 'autoUpdatePicProviders'
+  | 'picAutoUpdateState'
+  | 'autoUpdateMailNotify'
+  | 'mailHost'
+  | 'mailPort'
+  | 'mailSecure'
+  | 'mailUser'
+  | 'mailPassword'
+  | 'mailFrom'
+  | 'mailFromName';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 
@@ -23,4 +37,22 @@ export const saveConfigValues = (values: Partial<ConfigValues>) =>
   request<{ values: Partial<ConfigValues> }>('/config', {
     method: 'POST',
     body: JSON.stringify({ values }),
+  });
+
+export interface MailConnectionTestResult {
+  connected: boolean;
+  latencyMs: number;
+  greeting?: string;
+  error?: string;
+}
+
+export const testMailConnection = (payload: {
+  host: string;
+  port: string;
+  secure: boolean;
+}) =>
+  request<MailConnectionTestResult>('/mail/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   });

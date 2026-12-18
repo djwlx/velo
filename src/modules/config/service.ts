@@ -7,6 +7,7 @@ import { fail, success } from '../../utils/response.js';
 import { getAppVersion } from '../../utils/version.js';
 import { deleteConfig, getConfig, setConfig } from './repository.js';
 import { ConfigKey } from './types.js';
+import { validateMailConfigValue } from './mail.js';
 import { isConfigKey, isSensitive } from './utils.js';
 
 export function getConfigValue(key: ConfigKey): string | undefined {
@@ -74,6 +75,10 @@ export const setConfigHandler: Handler = async (c) => {
   for (const [key, value] of Object.entries(parsed.data.values)) {
     if (!isConfigKey(key)) {
       return c.json(fail('invalidConfigKey', ErrorCode.ValidationFailed), 400);
+    }
+    const validationError = validateMailConfigValue(key, value);
+    if (validationError) {
+      return c.json(fail(validationError, ErrorCode.ValidationFailed), 400);
     }
     updates.push([key, value]);
   }

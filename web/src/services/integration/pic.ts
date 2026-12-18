@@ -3,6 +3,8 @@ import { request } from '@/utils/request';
 import type {
   PicCacheCleanupMode,
   PicCacheCleanupResult,
+  PicAutoUpdateRunResult,
+  PicAutoUpdateStatus,
   PicCacheJob,
   PicCachePreset,
   PicProviderCacheStats,
@@ -49,4 +51,25 @@ export const cleanupPicCache = (payload: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  });
+
+export const getPicAutoUpdateStatus = (options: { signal?: AbortSignal } = {}) =>
+  request<PicAutoUpdateStatus>('/integration/pic/auto-update', {
+    toast: false,
+    signal: options.signal,
+  });
+
+export const updatePicAutoUpdateConfig = (payload: {
+  enabled?: boolean;
+  providers?: string[];
+}) =>
+  request<PicAutoUpdateStatus>('/integration/pic/auto-update', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+export const runPicAutoUpdate = () =>
+  request<PicAutoUpdateRunResult>('/integration/pic/auto-update/run', {
+    method: 'POST',
   });

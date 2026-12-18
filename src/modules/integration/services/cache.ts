@@ -171,11 +171,16 @@ async function fetchDayWithRetry(
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
-async function runCacheJob(provider: PicProvider, job: CacheJobProgress): Promise<void> {
+async function runCacheJob(
+  provider: PicProvider,
+  job: CacheJobProgress,
+  force = false,
+): Promise<void> {
   for (let offset = 0; offset < job.totalDays; offset += 1) {
     const date = addDays(job.endDate, -offset);
     job.currentDate = date;
     if (
+      force ||
       !isCacheDayCovered(provider.key, date) ||
       !hasExternalFilesForDate(provider.key, date)
     ) {
@@ -203,6 +208,7 @@ export function startProviderCache(input: {
   preset?: string;
   startDate?: string;
   endDate?: string;
+  force?: boolean;
 }): StartProviderCacheResult {
   const rawProvider = input.provider?.trim();
   if (!rawProvider) {
@@ -286,7 +292,7 @@ export function startProviderCache(input: {
 
   void runExclusive(async () => {
     try {
-      await runCacheJob(provider, job);
+      await runCacheJob(provider, job, Boolean(input.force));
       job.state = 'done';
       job.finishedAt = Date.now();
       rootLogger.info(
@@ -311,4 +317,14 @@ export function startProviderCache(input: {
   }, cacheLockKey(provider.key));
 
   return { ok: true, job: { ...job } };
+}
+
+export async function waitForProviderCacheJob(
+  providerKey: string,
+): Promise<CacheJobProgress | null> {
+  while (true) {
+    const job = cacheJobs.get(providerKey);
+    if (!job || job.state !== 'running') return job ? { ...job } : null;
+    await sleep(500);
+  }
 }

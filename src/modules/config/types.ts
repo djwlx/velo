@@ -3,6 +3,20 @@ export enum ConfigKey {
   proxy115 = 'proxy115',
   disabledPicProviders = 'disabledPicProviders',
   picCacheRanges = 'picCacheRanges',
+  autoUpdatePicEnabled = 'autoUpdatePicEnabled',
+  autoUpdatePicProviders = 'autoUpdatePicProviders',
+  picAutoUpdateState = 'picAutoUpdateState',
+  autoUpdateMailNotify = 'autoUpdateMailNotify',
+  mailHost = 'mailHost',
+  mailPort = 'mailPort',
+  mailSecure = 'mailSecure',
+  mailUser = 'mailUser',
+  mailPassword = 'mailPassword',
+  mailFrom = 'mailFrom',
+  mailFromName = 'mailFromName',
 }
 
-export const sensitiveConfigKeys = new Set<ConfigKey>([ConfigKey.cookie115]);
+export const sensitiveConfigKeys = new Set<ConfigKey>([
+  ConfigKey.cookie115,
+  ConfigKey.mailPassword,
+]);

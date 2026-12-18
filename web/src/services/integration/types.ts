@@ -140,3 +140,20 @@ export interface ExternalGalleryTrashResult {
   trashedImages: number;
   trashedFolders: number;
 }
+
+export interface PicAutoUpdateStatus {
+  enabled: boolean;
+  mailNotify: boolean;
+  providers: string[];
+  lastRunAt: number | null;
+  nextRunAt: number | null;
+  running: boolean;
+}
+
+export interface PicAutoUpdateRunResult {
+  providers: string[];
+  startDate: string;
+  endDate: string;
+  lastRunAt: number;
+  nextRunAt: number | null;
+}

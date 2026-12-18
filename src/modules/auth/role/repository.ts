@@ -139,3 +139,14 @@ export const isLastActiveAdmin = (userId: number): boolean => {
     .all();
   return activeAdmins.length === 1 && activeAdmins[0].userId === userId;
 };
+
+export const listActiveAdminEmails = (): string[] =>
+  db
+    .select({ email: users.email })
+    .from(userRoles)
+    .innerJoin(roles, eq(roles.id, userRoles.roleId))
+    .innerJoin(users, eq(users.id, userRoles.userId))
+    .where(and(eq(roles.code, ADMIN_ROLE), eq(users.status, 'active')))
+    .groupBy(users.id)
+    .all()
+    .map(({ email }) => email);

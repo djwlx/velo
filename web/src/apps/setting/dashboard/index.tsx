@@ -8,10 +8,12 @@ import { toast } from '@/lib/toast';
 import type { PicProviderRow } from '@/services/integration';
 import { clearPics, clearVideos, get115CacheStats } from '@/services/pan115';
 
+import { AutoUpdateCard } from './components/auto-update-card';
 import { CacheCleanupCard } from './components/cache-cleanup-card';
 import { CacheCleanupModal } from './components/cache-cleanup-modal';
 import { ProviderCacheDialog } from './components/provider-cache-dialog';
 import { ProviderTable } from './components/provider-table';
+import { usePicAutoUpdate } from './hooks/usePicAutoUpdate';
 import { usePicCacheStats } from './hooks/usePicCacheStats';
 import { usePicProviders } from './hooks/usePicProviders';
 import styles from './index.module.scss';
@@ -32,6 +34,10 @@ function AdminDashboardPage() {
   const [cacheTarget, setCacheTarget] = useState<PicProviderRow | null>(null);
   const [cacheDialogKey, setCacheDialogKey] = useState(0);
   const [cleanupProvider, setCleanupProvider] = useState<PicProviderRow | null>(null);
+  const [togglingAutoUpdate, setTogglingAutoUpdate] = useState(false);
+  const [togglingMailNotify, setTogglingMailNotify] = useState(false);
+  const [startingAutoUpdate, setStartingAutoUpdate] = useState(false);
+  const [togglingAutoProvider, setTogglingAutoProvider] = useState<string | null>(null);
 
   const {
     providers,
@@ -41,6 +47,11 @@ function AdminDashboardPage() {
     toggleProvider,
   } = usePicProviders();
   const { cacheStats, refreshCacheStats, updateProviderJob } = usePicCacheStats();
+  const {
+    status: autoUpdateStatus,
+    updateConfig: updateAutoUpdateConfig,
+    runNow: runAutoUpdateNow,
+  } = usePicAutoUpdate();
 
   const openClear = (target: ClearTarget) => {
     setClearTarget(target);
@@ -74,6 +85,75 @@ function AdminDashboardPage() {
   const openCacheModal = (provider: PicProviderRow) => {
     setCacheTarget(provider);
     setCacheDialogKey((value) => value + 1);
+  };
+
+  const handleToggleAutoUpdate = async (enabled: boolean) => {
+    if (togglingAutoUpdate) return;
+    setTogglingAutoUpdate(true);
+    try {
+      await updateAutoUpdateConfig({ enabled });
+      toast.add({
+        type: 'success',
+        title: enabled ? '已开启自动更新' : '已关闭自动更新',
+      });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setTogglingAutoUpdate(false);
+    }
+  };
+
+  const handleToggleMailNotify = async (enabled: boolean) => {
+    if (togglingMailNotify) return;
+    setTogglingMailNotify(true);
+    try {
+      await updateAutoUpdateConfig({ mailNotify: enabled });
+      toast.add({
+        type: 'success',
+        title: enabled ? '已开启自动更新邮件通知' : '已关闭自动更新邮件通知',
+      });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setTogglingMailNotify(false);
+    }
+  };
+
+  const handleRunAutoUpdate = async () => {
+    if (startingAutoUpdate) return;
+    setStartingAutoUpdate(true);
+    try {
+      await runAutoUpdateNow();
+      toast.add({ type: 'success', title: '已开始执行自动更新' });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setStartingAutoUpdate(false);
+    }
+  };
+
+  const handleToggleAutoUpdateProvider = async (
+    provider: PicProviderRow,
+    enabled: boolean
+  ) => {
+    if (togglingAutoProvider) return;
+    const next = new Set(autoUpdateStatus?.providers ?? []);
+    if (enabled) next.add(provider.provider);
+    else next.delete(provider.provider);
+    setTogglingAutoProvider(provider.provider);
+    try {
+      await updateAutoUpdateConfig({ providers: [...next] });
+      toast.add({
+        type: 'success',
+        title: enabled
+          ? `已开启 ${provider.providerName} 自动更新`
+          : `已关闭 ${provider.providerName} 自动更新`,
+      });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setTogglingAutoProvider(null);
+    }
   };
 
   const dashboard = [
@@ -115,6 +195,18 @@ function AdminDashboardPage() {
         </Modal>
       </Card>
 
+      <div className={styles.autoUpdateCard}>
+        <AutoUpdateCard
+          status={autoUpdateStatus}
+          toggling={togglingAutoUpdate}
+          togglingMailNotify={togglingMailNotify}
+          starting={startingAutoUpdate}
+          onToggleEnabled={(enabled) => void handleToggleAutoUpdate(enabled)}
+          onToggleMailNotify={(enabled) => void handleToggleMailNotify(enabled)}
+          onRunNow={() => void handleRunAutoUpdate()}
+        />
+      </div>
+
       <div className={styles.cacheCleanupCard}>
         <CacheCleanupCard
           totalCached={totalCached}
@@ -146,7 +238,12 @@ function AdminDashboardPage() {
           loading={providersLoading}
           cacheStats={cacheStats}
           togglingProvider={togglingProvider}
+          autoUpdateProviders={autoUpdateStatus?.providers ?? []}
+          togglingAutoUpdateProvider={togglingAutoProvider}
           onToggle={(provider, enabled) => void toggleProvider(provider, enabled)}
+          onToggleAutoUpdate={(provider, enabled) =>
+            void handleToggleAutoUpdateProvider(provider, enabled)
+          }
           onPreview={previewProvider}
           onCache={openCacheModal}
           onCleanup={setCleanupProvider}

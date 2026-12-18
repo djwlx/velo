@@ -3,6 +3,11 @@ import { Hono } from 'hono';
 
 import { rootLogger } from '../../../libs/logger.js';
 import { fail, success } from '../../../utils/response.js';
+import {
+  getAutoUpdateStatus,
+  runAutoUpdateNow,
+  updateAutoUpdateConfig,
+} from '../services/auto-update.js';
 import { listProviderCacheStats, startProviderCache } from '../services/cache.js';
 import { cleanupPicCache } from '../services/cache-cleanup.js';
 import { getGalleryFileById } from '../services/gallery.js';
@@ -32,6 +37,47 @@ picRoute.get('/providers/list', (c) => {
 picRoute.get('/cache/stats', (c) => {
   c.header('Cache-Control', 'no-store');
   return c.json(success(listProviderCacheStats()));
+});
+
+picRoute.get('/auto-update', (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(success(getAutoUpdateStatus()));
+});
+
+picRoute.put('/auto-update', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const record = body as Record<string, unknown>;
+  if (record.enabled !== undefined && typeof record.enabled !== 'boolean') {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  if (record.mailNotify !== undefined && typeof record.mailNotify !== 'boolean') {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  if (record.providers !== undefined && !Array.isArray(record.providers)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const result = updateAutoUpdateConfig({
+    ...(record.enabled !== undefined ? { enabled: record.enabled as boolean } : {}),
+    ...(record.mailNotify !== undefined ? { mailNotify: record.mailNotify as boolean } : {}),
+    ...(record.providers !== undefined ? { providers: record.providers as string[] } : {}),
+  });
+  if (!result.ok) {
+    return c.json(fail(result.message, result.code), result.status);
+  }
+  return c.json(success(result.status));
+});
+
+picRoute.post('/auto-update/run', (c) => {
+  c.header('Cache-Control', 'no-store');
+  const result = runAutoUpdateNow();
+  if (!result.ok) {
+    return c.json(fail(result.message, result.code), result.status);
+  }
+  return c.json(success(result.data));
 });
 
 picRoute.post('/cache/cleanup', async (c) => {
