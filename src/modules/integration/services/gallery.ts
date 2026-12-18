@@ -1,9 +1,16 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm';
-
-import { db } from '../../libs/db/index.js';
-import { externalFiles } from './schema.js';
-import type { CachedPicRow } from './repository.js';
-import type { PicCategory } from './types.js';
+import { getExternalFileById } from '../repositories/external-files.js';
+import type { CachedPicRow } from '../repositories/external-files.js';
+import {
+  getGalleryDateCount,
+  getGalleryDateSummaryRows,
+  getGalleryFolderCountForDate,
+  listGalleryFolderSummaryRowsByDate,
+  listGalleryImageRowsByDate,
+  listGalleryPreviewRowsByDate,
+  listGalleryRowsBySeries,
+} from '../repositories/gallery.js';
+import type { GalleryFolderSummaryRow } from '../repositories/gallery.js';
+import type { PicCategory } from '../types.js';
 
 export type GalleryImage = {
   id: number;
@@ -54,13 +61,18 @@ export type GalleryDateImagesPage = {
   pageSize: number;
 };
 
+export type GalleryFoldersPage = {
+  date: string;
+  items: GalleryFolder[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export type GalleryFolderDetail = {
   folder: GalleryFolder;
   images: GalleryImage[];
 };
-
-const imageWhere = eq(externalFiles.mediaType, 'image');
-const dateExpression = sql<string>`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch')`;
 
 function categoryOf(value: number | null): PicCategory {
   return value === 2 ? 2 : 1;
@@ -138,49 +150,31 @@ function groupFolders(rows: CachedPicRow[], date: string): GalleryFolder[] {
   }));
 }
 
-function rowsForDate(date: string): CachedPicRow[] {
-  return db
-    .select()
-    .from(externalFiles)
-    .where(and(imageWhere, sql`${dateExpression} = ${date}`))
-    .orderBy(
-      externalFiles.source,
-      externalFiles.seriesId,
-      externalFiles.position,
-      externalFiles.id,
-    )
-    .all();
+function folderSummaryToGalleryFolder(
+  row: GalleryFolderSummaryRow,
+  date: string,
+): GalleryFolder {
+  return {
+    provider: row.source,
+    providerName: row.sourceName,
+    category: categoryOf(row.category),
+    seriesId: row.seriesId,
+    title: row.title,
+    pageUrl: row.seriesUrl,
+    date,
+    imageCount: row.imageCount,
+    coverImageId: row.coverImageId,
+  };
 }
 
 export function listGalleryDates(page: number, pageSize: number): GalleryDatesPage {
-  const total =
-    db
-      .select({ value: sql<number>`count(distinct ${dateExpression})` })
-      .from(externalFiles)
-      .where(imageWhere)
-      .get()?.value ?? 0;
-
-  const dateRows = db
-    .select({
-      date: dateExpression,
-      imageCount: count(),
-      seriesCount: sql<number>`count(distinct ${externalFiles.source} || ':' || coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id}))`,
-    })
-    .from(externalFiles)
-    .where(imageWhere)
-    .groupBy(dateExpression)
-    .orderBy(desc(dateExpression))
-    .limit(pageSize)
-    .offset((page - 1) * pageSize)
-    .all();
-
+  const total = getGalleryDateCount();
+  const dateRows = getGalleryDateSummaryRows(page, pageSize);
   const items: GalleryDateGroup[] = dateRows.map((row) => {
-    const rows = rowsForDate(row.date);
-    const folders = groupFolders(rows, row.date);
-    const previewImages = [...rows]
-      .sort((a, b) => b.id - a.id)
-      .slice(0, 12)
-      .map(rowToImage);
+    const folders = listGalleryFolderSummaryRowsByDate(row.date, 1, 12).map((folder) =>
+      folderSummaryToGalleryFolder(folder, row.date),
+    );
+    const previewImages = listGalleryPreviewRowsByDate(row.date, 12).map(rowToImage);
     return {
       date: row.date,
       imageCount: row.imageCount,
@@ -189,8 +183,23 @@ export function listGalleryDates(page: number, pageSize: number): GalleryDatesPa
       previewImages,
     };
   });
-
   return { items, total, page, pageSize };
+}
+
+export function listGalleryFoldersByDate(
+  date: string,
+  page: number,
+  pageSize: number,
+): GalleryFoldersPage {
+  const total = getGalleryFolderCountForDate(date);
+  const rows = listGalleryFolderSummaryRowsByDate(date, page, pageSize);
+  return {
+    date,
+    items: rows.map((row) => folderSummaryToGalleryFolder(row, date)),
+    total,
+    page,
+    pageSize,
+  };
 }
 
 export function listGalleryImagesByDate(
@@ -198,17 +207,7 @@ export function listGalleryImagesByDate(
   page: number,
   pageSize: number,
 ): GalleryDateImagesPage {
-  const where = and(imageWhere, sql`${dateExpression} = ${date}`);
-  const total = db.select({ value: count() }).from(externalFiles).where(where).get()?.value ?? 0;
-  const rows = db
-    .select()
-    .from(externalFiles)
-    .where(where)
-    .orderBy(desc(externalFiles.id))
-    .limit(pageSize)
-    .offset((page - 1) * pageSize)
-    .all();
-
+  const { rows, total } = listGalleryImageRowsByDate(date, page, pageSize);
   return {
     date,
     items: rows.map(rowToImage),
@@ -222,18 +221,7 @@ export function getGalleryFolder(
   provider: string,
   seriesId: string,
 ): GalleryFolderDetail | null {
-  const rows = db
-    .select()
-    .from(externalFiles)
-    .where(
-      and(
-        imageWhere,
-        eq(externalFiles.source, provider),
-        eq(externalFiles.seriesId, seriesId),
-      ),
-    )
-    .orderBy(externalFiles.position, externalFiles.id)
-    .all();
+  const rows = listGalleryRowsBySeries(provider, seriesId);
   if (!rows.length) return null;
   const date = rowDate(rows[0] as CachedPicRow);
   const folder = groupFolders(rows, date)[0];
@@ -242,5 +230,5 @@ export function getGalleryFolder(
 }
 
 export function getGalleryFileById(id: number): CachedPicRow | undefined {
-  return db.select().from(externalFiles).where(eq(externalFiles.id, id)).get();
+  return getExternalFileById(id);
 }

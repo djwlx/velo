@@ -1,0 +1,83 @@
+import { ACCESS_TOKEN_KEY, API_BASE_URL, request } from '@/utils/request';
+
+import type {
+  ExternalGalleryDateImagesPage,
+  ExternalGalleryDatesPage,
+  ExternalGalleryFolderDetail,
+  ExternalGalleryFoldersPage,
+  ExternalLocalDownloadJob,
+} from './types';
+
+export const getExternalGallery = (
+  options: { page?: number; pageSize?: number; signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams();
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  const query = params.toString();
+  return request<ExternalGalleryDatesPage>(
+    `/integration/gallery${query ? `?${query}` : ''}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const getExternalGalleryDate = (
+  date: string,
+  options: { page?: number; pageSize?: number; signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ date });
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  return request<ExternalGalleryDateImagesPage>(
+    `/integration/gallery/date?${params.toString()}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const getExternalGalleryFolders = (
+  date: string,
+  options: { page?: number; pageSize?: number; signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ date });
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  return request<ExternalGalleryFoldersPage>(
+    `/integration/gallery/folders?${params.toString()}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const getExternalGalleryFolder = (
+  provider: string,
+  seriesId: string,
+  options: { signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ provider, seriesId });
+  return request<ExternalGalleryFolderDetail>(
+    `/integration/gallery/folder?${params.toString()}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const getExternalGalleryImageUrl = (fileId: number): string => {
+  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+  const query = token ? `?token=${encodeURIComponent(token)}` : '';
+  return `${API_BASE_URL}/integration/pic/file/${fileId}/image${query}`;
+};
+
+export const startExternalGalleryDownload = (
+  folders: Array<{ provider: string; seriesId: string }>
+) =>
+  request<ExternalLocalDownloadJob>('/integration/gallery/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folders }),
+  });
+
+export const getExternalGalleryDownloadStatus = (
+  options: { signal?: AbortSignal } = {}
+) =>
+  request<ExternalLocalDownloadJob | null>('/integration/gallery/download/status', {
+    toast: false,
+    signal: options.signal,
+  });

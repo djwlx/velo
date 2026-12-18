@@ -1,0 +1,29 @@
+.modalLoading {
+  display: grid;
+  place-items: center;
+  min-block-size: 240px;
+  color: var(--semi-color-text-2);
+}
+
+.modalContent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-block-size: 70dvh;
+  overflow-y: auto;
+}
+
+.modalMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+}
+
+.emptyHint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--semi-color-text-3);
+}

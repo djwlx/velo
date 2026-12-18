@@ -1,4 +1,4 @@
-import { Card } from '@douyinfe/semi-ui';
+import { Card, Typography } from '@douyinfe/semi-ui';
 import { Link } from 'wouter';
 
 import styles from './index.module.scss';
@@ -24,8 +24,21 @@ export function AppCard(props: AppCardProps) {
         <div className={styles.body}>
           <div className={clsx(styles.icon, styles[tone])}>{props.icon}</div>
           <div className={styles.text}>
-            <h3>{props.title}</h3>
-            <p>{props.description}</p>
+            <Typography.Text
+              strong
+              ellipsis={{ showTooltip: true }}
+              className={styles.title}
+            >
+              {props.title}
+            </Typography.Text>
+            <Typography.Text
+              type="secondary"
+              size="small"
+              ellipsis={{ showTooltip: true }}
+              className={styles.description}
+            >
+              {props.description}
+            </Typography.Text>
           </div>
           <IconArrowRight className={styles.arrow} aria-hidden="true" />
         </div>

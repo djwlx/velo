@@ -42,6 +42,7 @@ export const zhCN = {
   invalidProvider: 'provider 参数无效或与 category 不匹配',
   invalidPagination: 'page 或 pageSize 参数无效',
   providerCacheRunning: '该提供方的缓存任务正在运行',
+  localDownloadRunning: '本地缓存任务正在运行',
   cacheDateRangeInvalid: '缓存日期范围无效',
   galleryFolderNotFound: '图库文件夹不存在',
   fetchExternalFileFailed: '获取外部文件失败',

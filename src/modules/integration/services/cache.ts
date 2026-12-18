@@ -1,8 +1,8 @@
 import { ErrorCode } from '@velo/shared';
 
-import type { MessageKey } from '../../i18n/index.js';
-import { isRunning, runExclusive } from '../../libs/async-lock.js';
-import { rootLogger } from '../../libs/logger.js';
+import type { MessageKey } from '../../../i18n/index.js';
+import { isRunning, runExclusive } from '../../../libs/async-lock.js';
+import { rootLogger } from '../../../libs/logger.js';
 import {
   addDays,
   addMonths,
@@ -10,16 +10,19 @@ import {
   diffDaysInclusive,
   isValidDateString,
   todayDateString,
-} from './cache-dates.js';
-import { findPicProvider, picProviders } from './providers/index.js';
+} from '../cache-dates.js';
+import { findPicProvider, picProviders } from '../providers/index.js';
 import {
   addCacheCoveredDay,
-  getExternalFileCounts,
   isCacheDayCovered,
   listAllCacheRanges,
+} from '../repositories/cache-ranges.js';
+import {
+  getExternalFileCounts,
+  hasExternalFilesForDate,
   savePicSeries,
-} from './repository.js';
-import type { PicItem, PicProvider } from './types.js';
+} from '../repositories/external-files.js';
+import type { PicItem, PicProvider } from '../types.js';
 
 export type CachePreset = 'custom' | 'previousWeek' | 'previousThreeMonths';
 
@@ -79,6 +82,9 @@ export function getCacheJob(providerKey: string): CacheJobProgress | null {
 }
 
 function providerRanges(providerKey: string): ProviderCacheRange[] {
+  const cachedCount =
+    getExternalFileCounts().find((row) => row.source === providerKey)?.cachedCount ?? 0;
+  if (cachedCount === 0) return [];
   return listAllCacheRanges()
     .filter((row) => row.source === providerKey)
     .map((row) => ({ startDate: row.startDate, endDate: row.endDate }));
@@ -169,7 +175,10 @@ async function runCacheJob(provider: PicProvider, job: CacheJobProgress): Promis
   for (let offset = 0; offset < job.totalDays; offset += 1) {
     const date = addDays(job.endDate, -offset);
     job.currentDate = date;
-    if (!isCacheDayCovered(provider.key, date)) {
+    if (
+      !isCacheDayCovered(provider.key, date) ||
+      !hasExternalFilesForDate(provider.key, date)
+    ) {
       const pics = await fetchDayWithRetry(provider, date);
       for (const pic of pics) {
         const item: PicItem = {

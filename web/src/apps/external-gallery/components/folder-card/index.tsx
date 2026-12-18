@@ -1,0 +1,54 @@
+import { Checkbox, Tag } from '@douyinfe/semi-ui';
+import { clsx } from 'clsx';
+
+import { getExternalGalleryImageUrl } from '@/services/integration';
+import type { ExternalGalleryFolder } from '@/services/integration';
+
+import styles from './index.module.scss';
+
+export function FolderCard({
+  folder,
+  selected,
+  onToggle,
+  onOpen,
+}: {
+  folder: ExternalGalleryFolder;
+  selected: boolean;
+  onToggle: (folder: ExternalGalleryFolder) => void;
+  onOpen: (folder: ExternalGalleryFolder) => void;
+}) {
+  return (
+    <article className={clsx(styles.folderCard, selected && styles.folderCardSelected)}>
+      <button
+        type="button"
+        className={styles.folderOpen}
+        aria-label={`打开文件夹 ${folder.title || folder.seriesId}`}
+        onClick={() => onOpen(folder)}
+      >
+        <div className={styles.folderCover}>
+          <img
+            src={getExternalGalleryImageUrl(folder.coverImageId)}
+            alt=""
+            loading="lazy"
+            className={styles.folderCoverImage}
+          />
+          <span className={styles.folderCount}>{folder.imageCount} 张</span>
+        </div>
+        <div className={styles.folderInfo}>
+          <span className={styles.folderTitle}>{folder.title || folder.seriesId}</span>
+          <div className={styles.folderMeta}>
+            <Tag size="small">{folder.providerName}</Tag>
+            <span className={styles.folderSeries}>{folder.seriesId}</span>
+          </div>
+        </div>
+      </button>
+      <div className={styles.folderSelect}>
+        <Checkbox
+          checked={selected}
+          aria-label={`选择合集 ${folder.title || folder.seriesId}`}
+          onChange={() => onToggle(folder)}
+        />
+      </div>
+    </article>
+  );
+}

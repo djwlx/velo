@@ -37,6 +37,9 @@ export type PicItem = ProviderPic & {
   provider: string;
   providerName: string;
   category: PicCategory;
+  fileId?: number;
+  localPath?: string;
+  downloadStatus?: string;
 };
 
 export type PicProvider = {

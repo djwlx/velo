@@ -1,0 +1,173 @@
+import { ErrorCode } from '@velo/shared';
+import { Hono } from 'hono';
+
+import { rootLogger } from '../../../libs/logger.js';
+import { fail, success } from '../../../utils/response.js';
+import { listProviderCacheStats, startProviderCache } from '../services/cache.js';
+import { cleanupPicCache } from '../services/cache-cleanup.js';
+import { getGalleryFileById } from '../services/gallery.js';
+import { fetchProviderImageBySource } from '../services/image.js';
+import { readLocalImage } from '../services/local-files.js';
+import { handleRandomPicRequest } from '../services/pic.js';
+import { getProviderAvailability, listPicProviders } from '../services/providers.js';
+import { searchCachedPics } from '../services/search.js';
+import { getStringField, parsePositiveInt } from './utils.js';
+
+export const picRoute = new Hono();
+
+picRoute.get('/providers', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const providers = await getProviderAvailability(
+    { signal: c.req.raw.signal },
+    c.req.query('provider') || undefined,
+  );
+  return c.json(success(providers));
+});
+
+picRoute.get('/providers/list', (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(success(listPicProviders()));
+});
+
+picRoute.get('/cache/stats', (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(success(listProviderCacheStats()));
+});
+
+picRoute.post('/cache/cleanup', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const record = body as Record<string, unknown>;
+  const rawMode = getStringField(record, 'mode');
+  const rawDays = record.days;
+  const days =
+    typeof rawDays === 'number'
+      ? rawDays
+      : typeof rawDays === 'string' && rawDays.trim()
+        ? Number(rawDays)
+        : undefined;
+  const result = await cleanupPicCache({
+    mode: rawMode,
+    days,
+    provider: getStringField(record, 'provider'),
+  });
+  if (!result.ok) {
+    return c.json(fail(result.message, result.code), result.status);
+  }
+  return c.json(success(result.data));
+});
+
+picRoute.post('/cache', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const record = body as Record<string, unknown>;
+  const result = startProviderCache({
+    provider: getStringField(record, 'provider'),
+    preset: getStringField(record, 'preset'),
+    startDate: getStringField(record, 'startDate'),
+    endDate: getStringField(record, 'endDate'),
+  });
+  if (!result.ok) {
+    return c.json(fail(result.message, result.code), result.status);
+  }
+  return c.json(success(result.job));
+});
+
+picRoute.get('/search', (c) => {
+  c.header('Cache-Control', 'no-store');
+  const result = searchCachedPics({
+    category: c.req.query('category'),
+    keyword: c.req.query('keyword'),
+    provider: c.req.query('provider') ?? c.req.query('source'),
+    page: c.req.query('page'),
+    pageSize: c.req.query('pageSize'),
+  });
+  if (!result.ok) {
+    return c.json(fail(result.message, result.code), result.status);
+  }
+  return c.json(success(result.data));
+});
+
+picRoute.get('/file/:id/image', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const id = parsePositiveInt(c.req.param('id'), 0);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return c.json(fail('invalidFileId', ErrorCode.ValidationFailed), 400);
+  }
+  const row = getGalleryFileById(id);
+  if (!row) {
+    return c.json(fail('fileNotFound', ErrorCode.ResourceNotFound), 404);
+  }
+  if (row.localPath) {
+    const local = await readLocalImage(row.localPath, c.req.raw.signal);
+    if (local) {
+      return new Response(local.body, {
+        status: 200,
+        headers: {
+          'Content-Type': row.mimeType || local.contentType,
+          'Cache-Control': 'private, max-age=3600',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+  }
+  if (!row.remoteUrl) {
+    return c.json(fail('fileNotFound', ErrorCode.ResourceNotFound), 404);
+  }
+  try {
+    const image = await fetchProviderImageBySource(
+      row.source,
+      row.remoteUrl,
+      c.req.raw.signal,
+    );
+    return new Response(image.body, {
+      status: 200,
+      headers: {
+        'Content-Type': image.contentType,
+        'Cache-Control': 'private, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  } catch (error) {
+    rootLogger.error({ err: error, fileId: id }, 'external gallery image proxy failed');
+    return c.json(fail('fetchExternalFileFailed', ErrorCode.ExternalServiceFailed), 502);
+  }
+});
+
+picRoute.get('/random', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const result = await handleRandomPicRequest({
+    category: c.req.query('category'),
+    keyword: c.req.query('keyword'),
+    provider: c.req.query('provider') ?? c.req.query('source'),
+    mode: c.req.query('mode'),
+    signal: c.req.raw.signal,
+  });
+
+  if (!result.ok) {
+    if (result.error) {
+      rootLogger.error({ err: result.error }, 'random integration pic failed');
+    }
+    return c.json(fail(result.message, result.code), result.status);
+  }
+
+  if (result.kind === 'image') {
+    return new Response(result.body, {
+      status: 200,
+      headers: {
+        'Content-Type': result.contentType,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
+  return c.json(success(result.pic));
+});
+

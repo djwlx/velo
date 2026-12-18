@@ -4,7 +4,7 @@ import type {
   PicSearchOptions,
   ProviderPic,
 } from '../types.js';
-import { dateStringToDate } from '../cache-dates.js';
+import { addDays, dateStringToDate } from '../cache-dates.js';
 import { buildUrl, fetchText, probeUrl } from './http.js';
 import {
   readHtmlAttribute,
@@ -15,6 +15,11 @@ import {
 
 const GELBOORU_BASE = 'https://gelbooru.com';
 const GELBOORU_REFERER = 'https://gelbooru.com/';
+const GELBOORU_PAGE_SIZE = 42;
+const GELBOORU_MAX_PAGES = 1000;
+const GELBOORU_DETAIL_CONCURRENCY = 6;
+const GELBOORU_BOUNDARY_TTL_MS = 30 * 60 * 1000;
+const dateBoundaryCache = new Map<string, { time: number; id: number | null }>();
 
 function extractPostIds(html: string): string[] {
   const ids = new Set<string>();
@@ -102,6 +107,116 @@ async function loadPostById(
   };
 }
 
+
+async function fetchListIds(
+  headers: Record<string, string>,
+  tags: string,
+  pid: number,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const listUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
+    page: 'post',
+    s: 'list',
+    tags,
+    pid,
+  });
+  const { text } = await fetchText(listUrl, { headers, signal });
+  return extractPostIds(text);
+}
+
+async function fetchPostedDate(
+  id: number,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  const pageUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
+    page: 'post',
+    s: 'view',
+    id,
+  });
+  const { text } = await fetchText(pageUrl, { headers, signal });
+  return /Posted:\s*(\d{4}-\d{2}-\d{2})\b/.exec(text)?.[1] ?? null;
+}
+
+async function firstExistingIdAtOrAfter(
+  id: number,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<number | null> {
+  const ids = await fetchListIds(headers, `id:>=${id} sort:id:asc`, 0, signal);
+  const first = ids[0];
+  return first ? Number(first) : null;
+}
+
+async function latestPost(
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<{ id: number; date: string } | null> {
+  const ids = await fetchListIds(headers, 'sort:id:desc', 0, signal);
+  const first = ids[0];
+  if (!first) return null;
+  const id = Number(first);
+  const date = await fetchPostedDate(id, headers, signal);
+  return date ? { id, date } : null;
+}
+
+async function findDateStartId(
+  date: string,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<number | null> {
+  const cached = dateBoundaryCache.get(date);
+  if (cached && Date.now() - cached.time < GELBOORU_BOUNDARY_TTL_MS) {
+    return cached.id;
+  }
+
+  const latest = await latestPost(headers, signal);
+  if (!latest) return null;
+  let result: number | null = null;
+  if (date > latest.date) {
+    result = null;
+  } else {
+    let low = 1;
+    let high = latest.id;
+    let answer: number | null = null;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const real = await firstExistingIdAtOrAfter(mid, headers, signal);
+      if (real === null || real > high) {
+        high = mid - 1;
+        continue;
+      }
+      const posted = await fetchPostedDate(real, headers, signal);
+      if (!posted) {
+        high = real - 1;
+        continue;
+      }
+      if (posted >= date) {
+        answer = real;
+        high = real - 1;
+      } else {
+        low = real + 1;
+      }
+    }
+    result = answer;
+  }
+  dateBoundaryCache.set(date, { time: Date.now(), id: result });
+  return result;
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let index = 0; index < items.length; index += concurrency) {
+    const batch = items.slice(index, index + concurrency);
+    results.push(...(await Promise.all(batch.map(mapper))));
+  }
+  return results;
+}
+
 export const gelbooruProvider: PicProvider = {
   key: 'gelbooru',
   name: 'Gelbooru',
@@ -153,30 +268,54 @@ export const gelbooruProvider: PicProvider = {
       Accept: 'text/html,application/xhtml+xml',
       Referer: GELBOORU_REFERER,
     };
+    const minId = await findDateStartId(date, headers, options.signal);
+    if (minId === null) return [];
+    const nextDayStart = await findDateStartId(addDays(date, 1), headers, options.signal);
+    const latest = nextDayStart === null ? await latestPost(headers, options.signal) : null;
+    const maxExclusive = nextDayStart ?? (latest ? latest.id + 1 : Number.MAX_SAFE_INTEGER);
+    const publishedAt = dateStringToDate(date);
     const items: ProviderPic[] = [];
     const seen = new Set<string>();
-    const publishedAt = dateStringToDate(date);
-    for (let page = 0; page < 200; page += 1) {
-      const listUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
-        page: 'post',
-        s: 'list',
-        tags: `date:${date}`,
-        pid: page * 42,
-      });
-      const { text: listHtml } = await fetchText(listUrl, {
+
+    for (let page = 0; page < GELBOORU_MAX_PAGES; page += 1) {
+      const ids = await fetchListIds(
         headers,
-        signal: options.signal,
-      });
-      const ids = extractPostIds(listHtml);
-      let added = 0;
+        `id:>=${minId} sort:id:asc`,
+        page * GELBOORU_PAGE_SIZE,
+        options.signal,
+      );
+      if (!ids.length) break;
+      const matching: string[] = [];
+      let reachedEnd = false;
       for (const id of ids) {
+        const numericId = Number(id);
+        if (numericId < minId) continue;
+        if (numericId >= maxExclusive) {
+          reachedEnd = true;
+          continue;
+        }
         if (seen.has(id)) continue;
         seen.add(id);
-        added += 1;
-        const item = await loadPostById(id, headers, options.signal, publishedAt);
-        if (item) items.push(item);
+        matching.push(id);
       }
-      if (!ids.length || added === 0 || ids.length < 42) break;
+      if (matching.length) {
+        const loaded = await mapWithConcurrency(
+          matching,
+          GELBOORU_DETAIL_CONCURRENCY,
+          async (id) => {
+            try {
+              return await loadPostById(id, headers, options.signal, publishedAt);
+            } catch (error) {
+              if (options.signal?.aborted) throw error;
+              return null;
+            }
+          },
+        );
+        for (const item of loaded) {
+          if (item) items.push(item);
+        }
+      }
+      if (reachedEnd || ids.length < GELBOORU_PAGE_SIZE || !matching.length) break;
     }
     return items;
   },

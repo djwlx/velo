@@ -1,0 +1,21 @@
+.imageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.thumb:global(.semi-image) {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--semi-border-radius-medium);
+  overflow: hidden;
+  background-color: var(--semi-color-fill-0);
+}
+
+.thumbImg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}

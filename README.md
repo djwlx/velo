@@ -105,19 +105,31 @@ an administrator.
 
 ## Random picture integration
 
-`GET /api/integration/pic/random` picks one image from the bundled providers.
-Without parameters it randomly chooses a provider.
+`GET /api/integration/pic/random` picks one image from the cached
+`velo_files_external` table.
 
 - `category`: `1` for 三次元 (PixiBB, 秀人网, PornPics, CosplayTele, NudeCosplay), `2` for 二次元 (Danbooru, yande.re, Gelbooru)
-- `keyword`: optional search keyword, passed to the selected providers
-- `provider`: optional provider key or alias to pin a single provider (`pixibb`, `xiuren`, `pornpics`, `cosplaytele`, `nudecosplay`, `danbooru`, `yandere`, `gelbooru`); `source` is accepted as an alias
-- `mode`: optional; `image` proxies the image, `json` returns metadata (default for API requests)
+- `keyword`: optional search keyword
+- `provider`: optional provider key or alias to filter a single provider (`pixibb`, `xiuren`, `pornpics`, `cosplaytele`, `nudecosplay`, `danbooru`, `yandere`, `gelbooru`); `source` is accepted as an alias
+- `mode`: optional; defaults to `image` (proxies the image), `json` returns metadata
 
 Random requests now pick directly from the `velo_files_external` table. Cache rows are filled
 by the provider cache jobs and store the source provider, page URL, title, tags, request
 keywords, and published date; duplicate remote URLs are merged instead of inserted again.
-Downloaded files are stored under `data/downloads` and referenced by the table's `local_path`
-column.
+Downloaded files are stored under `data/downloads` using the layout
+`downloads/YYYY/MM/DD/<collection title>/<image>` with `local_path` relative to `data`.
+Per-image download status, MIME type, size, SHA-256, and path are stored in
+`velo_files_external`. Random image and external gallery image requests prefer the local
+file when one exists, falling back to the remote URL.
+
+`POST /api/integration/gallery/download` starts a background local download for selected
+folders (`{ folders: [{ provider, seriesId }] }`), and
+`GET /api/integration/gallery/download/status` returns job progress.
+
+`POST /api/integration/pic/cache/cleanup` clears cached external files. Body `{ "mode": "all" }`
+deletes every record and local file; `{ "mode": "keepRecentDays", "days": 7 }` keeps the latest
+N calendar days, trims covered date ranges, and removes older local files. An optional
+`provider` field restricts cleanup to a single provider.
 
 `GET /api/integration/pic/search` searches cached images by `keyword` (matches title, tags,
 request keyword, provider, series ID, and page URL), with optional `category`, `provider`/`source`,

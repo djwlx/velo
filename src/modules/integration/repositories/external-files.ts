@@ -1,19 +1,11 @@
 import { and, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
-import { db } from '../../libs/db/index.js';
-import { getConfig, setConfig } from '../config/repository.js';
-import { ConfigKey } from '../config/types.js';
-import { addDays } from './cache-dates.js';
-import { externalFiles } from './schema.js';
-import type { PicCategory, PicItem, ProviderPicImage } from './types.js';
+import { db, getRunChanges } from '../../../libs/db/index.js';
+import { externalFiles } from '../schema.js';
+import type { PicCategory, PicItem, ProviderPicImage } from '../types.js';
 
 export type CachedPicRow = typeof externalFiles.$inferSelect;
-export type ExternalCacheRangeRow = {
-  source: string;
-  startDate: string;
-  endDate: string;
-};
 
 export type CachedPicSearchItem = {
   id: number;
@@ -224,6 +216,9 @@ export function cachedRowToPicItem(row: CachedPicRow): PicItem {
     provider: row.source,
     providerName: row.sourceName,
     category,
+    fileId: row.id,
+    ...(row.localPath ? { localPath: row.localPath } : {}),
+    downloadStatus: row.downloadStatus,
   };
 }
 
@@ -248,74 +243,6 @@ export function cachedRowToSearchItem(row: CachedPicRow): CachedPicSearchItem {
   };
 }
 
-type StoredCacheRange = { startDate: string; endDate: string };
-
-function readCacheRanges(): Record<string, StoredCacheRange[]> {
-  const raw = getConfig(ConfigKey.picCacheRanges)?.value;
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const result: Record<string, StoredCacheRange[]> = {};
-    for (const [source, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!Array.isArray(value)) continue;
-      const ranges: StoredCacheRange[] = [];
-      for (const item of value) {
-        if (!item || typeof item !== 'object') continue;
-        const range = item as Record<string, unknown>;
-        if (typeof range.startDate !== 'string' || typeof range.endDate !== 'string') continue;
-        ranges.push({ startDate: range.startDate, endDate: range.endDate });
-      }
-      ranges.sort((a, b) => a.startDate.localeCompare(b.startDate));
-      if (ranges.length) result[source] = ranges;
-    }
-    return result;
-  } catch {
-    return {};
-  }
-}
-
-function writeCacheRanges(ranges: Record<string, StoredCacheRange[]>): void {
-  setConfig(ConfigKey.picCacheRanges, JSON.stringify(ranges));
-}
-
-export function isCacheDayCovered(source: string, date: string): boolean {
-  const ranges = readCacheRanges()[source] ?? [];
-  return ranges.some((range) => range.startDate <= date && range.endDate >= date);
-}
-
-export function addCacheCoveredDay(source: string, date: string): void {
-  const allRanges = readCacheRanges();
-  const existing = allRanges[source] ?? [];
-  const sorted = [...existing, { startDate: date, endDate: date }].sort((a, b) =>
-    a.startDate.localeCompare(b.startDate),
-  );
-  const merged: StoredCacheRange[] = [];
-  for (const range of sorted) {
-    const last = merged.at(-1);
-    if (!last) {
-      merged.push({ ...range });
-      continue;
-    }
-    if (range.startDate <= addDays(last.endDate, 1)) {
-      if (range.endDate > last.endDate) last.endDate = range.endDate;
-      continue;
-    }
-    merged.push({ ...range });
-  }
-  allRanges[source] = merged;
-  writeCacheRanges(allRanges);
-}
-
-export function listAllCacheRanges(): ExternalCacheRangeRow[] {
-  return Object.entries(readCacheRanges())
-    .flatMap(([source, ranges]) => ranges.map((range) => ({ source, ...range })))
-    .sort(
-      (a, b) =>
-        a.source.localeCompare(b.source) || a.startDate.localeCompare(b.startDate),
-    );
-}
-
 export function getExternalFileCounts(): Array<{
   source: string;
   cachedCount: number;
@@ -338,4 +265,84 @@ export function getExternalFileCounts(): Array<{
     cachedCount: row.value,
     localCount: localMap.get(row.source) ?? 0,
   }));
+}
+
+export function listExternalFileRowsBySeries(
+  source: string,
+  seriesId: string,
+): CachedPicRow[] {
+  return db
+    .select()
+    .from(externalFiles)
+    .where(and(eq(externalFiles.source, source), eq(externalFiles.seriesId, seriesId)))
+    .orderBy(externalFiles.position, externalFiles.id)
+    .all();
+}
+
+export function updateExternalFileLocalState(
+  id: number,
+  values: {
+    downloadStatus: string;
+    localPath?: string | null;
+    downloadError?: string;
+    mimeType?: string;
+    fileSize?: number | null;
+    sha256?: string | null;
+    downloadedAt?: Date | null;
+  },
+): void {
+  db.update(externalFiles)
+    .set({ ...values, updatedAt: new Date() })
+    .where(eq(externalFiles.id, id))
+    .run();
+}
+
+export function getExternalFileById(id: number): CachedPicRow | undefined {
+  return db.select().from(externalFiles).where(eq(externalFiles.id, id)).get();
+}
+
+export function hasExternalFilesForDate(source: string, date: string): boolean {
+  return Boolean(
+    db
+      .select({ id: externalFiles.id })
+      .from(externalFiles)
+      .where(
+        and(
+          eq(externalFiles.source, source),
+          sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') = ${date}`,
+        ),
+      )
+      .limit(1)
+      .get(),
+  );
+}
+
+export function deleteExternalFilesForCleanup(
+  options: { mode: 'all' } | { mode: 'keepRecentDays'; cutoffDate: string },
+  provider?: string,
+): { deletedCount: number; localPaths: string[] } {
+  const conditions: SQL[] = [];
+  if (provider) conditions.push(eq(externalFiles.source, provider));
+  if (options.mode === 'keepRecentDays') {
+    conditions.push(
+      sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') < ${options.cutoffDate}`,
+    );
+  }
+  const where = conditions.length ? and(...conditions) : undefined;
+  const localWhere = and(
+    isNotNull(externalFiles.localPath),
+    ne(externalFiles.localPath, ''),
+    ...conditions,
+  );
+  const localPaths = db
+    .select({ localPath: externalFiles.localPath })
+    .from(externalFiles)
+    .where(localWhere)
+    .all()
+    .map((row) => row.localPath)
+    .filter((value): value is string => Boolean(value));
+  const result = where
+    ? db.delete(externalFiles).where(where).run()
+    : db.delete(externalFiles).run();
+  return { deletedCount: getRunChanges(result), localPaths };
 }

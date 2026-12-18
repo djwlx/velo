@@ -1,0 +1,23 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.daysField {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--semi-color-text-1);
+}
+
+.daysInput {
+  inline-size: 160px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+}

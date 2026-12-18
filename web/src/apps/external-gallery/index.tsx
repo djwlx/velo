@@ -1,99 +1,97 @@
-import { useCallback, useEffect, useState } from 'react';
-import { IconCalendar, IconGallery, IconLoading, IconRefresh } from '@douyinfe/semi-icons';
-import { Button, Image, Modal, RadioGroup, Space, Tag } from '@douyinfe/semi-ui';
-
+import { useEffect, useRef, useState } from 'react';
 import {
-  getExternalGallery,
-  getExternalGalleryDate,
-  getExternalGalleryFolder,
-  getExternalGalleryImageUrl,
-} from '@/services/integration';
+  IconDownload,
+  IconGallery,
+  IconLoading,
+  IconRefresh,
+} from '@douyinfe/semi-icons';
+import { Button, List, RadioGroup, Space } from '@douyinfe/semi-ui';
+
+import { getExternalGalleryFolder } from '@/services/integration';
 import type {
   ExternalGalleryDateGroup,
   ExternalGalleryFolder,
   ExternalGalleryImage,
 } from '@/services/integration';
 
+import { DownloadProgress } from './components/download-progress';
+import { FolderModal } from './components/folder-modal';
+import { GalleryDateSection } from './components/date-section';
+import { useExternalGallery } from './hooks/useExternalGallery';
+import { useLocalDownload } from './hooks/useLocalDownload';
+import { folderKey, VIEW_OPTIONS } from './utils';
+import type { ViewMode } from './utils';
 import styles from './index.module.scss';
-
-type ViewMode = 'images' | 'folders';
-
-const GALLERY_PAGE_SIZE = 20;
-const DATE_IMAGE_PAGE_SIZE = 12;
-
-const VIEW_OPTIONS = [
-  { label: '相册视图', value: 'images' },
-  { label: '文件夹视图', value: 'folders' },
-];
-
-const dateHeadingFormatter = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-  weekday: 'short',
-});
-
-function formatDateHeading(date: string): string {
-  const parts = date.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return date;
-  return dateHeadingFormatter.format(new Date(parts[0] as number, (parts[1] as number) - 1, parts[2]));
-}
 
 export function ExternalGalleryPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('images');
-  const [groups, setGroups] = useState<ExternalGalleryDateGroup[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const [selectedFolders, setSelectedFolders] = useState<
+    Record<string, ExternalGalleryFolder>
+  >({});
   const [folderTarget, setFolderTarget] = useState<ExternalGalleryFolder | null>(null);
   const [folderImages, setFolderImages] = useState<ExternalGalleryImage[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const [expandedDates, setExpandedDates] = useState<
-    Record<
-      string,
-      { images: ExternalGalleryImage[]; page: number; total: number; loading: boolean }
-    >
-  >({});
+  const {
+    groups,
+    total,
+    loading,
+    loadingMore,
+    error,
+    expandedDates,
+    expandedFolders,
+    refresh,
+    loadMore,
+    expandDate,
+    expandFolders,
+  } = useExternalGallery();
+  const { job: downloadJob, starting: startingDownload, startDownload } =
+    useLocalDownload();
 
-  const loadGallery = useCallback(
-    async (nextPage: number, append: boolean, signal?: AbortSignal) => {
-      if (append) setLoadingMore(true);
-      else setLoading(true);
-      try {
-        const result = await getExternalGallery({
-          page: nextPage,
-          pageSize: GALLERY_PAGE_SIZE,
-          ...(signal ? { signal } : {}),
-        });
-        if (signal?.aborted) return;
-        setGroups((current) =>
-          append ? [...current, ...result.data.items] : result.data.items
-        );
-        setTotal(result.data.total);
-        setPage(result.data.page);
-        setError(null);
-      } catch (loadError) {
-        if (signal?.aborted) return;
-        setError(loadError instanceof Error ? loadError.message : '加载外部图库失败');
-      } finally {
-        if (!signal?.aborted) {
-          if (append) setLoadingMore(false);
-          else setLoading(false);
-        }
-      }
-    },
-    []
+  const allFolders = groups.flatMap(
+    (group) => expandedFolders[group.date]?.folders ?? group.folders
   );
+  const hasFolders = allFolders.length > 0;
+  const hasMoreDates = groups.length > 0 && groups.length < total;
+  const allSelected =
+    hasFolders && allFolders.every((folder) => Boolean(selectedFolders[folderKey(folder)]));
+  const selectedCount = Object.keys(selectedFolders).length;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadGallery(1, false, controller.signal);
-    return () => controller.abort();
-  }, [loadGallery]);
+  const toggleFolder = (folder: ExternalGalleryFolder) => {
+    const key = folderKey(folder);
+    setSelectedFolders((previous) => {
+      if (previous[key]) {
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      }
+      return { ...previous, [key]: folder };
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedFolders(
+      allSelected
+        ? {}
+        : Object.fromEntries(allFolders.map((folder) => [folderKey(folder), folder]))
+    );
+  };
+
+  const toggleDateFolders = (folders: ExternalGalleryFolder[]) => {
+    setSelectedFolders((previous) => {
+      const allDateSelected =
+        folders.length > 0 &&
+        folders.every((folder) => Boolean(previous[folderKey(folder)]));
+      const next = { ...previous };
+      if (allDateSelected) {
+        for (const folder of folders) delete next[folderKey(folder)];
+      } else {
+        for (const folder of folders) next[folderKey(folder)] = folder;
+      }
+      return next;
+    });
+  };
 
   const openFolder = async (folder: ExternalGalleryFolder) => {
     setFolderTarget(folder);
@@ -111,159 +109,30 @@ export function ExternalGalleryPage() {
     }
   };
 
-  const expandDateAlbum = async (group: ExternalGalleryDateGroup) => {
-    const current = expandedDates[group.date];
-    if (current?.loading) return;
+  const handleDownloadSelected = async () => {
+    const started = await startDownload(Object.values(selectedFolders));
+    if (started) setSelectedFolders({});
+  };
 
-    const existingImages = current?.images ?? group.previewImages;
-    const loadedPage = current?.page ?? 1;
-    const total = current?.total ?? group.imageCount;
-    if (existingImages.length >= total) return;
+  useEffect(() => {
+    if (!hasMoreDates || loading || loadingMore) return;
+    const target = loadMoreRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
 
-    setExpandedDates((previous) => ({
-      ...previous,
-      [group.date]: {
-        images: existingImages,
-        page: loadedPage,
-        total,
-        loading: true,
+    const scrollRoot = target.closest('[data-scroll-root]');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadMore();
       },
-    }));
-    try {
-      const result = await getExternalGalleryDate(group.date, {
-        page: loadedPage + 1,
-        pageSize: DATE_IMAGE_PAGE_SIZE,
-      });
-      setExpandedDates((previous) => {
-        const latest = previous[group.date] ?? {
-          images: existingImages,
-          page: loadedPage,
-          total,
-          loading: true,
-        };
-        const seen = new Set(latest.images.map((image) => image.id));
-        const images = latest.images.concat(
-          result.data.items.filter((image) => !seen.has(image.id))
-        );
-        return {
-          ...previous,
-          [group.date]: {
-            images,
-            page: result.data.page,
-            total: Math.max(result.data.total, images.length),
-            loading: false,
-          },
-        };
-      });
-    } catch {
-      setExpandedDates((previous) => {
-        const latest = previous[group.date];
-        if (!latest) return previous;
-        return { ...previous, [group.date]: { ...latest, loading: false } };
-      });
-    }
-  };
-
-  const renderImageGrid = (images: ExternalGalleryImage[]) => {
-    const urls = images.map((image) => getExternalGalleryImageUrl(image.id));
-    return (
-      <div className={styles.imageGrid}>
-        {images.map((image, index) => (
-          <Image
-            key={image.id}
-            src={urls[index] as string}
-            alt={image.title || `图片 ${image.position + 1}`}
-            className={styles.thumb}
-            imgCls={styles.thumbImg}
-            loading="lazy"
-            preview={{ src: urls, currentIndex: index }}
-          />
-        ))}
-      </div>
+      {
+        root: scrollRoot instanceof HTMLElement ? scrollRoot : null,
+        rootMargin: '400px 0px',
+        threshold: 0,
+      }
     );
-  };
-
-  const renderDateSection = (group: ExternalGalleryDateGroup) => {
-    const expanded = expandedDates[group.date];
-    const images = expanded?.images ?? group.previewImages;
-    const totalImages = expanded?.total ?? group.imageCount;
-    const hasMoreImages = viewMode === 'images' && images.length < totalImages;
-
-    return (
-    <section
-      key={group.date}
-      className={styles.dateSection}
-      aria-labelledby={`gallery-date-${group.date}`}
-    >
-      <header className={styles.dateHeader}>
-        <div className={styles.dateTitle}>
-          <IconCalendar aria-hidden="true" />
-          <h2 id={`gallery-date-${group.date}`}>{formatDateHeading(group.date)}</h2>
-          <span className={styles.dateRaw}>{group.date}</span>
-        </div>
-        <div className={styles.dateMeta}>
-          <Tag color="blue">{totalImages} 张图片</Tag>
-          <Tag>{group.seriesCount} 个合集</Tag>
-        </div>
-      </header>
-
-      {viewMode === 'images' ? (
-        <>
-          {images.length ? (
-            renderImageGrid(images)
-          ) : (
-            <p className={styles.emptyHint}>暂无图片</p>
-          )}
-          {hasMoreImages ? (
-            <div className={styles.loadMoreRow}>
-              <Button
-                theme="borderless"
-                type="primary"
-                loading={expanded?.loading}
-                onClick={() => void expandDateAlbum(group)}
-              >
-                查看更多
-              </Button>
-            </div>
-          ) : null}
-        </>
-      ) : group.folders.length ? (
-        <div className={styles.folderGrid}>
-          {group.folders.map((folder) => (
-            <button
-              type="button"
-              key={`${folder.provider}:${folder.seriesId}`}
-              className={styles.folderCard}
-              aria-label={`打开文件夹 ${folder.title || folder.seriesId}`}
-              onClick={() => void openFolder(folder)}
-            >
-              <div className={styles.folderCover}>
-                <img
-                  src={getExternalGalleryImageUrl(folder.coverImageId)}
-                  alt=""
-                  loading="lazy"
-                  className={styles.folderCoverImage}
-                />
-                <span className={styles.folderCount}>{folder.imageCount} 张</span>
-              </div>
-              <div className={styles.folderInfo}>
-                <span className={styles.folderTitle}>
-                  {folder.title || folder.seriesId}
-                </span>
-                <div className={styles.folderMeta}>
-                  <Tag size="small">{folder.providerName}</Tag>
-                  <span className={styles.folderSeries}>{folder.seriesId}</span>
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className={styles.emptyHint}>暂无文件夹</p>
-      )}
-    </section>
-    );
-  };
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMoreDates, loadMore, loading, loadingMore]);
 
   return (
     <main className={styles.page}>
@@ -283,20 +152,38 @@ export function ExternalGalleryPage() {
             aria-label="图库显示方式"
             onChange={(event) => setViewMode(String(event.target.value) as ViewMode)}
           />
+          {viewMode === 'folders' ? (
+            <>
+              <Button disabled={!hasFolders} onClick={toggleSelectAll}>
+                {allSelected ? '取消全选' : '全选'}
+              </Button>
+              <Button
+                type="primary"
+                icon={<IconDownload />}
+                loading={startingDownload}
+                disabled={selectedCount === 0 || downloadJob?.state === 'running'}
+                onClick={() => void handleDownloadSelected()}
+              >
+                缓存到本地{selectedCount ? ` (${selectedCount})` : ''}
+              </Button>
+            </>
+          ) : null}
           <Button
             icon={<IconRefresh spin={loading} />}
             disabled={loading}
-            onClick={() => void loadGallery(1, false)}
+            onClick={() => void refresh()}
           >
             刷新
           </Button>
         </Space>
       </header>
 
+      {downloadJob ? <DownloadProgress job={downloadJob} /> : null}
+
       {error ? (
         <div className={styles.errorState} role="alert">
           <p>{error}</p>
-          <Button onClick={() => void loadGallery(1, false)}>重新加载</Button>
+          <Button onClick={() => void refresh()}>重新加载</Button>
         </div>
       ) : null}
 
@@ -314,48 +201,49 @@ export function ExternalGalleryPage() {
         </div>
       ) : null}
 
-      <div className={styles.dateList}>
-        {groups.map(renderDateSection)}
-      </div>
-
-      {groups.length > 0 && groups.length < total ? (
-        <div className={styles.loadMoreRow}>
-          <Button loading={loadingMore} onClick={() => void loadGallery(page + 1, true)}>
-            加载更多
-          </Button>
-        </div>
-      ) : null}
-
-      <Modal
-        visible={folderTarget !== null}
-        title={folderTarget ? folderTarget.title || folderTarget.seriesId : '图库文件夹'}
-        centered
-        width={960}
-        footer={null}
-        onCancel={() => setFolderTarget(null)}
-      >
-        {folderLoading ? (
-          <div className={styles.modalLoading} aria-label="加载文件夹中">
-            <IconLoading spin size="large" />
-          </div>
-        ) : (
-          <div className={styles.modalContent}>
-            {folderTarget ? (
-              <div className={styles.modalMeta}>
-                <Tag color="blue">{folderTarget.providerName}</Tag>
-                <span>{folderTarget.date}</span>
-                <span>{folderTarget.imageCount} 张图片</span>
-              </div>
-            ) : null}
-            {folderImages.length ? (
-              renderImageGrid(folderImages)
-            ) : (
-              <p className={styles.emptyHint}>暂无图片</p>
-            )}
-          </div>
+      <List<ExternalGalleryDateGroup>
+        className={styles.dateList}
+        dataSource={groups}
+        split={false}
+        bordered={false}
+        renderItem={(group) => (
+          <List.Item className={styles.dateListItem}>
+            <GalleryDateSection
+              group={group}
+              viewMode={viewMode}
+              expanded={expandedDates[group.date]}
+              expandedFolders={expandedFolders[group.date]}
+              selectedFolders={selectedFolders}
+              onExpand={(target) => void expandDate(target)}
+              onExpandFolders={(target) => void expandFolders(target)}
+              onToggleFolder={toggleFolder}
+              onToggleDateFolders={toggleDateFolders}
+              onOpenFolder={(folder) => void openFolder(folder)}
+            />
+          </List.Item>
         )}
-      </Modal>
+        loadMore={
+          hasMoreDates ? (
+            <div ref={loadMoreRef} className={styles.loadMoreRow} aria-live="polite">
+              {loadingMore ? (
+                <span className={styles.loadMoreStatus}>
+                  <IconLoading spin aria-hidden="true" />
+                  正在加载更多日期
+                </span>
+              ) : (
+                <span className={styles.loadMoreHint}>继续下滑加载更多日期</span>
+              )}
+            </div>
+          ) : null
+        }
+      />
 
+      <FolderModal
+        target={folderTarget}
+        images={folderImages}
+        loading={folderLoading}
+        onClose={() => setFolderTarget(null)}
+      />
     </main>
   );
 }
