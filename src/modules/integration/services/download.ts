@@ -5,20 +5,20 @@ import { ErrorCode } from '@velo/shared';
 import type { MessageKey } from '../../../i18n/index.js';
 import { isRunning, runExclusive } from '../../../libs/async-lock.js';
 import { rootLogger } from '../../../libs/logger.js';
-import {
-  buildRelativeDownloadPath,
-  extensionFromImage,
-  localFileExists,
-  writeDownloadFile,
-} from './local-files.js';
 import { findPicProvider } from '../providers/index.js';
 import {
   listExternalFileRowsBySeries,
   updateExternalFileLocalState,
 } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
-import { fetchProviderImageBySource } from './image.js';
 import type { PicProvider } from '../types.js';
+import { fetchProviderImageBySource } from './image.js';
+import {
+  buildRelativeDownloadPath,
+  extensionFromImage,
+  localFileExists,
+  writeDownloadFile,
+} from './local-files.js';
 
 export type LocalDownloadFolderInput = {
   provider?: string;
@@ -68,19 +68,12 @@ export function getLocalDownloadJob(): LocalDownloadJob | null {
   return localDownloadJob ? { ...localDownloadJob } : null;
 }
 
-async function runDownloadJob(
-  folders: PreparedFolder[],
-  job: LocalDownloadJob,
-): Promise<void> {
+async function runDownloadJob(folders: PreparedFolder[], job: LocalDownloadJob): Promise<void> {
   for (const folder of folders) {
     job.currentFolder = `${folder.provider.name} / ${folder.folderTitle}`;
     for (const row of folder.rows) {
       job.currentFile = `${folder.folderTitle} #${row.position + 1}`;
-      if (
-        row.downloadStatus === 'done' &&
-        row.localPath &&
-        localFileExists(row.localPath)
-      ) {
+      if (row.downloadStatus === 'done' && row.localPath && localFileExists(row.localPath)) {
         job.skippedFiles += 1;
         job.processedFiles += 1;
         continue;
@@ -200,8 +193,7 @@ export function startLocalDownload(input: {
   for (const { provider, seriesId } of unique.values()) {
     const rows = listExternalFileRowsBySeries(provider.key, seriesId);
     if (!rows.length) continue;
-    const folderTitle =
-      rows.find((row) => row.title.trim())?.title.trim() || seriesId;
+    const folderTitle = rows.find((row) => row.title.trim())?.title.trim() || seriesId;
     prepared.push({ provider, folderTitle, seriesId, rows });
     totalFiles += rows.length;
   }

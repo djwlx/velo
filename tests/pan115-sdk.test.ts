@@ -69,3 +69,56 @@ test('throws when 115 rejects the deletion', async () => {
     /115 delete failed \(error=delete failed, errno=990001\)/,
   );
 });
+
+test('uploads a file through 115 init and OSS callback flow', async () => {
+  const calls: RequestCall[] = [];
+  const responses = [
+    new Response(
+      JSON.stringify({
+        state: true,
+        object: 'object-key',
+        accessid: 'access-id',
+        host: 'https://oss.example.com',
+        policy: 'policy-value',
+        signature: 'signature-value',
+        callback: 'callback-value',
+      }),
+    ),
+    new Response(JSON.stringify({ state: true, code: 0, data: { file_id: '1' } })),
+  ];
+  const api = new FilesAPI({
+    userAgent: 'test-agent',
+    request: async (input: string, init: RequestInit = {}, options = {}) => {
+      calls.push({ input, init, options });
+      const response = responses.shift();
+      if (!response) throw new Error('missing response');
+      return response;
+    },
+  } as unknown as HttpClient);
+
+  await api.upload(new Uint8Array([1, 2, 3]), {
+    cid: '12345',
+    filename: 'image.jpg',
+    contentType: 'image/jpeg',
+  });
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.input, 'https://uplb.115.com/3.0/sampleinitupload.php');
+  assert.deepEqual(calls[0]?.options, { withCookie: true, timeoutMs: 60_000 });
+  const initBody = calls[0]?.init.body as URLSearchParams;
+  assert.equal(initBody.get('filename'), 'image.jpg');
+  assert.equal(initBody.get('filesize'), '3');
+  assert.equal(initBody.get('target'), 'U_1_12345');
+
+  assert.equal(calls[1]?.input, 'https://oss.example.com');
+  const uploadBody = calls[1]?.init.body;
+  assert.ok(uploadBody instanceof FormData);
+  assert.equal(uploadBody.get('key'), 'object-key');
+  assert.equal(uploadBody.get('OSSAccessKeyId'), 'access-id');
+  assert.equal(uploadBody.get('policy'), 'policy-value');
+  assert.equal(uploadBody.get('signature'), 'signature-value');
+  assert.equal(uploadBody.get('callback'), 'callback-value');
+  const uploaded = uploadBody.get('file');
+  assert.ok(uploaded instanceof File);
+  assert.equal(uploaded.name, 'image.jpg');
+});

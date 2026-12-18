@@ -5,7 +5,10 @@ import {
   getExternalGalleryDownloadStatus,
   startExternalGalleryDownload,
 } from '@/services/integration';
-import type { ExternalGalleryFolder, ExternalLocalDownloadJob } from '@/services/integration';
+import type {
+  ExternalGalleryFolder,
+  ExternalLocalDownloadJob,
+} from '@/services/integration';
 
 export function useLocalDownload() {
   const [job, setJob] = useState<ExternalLocalDownloadJob | null>(null);
@@ -20,7 +23,10 @@ export function useLocalDownload() {
         const result = await getExternalGalleryDownloadStatus();
         if (cancelled) return;
         setJob(result.data);
-        timer = window.setTimeout(poll, result.data?.state === 'running' ? 1_000 : 4_000);
+        timer = window.setTimeout(
+          poll,
+          result.data?.state === 'running' ? 1_000 : 4_000
+        );
       } catch {
         if (!cancelled) timer = window.setTimeout(poll, 5_000);
       }

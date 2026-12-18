@@ -32,7 +32,8 @@ export function ExternalGalleryPage() {
   const [selectedFolders, setSelectedFolders] = useState<
     Record<string, ExternalGalleryFolder>
   >({});
-  const [folderTarget, setFolderTarget] = useState<ExternalGalleryFolder | null>(null);
+  const [folderTarget, setFolderTarget] =
+    useState<ExternalGalleryFolder | null>(null);
   const [folderImages, setFolderImages] = useState<ExternalGalleryImage[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
@@ -52,8 +53,11 @@ export function ExternalGalleryPage() {
     expandDate,
     expandFolders,
   } = useExternalGallery();
-  const { job: downloadJob, starting: startingDownload, startDownload } =
-    useLocalDownload();
+  const {
+    job: downloadJob,
+    starting: startingDownload,
+    startDownload,
+  } = useLocalDownload();
 
   const allFolders = groups.flatMap(
     (group) => expandedFolders[group.date]?.folders ?? group.folders
@@ -61,7 +65,8 @@ export function ExternalGalleryPage() {
   const hasFolders = allFolders.length > 0;
   const hasMoreDates = groups.length > 0 && groups.length < total;
   const allSelected =
-    hasFolders && allFolders.every((folder) => Boolean(selectedFolders[folderKey(folder)]));
+    hasFolders &&
+    allFolders.every((folder) => Boolean(selectedFolders[folderKey(folder)]));
   const selectedCount = Object.keys(selectedFolders).length;
 
   const toggleFolder = (folder: ExternalGalleryFolder) => {
@@ -80,7 +85,9 @@ export function ExternalGalleryPage() {
     setSelectedFolders(
       allSelected
         ? {}
-        : Object.fromEntries(allFolders.map((folder) => [folderKey(folder), folder]))
+        : Object.fromEntries(
+            allFolders.map((folder) => [folderKey(folder), folder])
+          )
     );
   };
 
@@ -104,7 +111,10 @@ export function ExternalGalleryPage() {
     setFolderImages([]);
     setFolderLoading(true);
     try {
-      const result = await getExternalGalleryFolder(folder.provider, folder.seriesId);
+      const result = await getExternalGalleryFolder(
+        folder.provider,
+        folder.seriesId
+      );
       setFolderTarget(result.data.folder);
       setFolderImages(result.data.images);
     } catch {
@@ -181,7 +191,9 @@ export function ExternalGalleryPage() {
             value={viewMode}
             options={VIEW_OPTIONS}
             aria-label="图库显示方式"
-            onChange={(event) => setViewMode(String(event.target.value) as ViewMode)}
+            onChange={(event) =>
+              setViewMode(String(event.target.value) as ViewMode)
+            }
           />
           {viewMode === 'folders' ? (
             <>
@@ -192,7 +204,9 @@ export function ExternalGalleryPage() {
                 type="primary"
                 icon={<IconDownload />}
                 loading={startingDownload}
-                disabled={selectedCount === 0 || downloadJob?.state === 'running'}
+                disabled={
+                  selectedCount === 0 || downloadJob?.state === 'running'
+                }
                 onClick={() => void handleDownloadSelected()}
               >
                 缓存到本地{selectedCount ? ` (${selectedCount})` : ''}
@@ -236,7 +250,9 @@ export function ExternalGalleryPage() {
         <div className={styles.emptyState}>
           <IconGallery size="large" aria-hidden="true" />
           <p>外部图库还没有缓存内容</p>
-          <p className={styles.emptyHint}>先在仪表盘中为提供方缓存数据，即可在这里浏览。</p>
+          <p className={styles.emptyHint}>
+            先在仪表盘中为提供方缓存数据，即可在这里浏览。
+          </p>
         </div>
       ) : null}
 
@@ -263,14 +279,20 @@ export function ExternalGalleryPage() {
         )}
         loadMore={
           hasMoreDates ? (
-            <div ref={loadMoreRef} className={styles.loadMoreRow} aria-live="polite">
+            <div
+              ref={loadMoreRef}
+              className={styles.loadMoreRow}
+              aria-live="polite"
+            >
               {loadingMore ? (
                 <span className={styles.loadMoreStatus}>
                   <IconLoading spin aria-hidden="true" />
                   正在加载更多日期
                 </span>
               ) : (
-                <span className={styles.loadMoreHint}>继续下滑加载更多日期</span>
+                <span className={styles.loadMoreHint}>
+                  继续下滑加载更多日期
+                </span>
               )}
             </div>
           ) : null
@@ -295,7 +317,8 @@ export function ExternalGalleryPage() {
         onCancel={() => setTrashOpen(false)}
         onOk={() => void handleTrashSelected()}
       >
-        确定将选中的 {selectedCount} 个合集放入废纸篓吗？图片记录仍会保留在数据库中，但不会再出现在随机图片和外部图库中。
+        确定将选中的 {selectedCount}{' '}
+        个合集放入废纸篓吗？图片记录仍会保留在数据库中，但不会再出现在随机图片和外部图库中。
       </Modal>
     </main>
   );

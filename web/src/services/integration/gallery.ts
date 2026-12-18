@@ -78,10 +78,13 @@ export const startExternalGalleryDownload = (
 export const getExternalGalleryDownloadStatus = (
   options: { signal?: AbortSignal } = {}
 ) =>
-  request<ExternalLocalDownloadJob | null>('/integration/gallery/download/status', {
-    toast: false,
-    signal: options.signal,
-  });
+  request<ExternalLocalDownloadJob | null>(
+    '/integration/gallery/download/status',
+    {
+      toast: false,
+      signal: options.signal,
+    }
+  );
 
 export const trashExternalGalleryFolders = (
   folders: Array<{ provider: string; seriesId: string }>

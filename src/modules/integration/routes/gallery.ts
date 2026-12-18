@@ -70,9 +70,7 @@ galleryRoute.post('/trash', async (c) => {
       return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
     }
     const record = item as Record<string, unknown>;
-    const provider = findPicProvider(
-      typeof record.provider === 'string' ? record.provider : '',
-    );
+    const provider = findPicProvider(typeof record.provider === 'string' ? record.provider : '');
     if (!provider) {
       return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
     }
