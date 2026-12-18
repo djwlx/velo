@@ -25,7 +25,7 @@ export type CachedPicSearchItem = {
   createdAt: Date;
 };
 
-function parseTags(raw: string): string[] {
+export function parseTags(raw: string): string[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -39,6 +39,7 @@ function searchableText() {
   return sql`lower(
     ${externalFiles.title} || ' ' ||
     ${externalFiles.tags} || ' ' ||
+    ${externalFiles.aiTags} || ' ' ||
     ${externalFiles.keywords} || ' ' ||
     ${externalFiles.source} || ' ' ||
     ${externalFiles.sourceName} || ' ' ||
@@ -192,9 +193,14 @@ function rowFileUrl(row: CachedPicRow): string {
   return row.remoteUrl ?? row.localPath ?? '';
 }
 
+function mergeTags(tags: string[], aiTags: string[]): string[] {
+  const aiSet = new Set(aiTags);
+  return [...tags.filter((tag) => !aiSet.has(tag)), ...aiTags];
+}
+
 export function cachedRowToPicItem(row: CachedPicRow): PicItem {
   const category: PicCategory = row.category === 2 ? 2 : 1;
-  const tags = parseTags(row.tags);
+  const tags = mergeTags(parseTags(row.tags), parseTags(row.aiTags));
   const url = rowFileUrl(row);
   return {
     id: row.seriesId,
@@ -234,7 +240,7 @@ export function cachedRowToSearchItem(row: CachedPicRow): CachedPicSearchItem {
     imageIndex: row.position,
     ...(row.width ? { width: row.width } : {}),
     ...(row.height ? { height: row.height } : {}),
-    tags: parseTags(row.tags),
+    tags: mergeTags(parseTags(row.tags), parseTags(row.aiTags)),
     keyword: row.keywords,
     ...(row.publishedAt ? { publishedAt: row.publishedAt } : {}),
     createdAt: row.createdAt,
@@ -311,6 +317,34 @@ export function getExternalFileById(id: number): CachedPicRow | undefined {
     .from(externalFiles)
     .where(and(eq(externalFiles.id, id), isNull(externalFiles.deletedAt)))
     .get();
+}
+
+export function updateExternalFileAiTagsBySeries(
+  source: string,
+  seriesId: string,
+  aiTags: string[],
+): number {
+  const result = db
+    .update(externalFiles)
+    .set({ aiTags: JSON.stringify(aiTags), updatedAt: new Date() })
+    .where(
+      and(
+        eq(externalFiles.source, source),
+        eq(externalFiles.seriesId, seriesId),
+        isNull(externalFiles.deletedAt),
+      ),
+    )
+    .run();
+  return getRunChanges(result);
+}
+
+export function updateExternalFileAiTagsById(id: number, aiTags: string[]): number {
+  const result = db
+    .update(externalFiles)
+    .set({ aiTags: JSON.stringify(aiTags), updatedAt: new Date() })
+    .where(and(eq(externalFiles.id, id), isNull(externalFiles.deletedAt)))
+    .run();
+  return getRunChanges(result);
 }
 
 export function trashExternalFileFolders(folders: Array<{ provider: string; seriesId: string }>): {

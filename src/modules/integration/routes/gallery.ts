@@ -1,6 +1,7 @@
 import { ErrorCode } from '@velo/shared';
 import { Hono } from 'hono';
 
+import { requirePermission } from '../../../middleware/auth.js';
 import { fail, success } from '../../../utils/response.js';
 import { isValidDateString } from '../cache-dates.js';
 import { findPicProvider } from '../providers/index.js';
@@ -12,9 +13,12 @@ import {
   listGalleryImagesByDate,
   trashGalleryFolders,
 } from '../services/gallery.js';
+import { getTagJobById, startPicTaggingFolders } from '../services/tagging.js';
 import { parsePositiveInt } from './utils.js';
 
 export const galleryRoute = new Hono();
+
+galleryRoute.use('*', requirePermission('admin'));
 
 function parseGalleryProvider(
   raw: string | undefined,
@@ -126,6 +130,33 @@ galleryRoute.get('/folder', (c) => {
     return c.json(fail('galleryFolderNotFound', ErrorCode.ResourceNotFound), 404);
   }
   return c.json(success(result));
+});
+
+galleryRoute.get('/tag/status', (c) => {
+  c.header('Cache-Control', 'no-store');
+  const id = c.req.query('id')?.trim() ?? '';
+  if (!id) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  return c.json(success(getTagJobById(id)));
+});
+
+galleryRoute.post('/tag', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const folders = (body as Record<string, unknown>).folders;
+  const result = startPicTaggingFolders({
+    folders: Array.isArray(folders)
+      ? (folders as Array<{ provider?: string; seriesId?: string }>)
+      : undefined,
+  });
+  if (!result.ok) {
+    return c.json(fail(result.message, result.code), result.status);
+  }
+  return c.json(success(result.job));
 });
 
 galleryRoute.get('/download/status', (c) => {

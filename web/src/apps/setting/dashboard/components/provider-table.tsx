@@ -25,6 +25,7 @@ export function ProviderTable({
   onToggleAutoUpdate,
   onPreview,
   onCache,
+  onTag,
   onCleanup,
 }: {
   providers: PicProviderRow[];
@@ -37,6 +38,7 @@ export function ProviderTable({
   onToggleAutoUpdate: (provider: PicProviderRow, enabled: boolean) => void;
   onPreview: (provider: PicProviderRow) => void;
   onCache: (provider: PicProviderRow) => void;
+  onTag: (provider: PicProviderRow) => void;
   onCleanup: (provider: PicProviderRow) => void;
 }) {
   const columns: ColumnProps<PicProviderRow>[] = [
@@ -169,7 +171,7 @@ export function ProviderTable({
     {
       key: 'actions',
       title: '操作',
-      width: 230,
+      width: 280,
       render: (_value, item) => (
         <Space wrap>
           <Button
@@ -191,6 +193,16 @@ export function ProviderTable({
             onClick={() => onCache(item)}
           >
             缓存数据
+          </Button>
+          <Button
+            theme="borderless"
+            type="primary"
+            size="small"
+            disabled={loading}
+            aria-label={`为 ${item.providerName} 合集打标签`}
+            onClick={() => onTag(item)}
+          >
+            打标签
           </Button>
           <Button
             theme="borderless"

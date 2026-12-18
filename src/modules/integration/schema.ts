@@ -21,6 +21,7 @@ export const externalFiles = sqliteTable(
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     description: text('description').notNull().default(''),
     tags: text('tags').notNull().default('[]'),
+    aiTags: text('ai_tags').notNull().default('[]'),
     keywords: text('keywords').notNull().default(''),
     metadata: text('metadata').notNull().default('{}'),
     remoteUrl: text('remote_url'),

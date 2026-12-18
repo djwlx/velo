@@ -8,6 +8,7 @@ import type { CachedPicRow } from '../repositories/external-files.js';
 import {
   buildRelativeDownloadPath,
   extensionFromImage,
+  localFileExists,
   readLocalImage,
   resolveLocalDownloadPath,
   writeDownloadFile,
@@ -141,6 +142,28 @@ export async function fetchExternalRowImage(
   if (!remoteUrl) throw new Error('缺少远程链接');
   const remote = await fetchProviderImageBySource(row.source, remoteUrl, signal);
   return { ...remote, fromLocal: false };
+}
+
+export async function ensureExternalRowLocal(
+  row: CachedPicRow,
+  signal?: AbortSignal,
+): Promise<CachedPicRow> {
+  if (row.localPath && localFileExists(row.localPath)) return row;
+  const remoteUrl = row.remoteUrl?.trim();
+  if (!remoteUrl) throw new Error('缺少远程链接');
+  const image = await fetchProviderImageBySource(row.source, remoteUrl, signal);
+  const bytes = new Uint8Array(await new Response(image.body).arrayBuffer());
+  if (!bytes.length) throw new Error('empty file');
+  const localPath = localPathForRow(row, image.contentType);
+  await saveExternalImageBytes(row, bytes, image.contentType);
+  return {
+    ...row,
+    downloadStatus: 'done',
+    localPath,
+    mimeType: image.contentType,
+    fileSize: bytes.length,
+    downloadedAt: new Date(),
+  };
 }
 
 const pendingImageSaves = new Map<number, Promise<void>>();

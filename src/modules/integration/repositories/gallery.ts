@@ -20,6 +20,8 @@ export type GalleryFolderSummaryRow = {
   seriesId: string;
   title: string;
   seriesUrl: string;
+  tags: string;
+  aiTags: string;
   imageCount: number;
   coverImageId: number;
 };
@@ -92,6 +94,8 @@ export function listGalleryFolderSummaryRowsByDate(
       seriesId: sql<string>`max(${externalFiles.seriesId})`,
       title: sql<string>`max(${externalFiles.title})`,
       seriesUrl: sql<string>`max(${externalFiles.seriesUrl})`,
+      tags: sql<string>`max(${externalFiles.tags})`,
+      aiTags: sql<string>`max(${externalFiles.aiTags})`,
       imageCount: count(),
       coverImageId: sql<number>`min(${externalFiles.id})`,
     })

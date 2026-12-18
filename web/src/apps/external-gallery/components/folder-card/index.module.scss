@@ -1,6 +1,31 @@
+.folderCardWrap {
+  position: relative;
+  display: flex;
+
+  &:hover,
+  &:focus-within {
+    z-index: 2;
+  }
+
+  &:hover .folderCard,
+  &:focus-within .folderCard {
+    border-color: var(--semi-color-primary);
+    box-shadow: var(--semi-shadow-elevated);
+  }
+
+  &:hover .folderTags,
+  &:focus-within .folderTags {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+}
+
 .folderCard {
   position: relative;
   display: flex;
+  flex: 1;
+  min-inline-size: 0;
   flex-direction: column;
   border: 1px solid var(--semi-color-border);
   border-radius: var(--semi-border-radius-medium);
@@ -9,16 +34,34 @@
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
-
-  &:hover {
-    border-color: var(--semi-color-primary);
-    box-shadow: var(--semi-shadow-elevated);
-  }
 }
 
 .folderCardSelected {
   border-color: var(--semi-color-primary);
   box-shadow: 0 0 0 1px var(--semi-color-primary);
+}
+
+.folderTags {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(100% + 8px);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background-color: var(--semi-color-bg-2);
+  box-shadow: var(--semi-shadow-elevated);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    visibility 0.18s ease;
+  pointer-events: none;
 }
 
 .folderOpen {

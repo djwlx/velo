@@ -7,6 +7,7 @@ import type {
   ExternalGalleryFoldersPage,
   ExternalGalleryTrashResult,
   ExternalLocalDownloadJob,
+  PicTagJob,
 } from './types';
 
 export const getExternalGallery = (
@@ -112,3 +113,21 @@ export const trashExternalGalleryFolders = (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ folders }),
   });
+
+export const startExternalGalleryTagging = (
+  folders: Array<{ provider: string; seriesId: string }>
+) =>
+  request<PicTagJob>('/integration/gallery/tag', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folders }),
+  });
+
+export const getExternalGalleryTaggingStatus = (
+  id: string,
+  options: { signal?: AbortSignal } = {}
+) =>
+  request<PicTagJob | null>(
+    `/integration/gallery/tag/status?id=${encodeURIComponent(id)}`,
+    { toast: false, signal: options.signal }
+  );

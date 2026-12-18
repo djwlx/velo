@@ -14,6 +14,7 @@ import {
   Space,
 } from '@douyinfe/semi-ui';
 
+import { withAuth } from '@/components/permission';
 import { toast } from '@/lib/toast';
 import {
   getExternalGalleryFolder,
@@ -28,7 +29,9 @@ import type {
 import { DownloadProgress } from './components/download-progress';
 import { FolderModal } from './components/folder-modal';
 import { GalleryDateSection } from './components/date-section';
+import { TagProgress } from './components/tag-progress';
 import { useExternalGallery } from './hooks/useExternalGallery';
+import { useFolderTagging } from './hooks/useFolderTagging';
 import { useGalleryProviders } from './hooks/useGalleryProviders';
 import { useLocalDownload } from './hooks/useLocalDownload';
 import { folderKey, VIEW_OPTIONS } from './utils';
@@ -48,6 +51,7 @@ export function ExternalGalleryPage() {
   const [trashOpen, setTrashOpen] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const lastTagFinishedAtRef = useRef<number | null>(null);
 
   const {
     groups,
@@ -68,6 +72,11 @@ export function ExternalGalleryPage() {
     starting: startingDownload,
     startDownload,
   } = useLocalDownload();
+  const {
+    job: tagJob,
+    starting: startingTag,
+    startTagging,
+  } = useFolderTagging();
   const providerOptions = [
     { label: '全部提供方', value: '' },
     ...providers.map((provider) => ({
@@ -155,6 +164,11 @@ export function ExternalGalleryPage() {
     if (started) setSelectedFolders({});
   };
 
+  const handleTagSelected = async () => {
+    const started = await startTagging(Object.values(selectedFolders));
+    if (started) setSelectedFolders({});
+  };
+
   const handleTrashSelected = async () => {
     const folders = Object.values(selectedFolders);
     if (!folders.length || trashing) return;
@@ -179,6 +193,16 @@ export function ExternalGalleryPage() {
       setTrashing(false);
     }
   };
+
+  useEffect(() => {
+    if (!tagJob || tagJob.state === 'running') return;
+    const finishedAt = tagJob.finishedAt ?? null;
+    if (finishedAt === null || finishedAt === lastTagFinishedAtRef.current) {
+      return;
+    }
+    lastTagFinishedAtRef.current = finishedAt;
+    void refresh();
+  }, [refresh, tagJob]);
 
   useEffect(() => {
     if (!hasMoreDates || loading || loadingMore) return;
@@ -244,6 +268,15 @@ export function ExternalGalleryPage() {
                 缓存到本地{selectedCount ? ` (${selectedCount})` : ''}
               </Button>
               <Button
+                theme="outline"
+                type="primary"
+                loading={startingTag}
+                disabled={selectedCount === 0 || tagJob?.state === 'running'}
+                onClick={() => void handleTagSelected()}
+              >
+                打标签{selectedCount ? ` (${selectedCount})` : ''}
+              </Button>
+              <Button
                 type="danger"
                 loading={trashing}
                 disabled={selectedCount === 0}
@@ -264,6 +297,7 @@ export function ExternalGalleryPage() {
       </header>
 
       {downloadJob ? <DownloadProgress job={downloadJob} /> : null}
+      {tagJob ? <TagProgress job={tagJob} /> : null}
 
       {error ? (
         <div className={styles.errorState} role="alert">
@@ -356,4 +390,4 @@ export function ExternalGalleryPage() {
   );
 }
 
-export default ExternalGalleryPage;
+export default withAuth(ExternalGalleryPage, { permission: 'admin' });

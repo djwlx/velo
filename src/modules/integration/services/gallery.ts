@@ -1,4 +1,8 @@
-import { getExternalFileById, trashExternalFileFolders } from '../repositories/external-files.js';
+import {
+  getExternalFileById,
+  parseTags,
+  trashExternalFileFolders,
+} from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import {
   getGalleryDateCount,
@@ -34,6 +38,8 @@ export type GalleryFolder = {
   title: string;
   pageUrl: string;
   date: string;
+  tags: string[];
+  aiTags: string[];
   imageCount: number;
   coverImageId: number;
 };
@@ -111,6 +117,8 @@ function groupFolders(rows: CachedPicRow[], date: string): GalleryFolder[] {
     seriesId: string;
     title: string;
     pageUrl: string;
+    tags: Set<string>;
+    aiTags: Set<string>;
     imageCount: number;
     cover: CachedPicRow;
   };
@@ -126,12 +134,16 @@ function groupFolders(rows: CachedPicRow[], date: string): GalleryFolder[] {
         seriesId: row.seriesId,
         title: row.title,
         pageUrl: row.seriesUrl,
+        tags: new Set(parseTags(row.tags)),
+        aiTags: new Set(parseTags(row.aiTags)),
         imageCount: 1,
         cover: row,
       });
       continue;
     }
     existing.imageCount += 1;
+    for (const tag of parseTags(row.tags)) existing.tags.add(tag);
+    for (const tag of parseTags(row.aiTags)) existing.aiTags.add(tag);
     if (!existing.title && row.title) existing.title = row.title;
     if (!existing.pageUrl && row.seriesUrl) existing.pageUrl = row.seriesUrl;
     if (row.position < existing.cover.position) existing.cover = row;
@@ -145,6 +157,8 @@ function groupFolders(rows: CachedPicRow[], date: string): GalleryFolder[] {
     title: folder.title,
     pageUrl: folder.pageUrl,
     date,
+    tags: [...folder.tags],
+    aiTags: [...folder.aiTags],
     imageCount: folder.imageCount,
     coverImageId: folder.cover.id,
   }));
@@ -159,6 +173,8 @@ function folderSummaryToGalleryFolder(row: GalleryFolderSummaryRow, date: string
     title: row.title,
     pageUrl: row.seriesUrl,
     date,
+    tags: parseTags(row.tags),
+    aiTags: parseTags(row.aiTags),
     imageCount: row.imageCount,
     coverImageId: row.coverImageId,
   };

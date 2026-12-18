@@ -70,6 +70,8 @@ export interface ExternalGalleryFolder {
   title: string;
   pageUrl: string;
   date: string;
+  tags: string[];
+  aiTags: string[];
   imageCount: number;
   coverImageId: number;
 }
@@ -108,6 +110,23 @@ export interface ExternalGalleryFoldersPage {
 export interface ExternalGalleryFolderDetail {
   folder: ExternalGalleryFolder;
   images: ExternalGalleryImage[];
+}
+
+export interface PicTagJob {
+  id: string;
+  provider: string;
+  state: 'running' | 'done' | 'failed';
+  startDate: string;
+  endDate: string;
+  totalFolders: number;
+  processedFolders: number;
+  taggedFolders: number;
+  failedFolders: number;
+  currentFolder: string | null;
+  currentStep: string | null;
+  startedAt: number;
+  finishedAt?: number;
+  error?: string;
 }
 
 export interface ExternalLocalDownloadJob {

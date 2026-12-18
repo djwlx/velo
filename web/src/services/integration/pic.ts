@@ -10,6 +10,7 @@ import type {
   PicProviderCacheStats,
   PicProviderStatus,
   PicProviderSummary,
+  PicTagJob,
 } from './types';
 
 export const getPicProviderList = () =>
@@ -77,3 +78,23 @@ export const runPicAutoUpdate = () =>
   request<PicAutoUpdateRunResult>('/integration/pic/auto-update/run', {
     method: 'POST',
   });
+
+export const startPicTagging = (payload: {
+  provider: string;
+  startDate: string;
+  endDate: string;
+}) =>
+  request<PicTagJob>('/integration/pic/tag', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+export const getPicTaggingStatus = (
+  provider: string,
+  options: { signal?: AbortSignal } = {}
+) =>
+  request<PicTagJob | null>(
+    `/integration/pic/tag/status?provider=${encodeURIComponent(provider)}`,
+    { toast: false, signal: options.signal }
+  );

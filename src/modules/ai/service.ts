@@ -46,6 +46,14 @@ function resolveConfig(
   return { ...connection, model };
 }
 
+export function getAiProviderConfig(): {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+} | null {
+  return resolveConfig({});
+}
+
 export async function getAiStatus(signal?: AbortSignal): Promise<AiStatus> {
   const config = resolveConfig({});
   if (!config) {

@@ -1,0 +1,1 @@
+ALTER TABLE `velo_files_external` ADD `ai_tags` text DEFAULT '[]' NOT NULL;

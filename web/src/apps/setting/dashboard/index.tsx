@@ -13,6 +13,7 @@ import { CacheCleanupCard } from './components/cache-cleanup-card';
 import { CacheCleanupModal } from './components/cache-cleanup-modal';
 import { ProviderCacheDialog } from './components/provider-cache-dialog';
 import { ProviderTable } from './components/provider-table';
+import { ProviderTagDialog } from './components/provider-tag-dialog';
 import { usePicAutoUpdate } from './hooks/usePicAutoUpdate';
 import { usePicCacheStats } from './hooks/usePicCacheStats';
 import { usePicProviders } from './hooks/usePicProviders';
@@ -33,6 +34,7 @@ function AdminDashboardPage() {
   const [clearing, setClearing] = useState(false);
   const [cacheTarget, setCacheTarget] = useState<PicProviderRow | null>(null);
   const [cacheDialogKey, setCacheDialogKey] = useState(0);
+  const [tagTarget, setTagTarget] = useState<PicProviderRow | null>(null);
   const [cleanupProvider, setCleanupProvider] = useState<PicProviderRow | null>(
     null
   );
@@ -275,6 +277,7 @@ function AdminDashboardPage() {
           }
           onPreview={previewProvider}
           onCache={openCacheModal}
+          onTag={setTagTarget}
           onCleanup={setCleanupProvider}
         />
       </Card>
@@ -295,6 +298,17 @@ function AdminDashboardPage() {
           stats={cacheStats[cacheTarget.provider]}
           onClose={() => setCacheTarget(null)}
           onStarted={updateProviderJob}
+        />
+      ) : null}
+
+      {tagTarget ? (
+        <ProviderTagDialog
+          key={tagTarget.provider}
+          provider={tagTarget}
+          onClose={() => {
+            setTagTarget(null);
+            refreshCacheStats();
+          }}
         />
       ) : null}
     </>
