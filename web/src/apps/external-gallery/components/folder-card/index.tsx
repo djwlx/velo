@@ -1,6 +1,7 @@
 import { Checkbox, Tag } from '@douyinfe/semi-ui';
 import { clsx } from 'clsx';
 
+import { useInView } from '@/hooks/useInView';
 import { getExternalGalleryImageUrl } from '@/services/integration';
 import type { ExternalGalleryFolder } from '@/services/integration';
 
@@ -17,25 +18,34 @@ export function FolderCard({
   onToggle: (folder: ExternalGalleryFolder) => void;
   onOpen: (folder: ExternalGalleryFolder) => void;
 }) {
+  const { ref, inView } = useInView<HTMLDivElement>();
+
   return (
-    <article className={clsx(styles.folderCard, selected && styles.folderCardSelected)}>
+    <article
+      className={clsx(styles.folderCard, selected && styles.folderCardSelected)}
+    >
       <button
         type="button"
         className={styles.folderOpen}
         aria-label={`打开文件夹 ${folder.title || folder.seriesId}`}
         onClick={() => onOpen(folder)}
       >
-        <div className={styles.folderCover}>
-          <img
-            src={getExternalGalleryImageUrl(folder.coverImageId)}
-            alt=""
-            loading="lazy"
-            className={styles.folderCoverImage}
-          />
+        <div ref={ref} className={styles.folderCover}>
+          {inView ? (
+            <img
+              src={getExternalGalleryImageUrl(folder.coverImageId)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={styles.folderCoverImage}
+            />
+          ) : null}
           <span className={styles.folderCount}>{folder.imageCount} 张</span>
         </div>
         <div className={styles.folderInfo}>
-          <span className={styles.folderTitle}>{folder.title || folder.seriesId}</span>
+          <span className={styles.folderTitle}>
+            {folder.title || folder.seriesId}
+          </span>
           <div className={styles.folderMeta}>
             <Tag size="small">{folder.providerName}</Tag>
             <span className={styles.folderSeries}>{folder.seriesId}</span>

@@ -143,12 +143,24 @@ export async function fetchExternalRowImage(
   return { ...remote, fromLocal: false };
 }
 
+const pendingImageSaves = new Map<number, Promise<void>>();
+
 export function saveExternalImageBodyAsync(
   row: CachedPicRow,
   body: ReadableStream<Uint8Array>,
   contentType: string,
 ): void {
-  void saveExternalImageBody(row, body, contentType).catch((error) => {
-    rootLogger.error({ err: error, fileId: row.id }, 'save external image to local failed');
-  });
+  // 同一张图片可能被并发请求（多标签页、预览与缩略图同时加载），只保留一个落盘任务。
+  if (pendingImageSaves.has(row.id)) {
+    void body.cancel().catch(() => undefined);
+    return;
+  }
+  const task = saveExternalImageBody(row, body, contentType)
+    .catch((error) => {
+      rootLogger.error({ err: error, fileId: row.id }, 'save external image to local failed');
+    })
+    .finally(() => {
+      pendingImageSaves.delete(row.id);
+    });
+  pendingImageSaves.set(row.id, task);
 }

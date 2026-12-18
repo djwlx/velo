@@ -4,13 +4,17 @@
   gap: 10px;
 }
 
-.thumb:global(.semi-image) {
-  display: block;
-  inline-size: 100%;
+.thumbSlot {
   aspect-ratio: 3 / 4;
   border-radius: var(--semi-border-radius-medium);
   overflow: hidden;
   background-color: var(--semi-color-fill-0);
+}
+
+.thumb:global(.semi-image) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .thumbImg {

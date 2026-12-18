@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createReadStream, lstatSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -68,10 +69,7 @@ export function sanitizePathSegment(value: string, fallback = '未命名'): stri
   return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(safe) ? `_${safe}` : safe;
 }
 
-export function extensionFromImage(
-  remoteUrl: string | null,
-  contentType: string | null,
-): string {
+export function extensionFromImage(remoteUrl: string | null, contentType: string | null): string {
   if (remoteUrl) {
     try {
       const pathname = new URL(remoteUrl).pathname;
@@ -110,7 +108,7 @@ export async function writeDownloadFile(relativePath: string, data: Buffer): Pro
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const temporaryPath = path.join(
     directory,
-    `.${path.basename(absolute)}.${process.pid}.${Date.now()}.tmp`,
+    `.${path.basename(absolute)}.${process.pid}.${randomUUID()}.tmp`,
   );
   try {
     await writeFile(temporaryPath, data, { mode: 0o600 });

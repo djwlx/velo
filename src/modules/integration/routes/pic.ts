@@ -11,7 +11,7 @@ import {
 import { cleanupPicCache } from '../services/cache-cleanup.js';
 import { listProviderCacheStats, startProviderCache } from '../services/cache.js';
 import { getGalleryFileById } from '../services/gallery.js';
-import { fetchProviderImageBySource } from '../services/image.js';
+import { fetchProviderImageBySource, saveExternalImageBodyAsync } from '../services/image.js';
 import { readLocalImage } from '../services/local-files.js';
 import { handleRandomPicRequest } from '../services/pic.js';
 import { getProviderAvailability, listPicProviders } from '../services/providers.js';
@@ -163,7 +163,7 @@ picRoute.get('/file/:id/image', async (c) => {
         status: 200,
         headers: {
           'Content-Type': row.mimeType || local.contentType,
-          'Cache-Control': 'private, max-age=3600',
+          'Cache-Control': 'private, max-age=31536000, immutable',
           'X-Content-Type-Options': 'nosniff',
         },
       });
@@ -174,11 +174,14 @@ picRoute.get('/file/:id/image', async (c) => {
   }
   try {
     const image = await fetchProviderImageBySource(row.source, row.remoteUrl, c.req.raw.signal);
-    return new Response(image.body, {
+    // 首次浏览外部图库时顺手落盘，后续请求直接从本地读取，避免反复回源。
+    const [body, saveBody] = image.body.tee();
+    saveExternalImageBodyAsync(row, saveBody, image.contentType);
+    return new Response(body, {
       status: 200,
       headers: {
         'Content-Type': image.contentType,
-        'Cache-Control': 'private, max-age=3600',
+        'Cache-Control': 'private, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
       },
     });
