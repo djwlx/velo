@@ -36,7 +36,9 @@ export function useExternalGallery(provider?: string) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [expandedDates, setExpandedDates] = useState<Record<string, ExpandedDateState>>({});
+  const [expandedDates, setExpandedDates] = useState<
+    Record<string, ExpandedDateState>
+  >({});
   const [expandedFolders, setExpandedFolders] = useState<
     Record<string, ExpandedFolderState>
   >({});
@@ -62,7 +64,9 @@ export function useExternalGallery(provider?: string) {
         setError(null);
       } catch (loadError) {
         if (signal?.aborted) return;
-        setError(loadError instanceof Error ? loadError.message : '加载外部图库失败');
+        setError(
+          loadError instanceof Error ? loadError.message : '加载外部图库失败'
+        );
       } finally {
         if (!signal?.aborted) {
           if (append) setLoadingMore(false);
@@ -188,7 +192,9 @@ export function useExternalGallery(provider?: string) {
             loading: true,
           };
           const seen = new Set(
-            latest.folders.map((folder) => `${folder.provider}:${folder.seriesId}`)
+            latest.folders.map(
+              (folder) => `${folder.provider}:${folder.seriesId}`
+            )
           );
           const folders = latest.folders.concat(
             result.data.items.filter(

@@ -97,7 +97,10 @@ export function listGalleryFolderSummaryRowsByDate(
     })
     .from(externalFiles)
     .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
-    .groupBy(externalFiles.source, sql`coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`)
+    .groupBy(
+      externalFiles.source,
+      sql`coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`,
+    )
     .orderBy(externalFiles.source, sql`max(${externalFiles.seriesId})`)
     .limit(pageSize)
     .offset((page - 1) * pageSize)
@@ -127,13 +130,7 @@ export function listGalleryRowsBySeries(source: string, seriesId: string): Cache
   return db
     .select()
     .from(externalFiles)
-    .where(
-      and(
-        imageWhere,
-        eq(externalFiles.source, source),
-        eq(externalFiles.seriesId, seriesId),
-      ),
-    )
+    .where(and(imageWhere, eq(externalFiles.source, source), eq(externalFiles.seriesId, seriesId)))
     .orderBy(externalFiles.position, externalFiles.id)
     .all();
 }

@@ -73,9 +73,7 @@ galleryRoute.get('/folders', (c) => {
   if (!provider.ok) {
     return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
   }
-  return c.json(
-    success(listGalleryFoldersByDate(date, page, pageSize, provider.provider)),
-  );
+  return c.json(success(listGalleryFoldersByDate(date, page, pageSize, provider.provider)));
 });
 
 galleryRoute.post('/trash', async (c) => {

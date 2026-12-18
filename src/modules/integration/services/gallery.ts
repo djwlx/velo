@@ -150,10 +150,7 @@ function groupFolders(rows: CachedPicRow[], date: string): GalleryFolder[] {
   }));
 }
 
-function folderSummaryToGalleryFolder(
-  row: GalleryFolderSummaryRow,
-  date: string,
-): GalleryFolder {
+function folderSummaryToGalleryFolder(row: GalleryFolderSummaryRow, date: string): GalleryFolder {
   return {
     provider: row.source,
     providerName: row.sourceName,
@@ -175,12 +172,10 @@ export function listGalleryDates(
   const total = getGalleryDateCount(provider);
   const dateRows = getGalleryDateSummaryRows(page, pageSize, provider);
   const items: GalleryDateGroup[] = dateRows.map((row) => {
-    const folders = listGalleryFolderSummaryRowsByDate(row.date, 1, 12, provider).map(
-      (folder) => folderSummaryToGalleryFolder(folder, row.date),
+    const folders = listGalleryFolderSummaryRowsByDate(row.date, 1, 12, provider).map((folder) =>
+      folderSummaryToGalleryFolder(folder, row.date),
     );
-    const previewImages = listGalleryPreviewRowsByDate(row.date, 12, provider).map(
-      rowToImage,
-    );
+    const previewImages = listGalleryPreviewRowsByDate(row.date, 12, provider).map(rowToImage);
     return {
       date: row.date,
       imageCount: row.imageCount,
@@ -225,10 +220,7 @@ export function listGalleryImagesByDate(
   };
 }
 
-export function getGalleryFolder(
-  provider: string,
-  seriesId: string,
-): GalleryFolderDetail | null {
+export function getGalleryFolder(provider: string, seriesId: string): GalleryFolderDetail | null {
   const rows = listGalleryRowsBySeries(provider, seriesId);
   if (!rows.length) return null;
   const date = rowDate(rows[0] as CachedPicRow);
@@ -241,8 +233,9 @@ export function getGalleryFileById(id: number): CachedPicRow | undefined {
   return getExternalFileById(id);
 }
 
-export function trashGalleryFolders(
-  folders: Array<{ provider: string; seriesId: string }>,
-): { trashedImages: number; trashedFolders: number } {
+export function trashGalleryFolders(folders: Array<{ provider: string; seriesId: string }>): {
+  trashedImages: number;
+  trashedFolders: number;
+} {
   return trashExternalFileFolders(folders);
 }
