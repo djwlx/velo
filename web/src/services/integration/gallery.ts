@@ -5,6 +5,7 @@ import type {
   ExternalGalleryDatesPage,
   ExternalGalleryFolderDetail,
   ExternalGalleryFoldersPage,
+  ExternalGalleryTrashResult,
   ExternalLocalDownloadJob,
 } from './types';
 
@@ -80,4 +81,13 @@ export const getExternalGalleryDownloadStatus = (
   request<ExternalLocalDownloadJob | null>('/integration/gallery/download/status', {
     toast: false,
     signal: options.signal,
+  });
+
+export const trashExternalGalleryFolders = (
+  folders: Array<{ provider: string; seriesId: string }>
+) =>
+  request<ExternalGalleryTrashResult>('/integration/gallery/trash', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folders }),
   });

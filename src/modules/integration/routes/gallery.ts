@@ -10,6 +10,7 @@ import {
   listGalleryDates,
   listGalleryFoldersByDate,
   listGalleryImagesByDate,
+  trashGalleryFolders,
 } from '../services/gallery.js';
 import { parsePositiveInt } from './utils.js';
 
@@ -51,6 +52,43 @@ galleryRoute.get('/folders', (c) => {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
   return c.json(success(listGalleryFoldersByDate(date, page, pageSize)));
+});
+
+galleryRoute.post('/trash', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const rawFolders = (body as Record<string, unknown>).folders;
+  if (!Array.isArray(rawFolders) || !rawFolders.length) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const unique = new Map<string, { provider: string; seriesId: string }>();
+  for (const item of rawFolders) {
+    if (!item || typeof item !== 'object') {
+      return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+    }
+    const record = item as Record<string, unknown>;
+    const provider = findPicProvider(
+      typeof record.provider === 'string' ? record.provider : '',
+    );
+    if (!provider) {
+      return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
+    }
+    const seriesId = typeof record.seriesId === 'string' ? record.seriesId.trim() : '';
+    if (!seriesId || seriesId.length > 500) {
+      return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+    }
+    unique.set(`${provider.key}\u0000${seriesId}`, {
+      provider: provider.key,
+      seriesId,
+    });
+  }
+  if (unique.size > 200) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  return c.json(success(trashGalleryFolders([...unique.values()])));
 });
 
 galleryRoute.get('/folder', (c) => {

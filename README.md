@@ -129,7 +129,9 @@ folders (`{ folders: [{ provider, seriesId }] }`), and
 `POST /api/integration/pic/cache/cleanup` clears cached external files. Body `{ "mode": "all" }`
 deletes every record and local file; `{ "mode": "keepRecentDays", "days": 7 }` keeps the latest
 N calendar days, trims covered date ranges, and removes older local files. An optional
-`provider` field restricts cleanup to a single provider.
+`provider` field restricts cleanup to a single provider. `POST /api/integration/gallery/trash` with
+`{ "folders": [{ "provider", "seriesId" }] }` logically deletes selected folders by setting
+`deleted_at`; hidden rows are excluded from random picks, search, stats, and the external gallery.
 
 `GET /api/integration/pic/search` searches cached images by `keyword` (matches title, tags,
 request keyword, provider, series ID, and page URL), with optional `category`, `provider`/`source`,

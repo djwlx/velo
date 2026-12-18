@@ -5,9 +5,13 @@ import {
   IconLoading,
   IconRefresh,
 } from '@douyinfe/semi-icons';
-import { Button, List, RadioGroup, Space } from '@douyinfe/semi-ui';
+import { Button, List, Modal, RadioGroup, Space } from '@douyinfe/semi-ui';
 
-import { getExternalGalleryFolder } from '@/services/integration';
+import { toast } from '@/lib/toast';
+import {
+  getExternalGalleryFolder,
+  trashExternalGalleryFolders,
+} from '@/services/integration';
 import type {
   ExternalGalleryDateGroup,
   ExternalGalleryFolder,
@@ -31,6 +35,8 @@ export function ExternalGalleryPage() {
   const [folderTarget, setFolderTarget] = useState<ExternalGalleryFolder | null>(null);
   const [folderImages, setFolderImages] = useState<ExternalGalleryImage[]>([]);
   const [folderLoading, setFolderLoading] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashing, setTrashing] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const {
@@ -114,6 +120,31 @@ export function ExternalGalleryPage() {
     if (started) setSelectedFolders({});
   };
 
+  const handleTrashSelected = async () => {
+    const folders = Object.values(selectedFolders);
+    if (!folders.length || trashing) return;
+    setTrashing(true);
+    try {
+      const result = await trashExternalGalleryFolders(
+        folders.map((folder) => ({
+          provider: folder.provider,
+          seriesId: folder.seriesId,
+        }))
+      );
+      toast.add({
+        type: 'success',
+        title: `已将 ${result.data.trashedFolders} 个合集放入废纸篓`,
+      });
+      setSelectedFolders({});
+      setTrashOpen(false);
+      await refresh();
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setTrashing(false);
+    }
+  };
+
   useEffect(() => {
     if (!hasMoreDates || loading || loadingMore) return;
     const target = loadMoreRef.current;
@@ -165,6 +196,14 @@ export function ExternalGalleryPage() {
                 onClick={() => void handleDownloadSelected()}
               >
                 缓存到本地{selectedCount ? ` (${selectedCount})` : ''}
+              </Button>
+              <Button
+                type="danger"
+                loading={trashing}
+                disabled={selectedCount === 0}
+                onClick={() => setTrashOpen(true)}
+              >
+                放入废纸篓{selectedCount ? ` (${selectedCount})` : ''}
               </Button>
             </>
           ) : null}
@@ -244,6 +283,20 @@ export function ExternalGalleryPage() {
         loading={folderLoading}
         onClose={() => setFolderTarget(null)}
       />
+
+      <Modal
+        visible={trashOpen}
+        title="放入废纸篓"
+        centered
+        okText="放入废纸篓"
+        cancelText="取消"
+        confirmLoading={trashing}
+        okButtonProps={{ type: 'danger' }}
+        onCancel={() => setTrashOpen(false)}
+        onOk={() => void handleTrashSelected()}
+      >
+        确定将选中的 {selectedCount} 个合集放入废纸篓吗？图片记录仍会保留在数据库中，但不会再出现在随机图片和外部图库中。
+      </Modal>
     </main>
   );
 }

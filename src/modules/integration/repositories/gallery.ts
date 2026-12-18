@@ -1,10 +1,10 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { db } from '../../../libs/db/index.js';
 import { externalFiles } from '../schema.js';
 import type { CachedPicRow } from './external-files.js';
 
-const imageWhere = eq(externalFiles.mediaType, 'image');
+const imageWhere = and(eq(externalFiles.mediaType, 'image'), isNull(externalFiles.deletedAt));
 const dateExpression = sql<string>`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch')`;
 const folderKeyExpression = sql`${externalFiles.source} || ':' || coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`;
 

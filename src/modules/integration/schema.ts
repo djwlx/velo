@@ -18,6 +18,7 @@ export const externalFiles = sqliteTable(
     position: integer('position').notNull().default(0),
     title: text('title').notNull().default(''),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     description: text('description').notNull().default(''),
     tags: text('tags').notNull().default('[]'),
     keywords: text('keywords').notNull().default(''),

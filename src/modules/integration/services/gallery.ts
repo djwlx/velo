@@ -1,4 +1,4 @@
-import { getExternalFileById } from '../repositories/external-files.js';
+import { getExternalFileById, trashExternalFileFolders } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import {
   getGalleryDateCount,
@@ -231,4 +231,10 @@ export function getGalleryFolder(
 
 export function getGalleryFileById(id: number): CachedPicRow | undefined {
   return getExternalFileById(id);
+}
+
+export function trashGalleryFolders(
+  folders: Array<{ provider: string; seriesId: string }>,
+): { trashedImages: number; trashedFolders: number } {
+  return trashExternalFileFolders(folders);
 }

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
 import { db, getRunChanges } from '../../../libs/db/index.js';
@@ -61,7 +61,7 @@ function cachedWhere(options: {
   category?: PicCategory;
   keyword?: string;
 }): SQL | undefined {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [isNull(externalFiles.deletedAt)];
   if (options.provider) conditions.push(eq(externalFiles.source, options.provider));
   if (options.providerKeys !== undefined) {
     if (!options.providerKeys.length) return sql`1 = 0`;
@@ -251,12 +251,19 @@ export function getExternalFileCounts(): Array<{
   const totalRows = db
     .select({ source: externalFiles.source, value: count() })
     .from(externalFiles)
+    .where(isNull(externalFiles.deletedAt))
     .groupBy(externalFiles.source)
     .all();
   const localRows = db
     .select({ source: externalFiles.source, value: count() })
     .from(externalFiles)
-    .where(and(isNotNull(externalFiles.localPath), ne(externalFiles.localPath, '')))
+    .where(
+      and(
+        isNull(externalFiles.deletedAt),
+        isNotNull(externalFiles.localPath),
+        ne(externalFiles.localPath, ''),
+      ),
+    )
     .groupBy(externalFiles.source)
     .all();
   const localMap = new Map(localRows.map((row) => [row.source, row.value]));
@@ -274,7 +281,13 @@ export function listExternalFileRowsBySeries(
   return db
     .select()
     .from(externalFiles)
-    .where(and(eq(externalFiles.source, source), eq(externalFiles.seriesId, seriesId)))
+    .where(
+      and(
+        eq(externalFiles.source, source),
+        eq(externalFiles.seriesId, seriesId),
+        isNull(externalFiles.deletedAt),
+      ),
+    )
     .orderBy(externalFiles.position, externalFiles.id)
     .all();
 }
@@ -298,7 +311,40 @@ export function updateExternalFileLocalState(
 }
 
 export function getExternalFileById(id: number): CachedPicRow | undefined {
-  return db.select().from(externalFiles).where(eq(externalFiles.id, id)).get();
+  return db
+    .select()
+    .from(externalFiles)
+    .where(and(eq(externalFiles.id, id), isNull(externalFiles.deletedAt)))
+    .get();
+}
+
+export function trashExternalFileFolders(
+  folders: Array<{ provider: string; seriesId: string }>,
+): { trashedImages: number; trashedFolders: number } {
+  const now = new Date();
+  let trashedImages = 0;
+  let trashedFolders = 0;
+  db.transaction((tx) => {
+    for (const folder of folders) {
+      const result = tx
+        .update(externalFiles)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(externalFiles.source, folder.provider),
+            eq(externalFiles.seriesId, folder.seriesId),
+            isNull(externalFiles.deletedAt),
+          ),
+        )
+        .run();
+      const changes = getRunChanges(result);
+      if (changes > 0) {
+        trashedFolders += 1;
+        trashedImages += changes;
+      }
+    }
+  });
+  return { trashedImages, trashedFolders };
 }
 
 export function hasExternalFilesForDate(source: string, date: string): boolean {

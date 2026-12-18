@@ -135,3 +135,8 @@ export interface PicCacheCleanupResult {
   cutoffDate?: string;
   provider?: string;
 }
+
+export interface ExternalGalleryTrashResult {
+  trashedImages: number;
+  trashedFolders: number;
+}
