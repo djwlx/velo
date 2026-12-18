@@ -122,6 +122,12 @@ export function ProviderTable({
       render: (_value, item) => cacheStats[item.provider]?.localCount ?? '-',
     },
     {
+      key: 'taggedCount',
+      title: '已打标签',
+      width: 100,
+      render: (_value, item) => cacheStats[item.provider]?.taggedCount ?? '-',
+    },
+    {
       key: 'cacheRange',
       title: '缓存日期',
       width: 220,

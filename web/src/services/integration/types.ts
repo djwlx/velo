@@ -42,6 +42,7 @@ export interface PicProviderCacheStats {
   provider: string;
   cachedCount: number;
   localCount: number;
+  taggedCount: number;
   ranges: PicCacheRange[];
   cachedFrom: string | null;
   cachedTo: string | null;

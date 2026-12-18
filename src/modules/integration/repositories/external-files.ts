@@ -251,6 +251,7 @@ export function getExternalFileCounts(): Array<{
   source: string;
   cachedCount: number;
   localCount: number;
+  taggedCount: number;
 }> {
   const totalRows = db
     .select({ source: externalFiles.source, value: count() })
@@ -270,11 +271,19 @@ export function getExternalFileCounts(): Array<{
     )
     .groupBy(externalFiles.source)
     .all();
+  const taggedRows = db
+    .select({ source: externalFiles.source, value: count() })
+    .from(externalFiles)
+    .where(and(isNull(externalFiles.deletedAt), ne(externalFiles.aiTags, '[]')))
+    .groupBy(externalFiles.source)
+    .all();
   const localMap = new Map(localRows.map((row) => [row.source, row.value]));
+  const taggedMap = new Map(taggedRows.map((row) => [row.source, row.value]));
   return totalRows.map((row) => ({
     source: row.source,
     cachedCount: row.value,
     localCount: localMap.get(row.source) ?? 0,
+    taggedCount: taggedMap.get(row.source) ?? 0,
   }));
 }
 

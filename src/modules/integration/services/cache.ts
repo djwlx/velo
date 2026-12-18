@@ -51,6 +51,7 @@ export type ProviderCacheStats = {
   provider: string;
   cachedCount: number;
   localCount: number;
+  taggedCount: number;
   ranges: ProviderCacheRange[];
   cachedFrom: string | null;
   cachedTo: string | null;
@@ -94,7 +95,11 @@ export function listProviderCacheStats(): ProviderCacheStats[] {
   const counts = new Map(
     getExternalFileCounts().map((row) => [
       row.source,
-      { cachedCount: row.cachedCount, localCount: row.localCount },
+      {
+        cachedCount: row.cachedCount,
+        localCount: row.localCount,
+        taggedCount: row.taggedCount,
+      },
     ]),
   );
   const rangesBySource = new Map<string, ProviderCacheRange[]>();
@@ -111,6 +116,7 @@ export function listProviderCacheStats(): ProviderCacheStats[] {
       provider: provider.key,
       cachedCount: count?.cachedCount ?? 0,
       localCount: count?.localCount ?? 0,
+      taggedCount: count?.taggedCount ?? 0,
       ranges,
       cachedFrom: ranges.length ? (ranges[0]?.startDate ?? null) : null,
       cachedTo: ranges.length ? (ranges[ranges.length - 1]?.endDate ?? null) : null,
