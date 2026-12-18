@@ -7,10 +7,6 @@ export type FormTextAreaProps = ComponentProps<typeof Form.TextArea> & {
   required?: boolean;
 };
 
-export function FormTextArea({
-  required,
-  rules,
-  ...props
-}: FormTextAreaProps) {
+export function FormTextArea({ required, rules, ...props }: FormTextAreaProps) {
   return <Form.TextArea {...props} rules={withRequiredRule(required, rules)} />;
 }

@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { DatePicker, Modal, Progress, RadioGroup, Tag } from '@douyinfe/semi-ui';
+import {
+  DatePicker,
+  Modal,
+  Progress,
+  RadioGroup,
+  Tag,
+} from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
 import { startPicProviderCache } from '@/services/integration';
@@ -41,14 +47,19 @@ export function ProviderCacheDialog({
   const [cacheStartDate, setCacheStartDate] = useState(() =>
     addDays(formatDateInput(new Date()), -6)
   );
-  const [cacheEndDate, setCacheEndDate] = useState(() => formatDateInput(new Date()));
+  const [cacheEndDate, setCacheEndDate] = useState(() =>
+    formatDateInput(new Date())
+  );
   const [startingCache, setStartingCache] = useState(false);
 
   const targetJob = stats?.job ?? null;
   const targetJobRunning = targetJob?.state === 'running';
   const targetJobPercent =
     targetJob && targetJob.totalDays > 0
-      ? Math.min(100, Math.round((targetJob.processedDays / targetJob.totalDays) * 100))
+      ? Math.min(
+          100,
+          Math.round((targetJob.processedDays / targetJob.totalDays) * 100)
+        )
       : 0;
   const previewRange = useMemo(() => {
     const today = formatDateInput(new Date());
@@ -91,7 +102,10 @@ export function ProviderCacheDialog({
           : {}),
       });
       onStarted(provider.provider, result.data);
-      toast.add({ type: 'success', title: `已开始缓存 ${provider.providerName}` });
+      toast.add({
+        type: 'success',
+        title: `已开始缓存 ${provider.providerName}`,
+      });
     } catch {
       // 请求层已经提示错误。
     } finally {
@@ -115,7 +129,8 @@ export function ProviderCacheDialog({
       <div className={styles.content}>
         <div className={styles.summary}>
           <p className={styles.summaryText}>
-            已缓存 {stats?.cachedCount ?? 0} 条，本地缓存 {stats?.localCount ?? 0} 条
+            已缓存 {stats?.cachedCount ?? 0} 条，本地缓存{' '}
+            {stats?.localCount ?? 0} 条
           </p>
           <p className={styles.summaryText}>
             已覆盖日期：{formatRanges(stats?.ranges ?? [])}
@@ -127,7 +142,9 @@ export function ProviderCacheDialog({
           value={cachePreset}
           options={PRESET_OPTIONS}
           disabled={targetJobRunning}
-          onChange={(event) => setCachePreset(String(event.target.value) as PicCachePreset)}
+          onChange={(event) =>
+            setCachePreset(String(event.target.value) as PicCachePreset)
+          }
         />
 
         {cachePreset === 'custom' ? (
@@ -200,7 +217,9 @@ export function ProviderCacheDialog({
             />
             <p className={styles.hint}>
               缓存范围：{targetJob.startDate} ~ {targetJob.endDate}
-              {targetJob.currentDate ? `，当前日期：${targetJob.currentDate}` : ''}
+              {targetJob.currentDate
+                ? `，当前日期：${targetJob.currentDate}`
+                : ''}
             </p>
             {targetJob.error ? (
               <p className={styles.error}>错误：{targetJob.error}</p>

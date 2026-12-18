@@ -1,6 +1,6 @@
 import { picProviders } from '../providers/index.js';
-import type { PicCategory, PicProvider, PicRequestOptions } from '../types.js';
 import { getDisabledPicProviderKeys } from '../settings.js';
+import type { PicCategory, PicProvider, PicRequestOptions } from '../types.js';
 
 export type ProviderAvailability = {
   provider: string;
@@ -17,10 +17,7 @@ export type ProviderSummary = {
   enabled: boolean;
 };
 
-export function selectPicProviders(query: {
-  category?: number;
-  provider?: string;
-}): PicProvider[] {
+export function selectPicProviders(query: { category?: number; provider?: string }): PicProvider[] {
   return picProviders.filter((provider) => {
     if (query.category !== undefined && provider.category !== query.category) return false;
     if (query.provider !== undefined && provider.key !== query.provider) return false;
@@ -67,8 +64,6 @@ export async function getProviderAvailability(
     ? picProviders.filter((provider) => provider.key === providerKey)
     : picProviders;
   return Promise.all(
-    providers.map((provider) =>
-      checkProviderAvailability(provider, disabledProviders, options),
-    ),
+    providers.map((provider) => checkProviderAvailability(provider, disabledProviders, options)),
   );
 }

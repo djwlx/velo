@@ -1,7 +1,10 @@
 import { Button, Progress, Space, Switch, Table, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 
-import type { PicProviderCacheStats, PicProviderRow } from '@/services/integration';
+import type {
+  PicProviderCacheStats,
+  PicProviderRow,
+} from '@/services/integration';
 
 import { formatRanges } from '../utils';
 import styles from './provider-table.module.scss';
@@ -75,7 +78,8 @@ export function ProviderTable({
           checked={item.enabled}
           loading={togglingProvider === item.provider}
           disabled={
-            loading || (togglingProvider !== null && togglingProvider !== item.provider)
+            loading ||
+            (togglingProvider !== null && togglingProvider !== item.provider)
           }
           aria-label={`${item.enabled ? '禁用' : '启用'} ${item.providerName}`}
           onChange={(checked) => onToggle(item, checked)}
@@ -119,7 +123,8 @@ export function ProviderTable({
       key: 'cacheRange',
       title: '缓存日期',
       width: 220,
-      render: (_value, item) => formatRanges(cacheStats[item.provider]?.ranges ?? []),
+      render: (_value, item) =>
+        formatRanges(cacheStats[item.provider]?.ranges ?? []),
     },
     {
       key: 'cacheProgress',
@@ -131,14 +136,22 @@ export function ProviderTable({
         if (job.state === 'running') {
           const percent =
             job.totalDays > 0
-              ? Math.min(100, Math.round((job.processedDays / job.totalDays) * 100))
+              ? Math.min(
+                  100,
+                  Math.round((job.processedDays / job.totalDays) * 100)
+                )
               : 0;
           return (
             <div className={styles.cacheProgressCell}>
               <span>
                 缓存中 {job.processedDays}/{job.totalDays} 天
               </span>
-              <Progress percent={percent} showInfo={false} size="small" aria-label="缓存进度" />
+              <Progress
+                percent={percent}
+                showInfo={false}
+                size="small"
+                aria-label="缓存进度"
+              />
               <span>{job.currentDate ?? ''}</span>
             </div>
           );

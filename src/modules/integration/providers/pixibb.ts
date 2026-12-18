@@ -92,18 +92,14 @@ async function fetchAlbumPage(
   if (cached && Date.now() - cached.time < PIXI_PAGE_CACHE_TTL_MS) {
     return { entries: cached.entries, maxPage: cached.maxPage };
   }
-  const pageUrl =
-    page === 1
-      ? `${PIXI_HUB_BASE}/albums/`
-      : `${PIXI_HUB_BASE}/albums/page/${page}/`;
+  const pageUrl = page === 1 ? `${PIXI_HUB_BASE}/albums/` : `${PIXI_HUB_BASE}/albums/page/${page}/`;
   const response = await fetch(pageUrl, { headers: requestHeaders(), signal });
   if (!response.ok) return null;
   const html = await response.text();
   const entries = extractCardEntries(html, pageUrl);
   let maxPage = page;
   if (page === 1) {
-    const pageNumberPattern =
-      /<a\b[^>]*class\s*=\s*["'][^"']*\bpage-numbers\b[^"']*["'][^>]*>/gi;
+    const pageNumberPattern = /<a\b[^>]*class\s*=\s*["'][^"']*\bpage-numbers\b[^"']*["'][^>]*>/gi;
     const pageNumbers = [...html.matchAll(pageNumberPattern)].map((match) => {
       const href = readHtmlAttribute(match[0], 'href');
       try {
@@ -320,10 +316,8 @@ async function loadPost(slug: string, signal?: AbortSignal): Promise<PixiPost | 
 
   const canonicalTag = /<link\b[^>]*rel\s*=\s*["']canonical["'][^>]*>/i.exec(html)?.[0];
   const canonical =
-    resolveHttpsUrl(
-      canonicalTag ? readHtmlAttribute(canonicalTag, 'href') : undefined,
-      pageUrl,
-    ) ?? pageUrl;
+    resolveHttpsUrl(canonicalTag ? readHtmlAttribute(canonicalTag, 'href') : undefined, pageUrl) ??
+    pageUrl;
   let canonicalOrigin = originHost;
   try {
     canonicalOrigin = new URL(canonical).origin;
@@ -368,10 +362,7 @@ async function loadPost(slug: string, signal?: AbortSignal): Promise<PixiPost | 
   };
 }
 
-async function pickPost(
-  slugs: readonly string[],
-  signal?: AbortSignal,
-): Promise<PixiPost | null> {
+async function pickPost(slugs: readonly string[], signal?: AbortSignal): Promise<PixiPost | null> {
   for (const slug of shuffled(slugs).slice(0, 12)) {
     const post = await loadPost(slug, signal);
     if (post) return post;
@@ -406,18 +397,16 @@ export const pixibbProvider: PicProvider = {
       const response = await fetch(pageUrl, { headers, signal: options.signal });
       if (!response.ok) return null;
       html = await response.text();
-      const pageNumberPattern =
-        /<a\b[^>]*class\s*=\s*["'][^"']*\bpage-numbers\b[^"']*["'][^>]*>/gi;
-      const pageNumbers = [...html.matchAll(pageNumberPattern)]
-        .map((match) => {
-          const href = readHtmlAttribute(match[0], 'href');
-          try {
-            const pathname = new URL(decodeHtmlEntities(href), pageUrl).pathname;
-            return Number(/\/page\/(\d+)\/?$/.exec(pathname)?.[1]) || 1;
-          } catch {
-            return 1;
-          }
-        });
+      const pageNumberPattern = /<a\b[^>]*class\s*=\s*["'][^"']*\bpage-numbers\b[^"']*["'][^>]*>/gi;
+      const pageNumbers = [...html.matchAll(pageNumberPattern)].map((match) => {
+        const href = readHtmlAttribute(match[0], 'href');
+        try {
+          const pathname = new URL(decodeHtmlEntities(href), pageUrl).pathname;
+          return Number(/\/page\/(\d+)\/?$/.exec(pathname)?.[1]) || 1;
+        } catch {
+          return 1;
+        }
+      });
       const page = randomInt(1, Math.max(1, ...pageNumbers));
       if (page > 1) {
         const pageUrlWithNumber = `${PIXI_HUB_BASE}/albums/page/${page}/`;

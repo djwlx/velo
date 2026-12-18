@@ -11,9 +11,7 @@ export function getDisabledPicProviderKeys(): Set<string> {
     if (!Array.isArray(parsed)) return new Set();
     const validKeys = new Set(picProviders.map((provider) => provider.key));
     return new Set(
-      parsed.filter(
-        (key): key is string => typeof key === 'string' && validKeys.has(key),
-      ),
+      parsed.filter((key): key is string => typeof key === 'string' && validKeys.has(key)),
     );
   } catch {
     return new Set();

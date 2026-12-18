@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 
 import { authMiddleware } from '../middleware/auth.js';
-import { authRoute } from '../modules/auth/route.js';
 import { astrbotRoute } from '../modules/astrbot/route.js';
+import { authRoute } from '../modules/auth/route.js';
 import { configRoute } from '../modules/config/route.js';
 import { filesRoute } from '../modules/files/route.js';
 import { integrationRoute } from '../modules/integration/route.js';

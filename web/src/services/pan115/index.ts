@@ -151,8 +151,7 @@ export interface Pan115CacheStats {
   cachedRandomVideoCount: number;
 }
 
-export const get115CacheStats = () =>
-  request<Pan115CacheStats>('/115/stats');
+export const get115CacheStats = () => request<Pan115CacheStats>('/115/stats');
 
 export const start115QrLogin = () =>
   request<{ sessionId: string; imageDataUrl: string; expiresAt: number }>(

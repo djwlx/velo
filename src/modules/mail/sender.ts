@@ -39,9 +39,7 @@ export async function sendMail(
   });
   try {
     const info = await transporter.sendMail({
-      from: config.fromName
-        ? { name: config.fromName, address: config.from }
-        : config.from,
+      from: config.fromName ? { name: config.fromName, address: config.from } : config.from,
       to: options.to,
       subject: options.subject,
       text: options.text,

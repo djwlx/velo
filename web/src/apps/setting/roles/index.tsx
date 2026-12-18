@@ -1,4 +1,4 @@
-import { IconDelete, IconEdit,IconPlus } from '@douyinfe/semi-icons';
+import { IconDelete, IconEdit, IconPlus } from '@douyinfe/semi-icons';
 import { Button, Card, Modal, Table, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useState } from 'react';

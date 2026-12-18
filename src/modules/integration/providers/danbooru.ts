@@ -1,10 +1,5 @@
 import { pickRandom } from '../../../utils/number.js';
-import type {
-  PicProvider,
-  PicRequestOptions,
-  PicSearchOptions,
-  ProviderPic,
-} from '../types.js';
+import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
 import { fetchJson, probeUrl } from './http.js';
 import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
 

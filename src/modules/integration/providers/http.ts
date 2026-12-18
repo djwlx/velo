@@ -44,15 +44,9 @@ export function buildUrl(base: string, params?: RequestQuery): string {
   return url.href;
 }
 
-export async function fetchText(
-  url: string,
-  options: RequestOptions = {},
-): Promise<TextResponse> {
+export async function fetchText(url: string, options: RequestOptions = {}): Promise<TextResponse> {
   const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
-    options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-  );
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const externalSignal = options.signal;
   const abort = () => controller.abort();
   if (externalSignal) {
@@ -94,10 +88,7 @@ export async function fetchJson<T>(
   return { response, data };
 }
 
-export async function probeUrl(
-  url: string,
-  options: RequestOptions = {},
-): Promise<boolean> {
+export async function probeUrl(url: string, options: RequestOptions = {}): Promise<boolean> {
   try {
     const { response } = await fetchText(url, {
       ...options,

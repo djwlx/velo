@@ -11,10 +11,7 @@ function hasInvalidHostChars(value: string): boolean {
   return false;
 }
 
-export function validateMailConfigValue(
-  key: ConfigKey,
-  value: string,
-): MessageKey | undefined {
+export function validateMailConfigValue(key: ConfigKey, value: string): MessageKey | undefined {
   const trimmed = value.trim();
   if (trimmed === '') return undefined;
   switch (key) {
@@ -32,9 +29,7 @@ export function validateMailConfigValue(
     case ConfigKey.mailSecure:
       return trimmed === 'true' || trimmed === 'false' ? undefined : 'invalidMailConfig';
     case ConfigKey.mailFrom:
-      return trimmed.length <= 320 && EMAIL_PATTERN.test(trimmed)
-        ? undefined
-        : 'invalidMailConfig';
+      return trimmed.length <= 320 && EMAIL_PATTERN.test(trimmed) ? undefined : 'invalidMailConfig';
     case ConfigKey.mailFromName:
       return trimmed.length <= 100 ? undefined : 'invalidMailConfig';
     case ConfigKey.mailUser:

@@ -1,17 +1,7 @@
-import type {
-  PicProvider,
-  PicRequestOptions,
-  PicSearchOptions,
-  ProviderPic,
-} from '../types.js';
 import { addDays, dateStringToDate } from '../cache-dates.js';
+import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
 import { buildUrl, fetchText, probeUrl } from './http.js';
-import {
-  readHtmlAttribute,
-  resolveHttpsUrl,
-  shuffled,
-  stripHtml,
-} from './utils.js';
+import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from './utils.js';
 
 const GELBOORU_BASE = 'https://gelbooru.com';
 const GELBOORU_REFERER = 'https://gelbooru.com/';
@@ -106,7 +96,6 @@ async function loadPostById(
     images: [{ url }],
   };
 }
-
 
 async function fetchListIds(
   headers: Record<string, string>,

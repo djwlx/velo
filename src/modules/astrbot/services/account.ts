@@ -1,8 +1,5 @@
 import { AstrBotClient, normalizeAstrBotBaseUrl } from '../../../libs/astrbot/index.js';
-import type {
-  AstrBotClientOptions,
-  AstrBotConnectionResult,
-} from '../../../libs/astrbot/index.js';
+import type { AstrBotClientOptions, AstrBotConnectionResult } from '../../../libs/astrbot/index.js';
 import { validateAstrBotConfigValue } from '../../config/astrbot.js';
 import { getConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';

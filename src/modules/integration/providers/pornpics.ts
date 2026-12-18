@@ -1,18 +1,8 @@
 import { pickRandom } from '../../../utils/number.js';
 import { dateStringToDate, todayDateString } from '../cache-dates.js';
-import type {
-  PicProvider,
-  PicRequestOptions,
-  PicSearchOptions,
-  ProviderPic,
-} from '../types.js';
+import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
 import { fetchJson, fetchText, probeUrl } from './http.js';
-import {
-  readHtmlAttribute,
-  resolveHttpsUrl,
-  shuffled,
-  stripHtml,
-} from './utils.js';
+import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from './utils.js';
 
 const PORN_PICS_BASE = 'https://www.pornpics.com';
 const PORN_PICS_REFERER = 'https://www.pornpics.com/';
@@ -97,9 +87,7 @@ async function listGalleries(
       signal,
     });
     if (!Array.isArray(data)) return [];
-    return data
-      .map(parseGalleryItem)
-      .filter((gallery): gallery is Gallery => Boolean(gallery));
+    return data.map(parseGalleryItem).filter((gallery): gallery is Gallery => Boolean(gallery));
   }
 
   // 与 Hentai-Park 一致优先使用评分页的 HTML 卡片，命中后无需再请求热门接口。

@@ -22,7 +22,8 @@ export function folderKey(
 
 export function formatDateHeading(date: string): string {
   const parts = date.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return date;
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part)))
+    return date;
   return dateHeadingFormatter.format(
     new Date(parts[0] as number, (parts[1] as number) - 1, parts[2])
   );

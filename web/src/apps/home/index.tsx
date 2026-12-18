@@ -1,4 +1,9 @@
-import { IconFolderOpen, IconGallery, IconImage, IconVideo } from '@douyinfe/semi-icons';
+import {
+  IconFolderOpen,
+  IconGallery,
+  IconImage,
+  IconVideo,
+} from '@douyinfe/semi-icons';
 
 import styles from './index.module.scss';
 import { AppCard } from './components/app-card';

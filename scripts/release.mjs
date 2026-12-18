@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function git(...args) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  }).trim();
 }
 
 try {
@@ -16,7 +20,8 @@ try {
   }
 
   const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
-  const match = typeof version === 'string' && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+  const match =
+    typeof version === 'string' && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
   if (!match) throw new Error('package.json 的 version 必须是 x.y.z 格式的稳定版本。');
 
   const next = [BigInt(match[1]), BigInt(match[2]), BigInt(match[3]) + 1n];
@@ -25,10 +30,12 @@ try {
   git('fetch', '--tags', 'origin');
 
   const tags = git('tag', '--list', 'v*').split('\n').filter(Boolean);
-  const versions = tags.map((name) => {
-    const parts = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(name);
-    return parts ? { name, parts: parts.slice(1).map(BigInt) } : null;
-  }).filter(Boolean);
+  const versions = tags
+    .map((name) => {
+      const parts = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(name);
+      return parts ? { name, parts: parts.slice(1).map(BigInt) } : null;
+    })
+    .filter(Boolean);
   versions.sort((a, b) => {
     for (let i = 0; i < 3; i++) {
       if (a.parts[i] !== b.parts[i]) return a.parts[i] > b.parts[i] ? -1 : 1;
@@ -38,7 +45,10 @@ try {
   const latest = versions[0];
   if (latest) {
     console.log(`最新稳定标签：${latest.name}`);
-    const newer = next.some((part, i) => part > latest.parts[i] && next.slice(0, i).every((p, j) => p === latest.parts[j]));
+    const newer = next.some(
+      (part, i) =>
+        part > latest.parts[i] && next.slice(0, i).every((p, j) => p === latest.parts[j]),
+    );
     if (!newer) throw new Error(`${tag} 不大于最新标签 ${latest.name}，请先同步仓库版本。`);
   }
 

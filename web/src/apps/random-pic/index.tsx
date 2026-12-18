@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  IconDelete,
-  IconFolderOpen,
-  IconRefresh,
-} from '@douyinfe/semi-icons';
+import { IconDelete, IconFolderOpen, IconRefresh } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
@@ -62,7 +58,7 @@ export function RandomPicPage() {
       if (
         target instanceof HTMLElement &&
         target.closest(
-          'button, a, input, textarea, select, video, [contenteditable="true"]',
+          'button, a, input, textarea, select, video, [contenteditable="true"]'
         )
       ) {
         return;

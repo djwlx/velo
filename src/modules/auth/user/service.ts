@@ -4,8 +4,8 @@ import { ErrorCode } from '@velo/shared';
 import type { Handler } from 'hono';
 
 import { ADMIN_ROLE } from '../../../config/permissions.js';
-import { db } from '../../../libs/db/index.js';
 import type { MessageKey } from '../../../i18n/index.js';
+import { db } from '../../../libs/db/index.js';
 import { createAccessToken } from '../../../libs/jwt.js';
 import { fail, success } from '../../../utils/response.js';
 import { getUserPermissions } from '../permission/repository.js';

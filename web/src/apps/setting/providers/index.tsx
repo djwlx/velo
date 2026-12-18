@@ -11,10 +11,9 @@ import { EmailConfigModal } from './components/email-config-modal';
 import { loadMailConfig } from './mail-config';
 
 function Providers() {
-  const { data: statusData, refetch } = useRequestQuery(
-    get115AccountStatus
-  );
-  const { data: mailData, refetch: refetchMail } = useRequestQuery(loadMailConfig);
+  const { data: statusData, refetch } = useRequestQuery(get115AccountStatus);
+  const { data: mailData, refetch: refetchMail } =
+    useRequestQuery(loadMailConfig);
   const {
     data: astrbotData,
     loading: astrbotLoading,

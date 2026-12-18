@@ -33,8 +33,8 @@ export const picProviders: readonly PicProvider[] = [
 const PROVIDER_ALIASES: Record<string, string> = {
   'yande.re': 'yandere',
   yande: 'yandere',
-  '秀人网': 'xiuren',
-  '秀人': 'xiuren',
+  秀人网: 'xiuren',
+  秀人: 'xiuren',
 };
 
 export function findPicProvider(value: string): PicProvider | undefined {

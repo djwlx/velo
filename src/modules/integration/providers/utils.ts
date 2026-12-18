@@ -27,10 +27,7 @@ export function stripHtml(value: string): string {
 }
 
 export function readHtmlAttribute(tag: string, name: string): string {
-  const pattern = new RegExp(
-    `\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`,
-    'i',
-  );
+  const pattern = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i');
   const match = pattern.exec(tag);
   return decodeHtmlEntities(match?.[1] ?? match?.[2] ?? match?.[3] ?? '');
 }
@@ -48,9 +45,7 @@ export function resolveHttpsUrl(
     if (url.port && url.port !== '443') return null;
     if (
       allowedHosts?.length &&
-      !allowedHosts.some(
-        (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
-      )
+      !allowedHosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`))
     ) {
       return null;
     }

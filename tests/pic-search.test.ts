@@ -1,19 +1,13 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 
-import {
-  parsePicSearchQuery,
-  parseRandomPicQuery,
-} from '../src/modules/integration/schema.js';
+import { parsePicSearchQuery, parseRandomPicQuery } from '../src/modules/integration/schema.js';
 
 test('parses random pic query with provider aliases', () => {
-  assert.deepEqual(
-    parseRandomPicQuery({ category: '2', keyword: ' cat ', provider: 'yande.re' }),
-    {
-      ok: true,
-      value: { category: 2, keyword: 'cat', provider: 'yandere' },
-    },
-  );
+  assert.deepEqual(parseRandomPicQuery({ category: '2', keyword: ' cat ', provider: 'yande.re' }), {
+    ok: true,
+    value: { category: 2, keyword: 'cat', provider: 'yandere' },
+  });
   assert.deepEqual(parseRandomPicQuery({}), { ok: true, value: {} });
 });
 

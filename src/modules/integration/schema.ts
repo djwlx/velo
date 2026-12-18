@@ -47,10 +47,7 @@ export const externalFiles = sqliteTable(
     index('velo_files_external_media_type_category_idx').on(table.mediaType, table.category),
     index('velo_files_external_download_status_idx').on(table.downloadStatus),
     index('velo_files_external_sha256_idx').on(table.sha256),
-    index('velo_files_external_source_published_at_idx').on(
-      table.source,
-      table.publishedAt,
-    ),
+    index('velo_files_external_source_published_at_idx').on(table.source, table.publishedAt),
   ],
 );
 

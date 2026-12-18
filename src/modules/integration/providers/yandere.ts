@@ -1,10 +1,5 @@
 import { pickRandom } from '../../../utils/number.js';
-import type {
-  PicProvider,
-  PicRequestOptions,
-  PicSearchOptions,
-  ProviderPic,
-} from '../types.js';
+import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
 import { fetchJson, probeUrl } from './http.js';
 import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
 
@@ -54,10 +49,7 @@ function toItem(post: YanderePost): ProviderPic | null {
     title: stripHtml(tags.slice(0, 8).join(' ')) || `yande.re #${id}`,
     url,
     pageUrl: `${YANDERE_BASE}/post/show/${id}`,
-    tags: [
-      ...(post.rating ? [`rating:${post.rating}`] : []),
-      ...tags,
-    ],
+    tags: [...(post.rating ? [`rating:${post.rating}`] : []), ...tags],
     ...(width ? { width } : {}),
     ...(height ? { height } : {}),
     ...(publishedAt ? { publishedAt } : {}),

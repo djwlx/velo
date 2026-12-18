@@ -38,7 +38,10 @@ export type ProvidersResponse = {
 
 export const getProviders = () => request<ProvidersResponse>('/providers');
 
-export const saveProvider = (provider: string, config: Record<string, unknown>) =>
+export const saveProvider = (
+  provider: string,
+  config: Record<string, unknown>
+) =>
   request<ProviderView>(`/providers/${encodeURIComponent(provider)}`, {
     method: 'PUT',
     body: JSON.stringify({ config }),

@@ -3,7 +3,10 @@ import { InputNumber, Modal, RadioGroup } from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
 import { cleanupPicCache } from '@/services/integration';
-import type { PicCacheCleanupMode, PicProviderRow } from '@/services/integration';
+import type {
+  PicCacheCleanupMode,
+  PicProviderRow,
+} from '@/services/integration';
 
 import styles from './cache-cleanup-modal.module.scss';
 
@@ -53,7 +56,9 @@ export function CacheCleanupModal({
   return (
     <Modal
       visible
-      title={providerName ? `清理外部缓存 · ${providerName}` : '清理全部外部缓存'}
+      title={
+        providerName ? `清理外部缓存 · ${providerName}` : '清理全部外部缓存'
+      }
       centered
       okText="清理"
       cancelText="取消"
@@ -68,7 +73,9 @@ export function CacheCleanupModal({
           value={mode}
           options={CLEANUP_OPTIONS}
           aria-label="清理方式"
-          onChange={(event) => setMode(String(event.target.value) as PicCacheCleanupMode)}
+          onChange={(event) =>
+            setMode(String(event.target.value) as PicCacheCleanupMode)
+          }
         />
         {mode === 'keepRecentDays' ? (
           <label className={styles.daysField}>
@@ -80,8 +87,13 @@ export function CacheCleanupModal({
               precision={0}
               value={days}
               onChange={(value) => {
-                const parsed = typeof value === 'number' ? value : Number(value);
-                if (Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= 3650) {
+                const parsed =
+                  typeof value === 'number' ? value : Number(value);
+                if (
+                  Number.isSafeInteger(parsed) &&
+                  parsed >= 1 &&
+                  parsed <= 3650
+                ) {
                   setDays(parsed);
                 }
               }}

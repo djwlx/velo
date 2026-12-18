@@ -1,7 +1,10 @@
 import { IconCalendar } from '@douyinfe/semi-icons';
 import { Button, Checkbox, Tag } from '@douyinfe/semi-ui';
 
-import type { ExternalGalleryDateGroup, ExternalGalleryFolder } from '@/services/integration';
+import type {
+  ExternalGalleryDateGroup,
+  ExternalGalleryFolder,
+} from '@/services/integration';
 
 import type {
   ExpandedDateState,
@@ -45,11 +48,13 @@ export function GalleryDateSection({
   const hasMoreImages = viewMode === 'images' && images.length < totalImages;
   const folders = expandedFolders?.folders ?? group.folders;
   const totalFolders = expandedFolders?.total ?? group.seriesCount;
-  const hasMoreFolders = viewMode === 'folders' && folders.length < totalFolders;
+  const hasMoreFolders =
+    viewMode === 'folders' && folders.length < totalFolders;
   const selectedFolderCount = folders.filter((folder) =>
     Boolean(selectedFolders[folderKey(folder)])
   ).length;
-  const allDateSelected = folders.length > 0 && selectedFolderCount === folders.length;
+  const allDateSelected =
+    folders.length > 0 && selectedFolderCount === folders.length;
   const someDateSelected = selectedFolderCount > 0 && !allDateSelected;
 
   return (
@@ -60,7 +65,9 @@ export function GalleryDateSection({
       <header className={styles.dateHeader}>
         <div className={styles.dateTitle}>
           <IconCalendar aria-hidden="true" />
-          <h2 id={`gallery-date-${group.date}`}>{formatDateHeading(group.date)}</h2>
+          <h2 id={`gallery-date-${group.date}`}>
+            {formatDateHeading(group.date)}
+          </h2>
           <span className={styles.dateRaw}>{group.date}</span>
         </div>
         <div className={styles.dateMeta}>

@@ -24,7 +24,10 @@ export function CacheCleanupCard({
       </Card>
 
       {open ? (
-        <CacheCleanupModal onClose={() => setOpen(false)} onCleaned={onCleaned} />
+        <CacheCleanupModal
+          onClose={() => setOpen(false)}
+          onCleaned={onCleaned}
+        />
       ) : null}
     </>
   );

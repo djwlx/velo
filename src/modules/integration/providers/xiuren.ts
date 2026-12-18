@@ -1,9 +1,4 @@
-import type {
-  PicProvider,
-  PicRequestOptions,
-  PicSearchOptions,
-  ProviderPic,
-} from '../types.js';
+import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
 import { createWordPressProvider } from './wordpress.js';
 
 export const xiurenProvider: PicProvider = createWordPressProvider({

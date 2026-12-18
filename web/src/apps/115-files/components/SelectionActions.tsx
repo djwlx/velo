@@ -5,7 +5,7 @@ import {
   IconLoading,
   IconTickCircle,
   IconVideo,
-  IconImage
+  IconImage,
 } from '@douyinfe/semi-icons';
 import { FloatButtonGroup, Modal } from '@douyinfe/semi-ui';
 

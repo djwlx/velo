@@ -115,7 +115,9 @@ export function ConfigModal115({
           label="Cookie"
           rows={4}
           autosize={{ minRows: 3, maxRows: 6 }}
-          placeholder={loaded ? '未配置' : loading ? '正在读取配置…' : undefined}
+          placeholder={
+            loaded ? '未配置' : loading ? '正在读取配置…' : undefined
+          }
           extraText={
             loadFailed
               ? '已有配置读取失败，已禁用保存，请关闭后重试'

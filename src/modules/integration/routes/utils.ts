@@ -4,9 +4,6 @@ export function parsePositiveInt(value: string | undefined, fallback: number): n
   return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : Number.NaN;
 }
 
-export function getStringField(
-  record: Record<string, unknown>,
-  key: string,
-): string | undefined {
+export function getStringField(record: Record<string, unknown>, key: string): string | undefined {
   return typeof record[key] === 'string' ? (record[key] as string) : undefined;
 }

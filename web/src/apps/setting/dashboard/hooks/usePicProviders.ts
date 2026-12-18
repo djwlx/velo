@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { toast } from '@/lib/toast';
 import { saveConfigValues } from '@/services/config';
-import { getPicProviderList, getPicProviderStatus } from '@/services/integration';
+import {
+  getPicProviderList,
+  getPicProviderStatus,
+} from '@/services/integration';
 import type { PicProviderRow } from '@/services/integration';
 
 export function usePicProviders() {
@@ -36,14 +39,18 @@ export function usePicProviders() {
             if (!status || controller.signal.aborted) return;
             setProviders((current) =>
               current.map((item) =>
-                item.provider === status.provider ? { ...item, ...status } : item
+                item.provider === status.provider
+                  ? { ...item, ...status }
+                  : item
               )
             );
           } catch {
             if (controller.signal.aborted) return;
             setProviders((current) =>
               current.map((item) =>
-                item.provider === row.provider ? { ...item, available: false } : item
+                item.provider === row.provider
+                  ? { ...item, available: false }
+                  : item
               )
             );
           }
@@ -90,7 +97,9 @@ export function usePicProviders() {
         });
         toast.add({
           type: 'success',
-          title: enabled ? `已启用 ${provider.providerName}` : `已禁用 ${provider.providerName}`,
+          title: enabled
+            ? `已启用 ${provider.providerName}`
+            : `已禁用 ${provider.providerName}`,
         });
       } catch {
         setProviders(previous);

@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  IconDelete,
-  IconFolderOpen,
-  IconRefresh,
-} from '@douyinfe/semi-icons';
+import { IconDelete, IconFolderOpen, IconRefresh } from '@douyinfe/semi-icons';
 import { useLocation } from 'wouter';
 
 import { getFileDirectoryLocation } from '@/apps/115-files/utils';
@@ -111,7 +107,7 @@ export function RandomVideoPage() {
       if (
         target instanceof HTMLElement &&
         target.closest(
-          'button, a, input, textarea, select, video, [contenteditable="true"]',
+          'button, a, input, textarea, select, video, [contenteditable="true"]'
         )
       ) {
         return;
@@ -230,8 +226,7 @@ export function RandomVideoPage() {
         onCancel={() => setDeleteOpen(false)}
         onOk={() => void handleDelete()}
       >
-        确定要删除「{video?.name || '这个视频'}」吗？删除后将从 115
-        网盘中移除。
+        确定要删除「{video?.name || '这个视频'}」吗？删除后将从 115 网盘中移除。
       </Modal>
     </main>
   );

@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { decrypt, encrypt } from '../../libs/crypto.js';
 import { fail, success } from '../../utils/response.js';
 import { getAppVersion } from '../../utils/version.js';
-import { deleteConfig, getConfig, setConfig } from './repository.js';
-import { ConfigKey } from './types.js';
 import { validateAstrBotConfigValue } from './astrbot.js';
 import { validateMailConfigValue } from './mail.js';
+import { deleteConfig, getConfig, setConfig } from './repository.js';
+import { ConfigKey } from './types.js';
 import { isConfigKey, isSensitive } from './utils.js';
 
 export function getConfigValue(key: ConfigKey): string | undefined {

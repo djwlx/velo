@@ -1,7 +1,10 @@
 import { IconLoading } from '@douyinfe/semi-icons';
 import { Modal, Tag } from '@douyinfe/semi-ui';
 
-import type { ExternalGalleryFolder, ExternalGalleryImage } from '@/services/integration';
+import type {
+  ExternalGalleryFolder,
+  ExternalGalleryImage,
+} from '@/services/integration';
 
 import { GalleryImageGrid } from '../image-grid';
 import styles from './index.module.scss';

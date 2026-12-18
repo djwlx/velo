@@ -243,11 +243,7 @@ export function startProviderCache(input: {
   if (preset === 'custom') {
     const startDate = input.startDate?.trim() ?? '';
     const endDate = input.endDate?.trim() ?? '';
-    if (
-      !isValidDateString(startDate) ||
-      !isValidDateString(endDate) ||
-      startDate > endDate
-    ) {
+    if (!isValidDateString(startDate) || !isValidDateString(endDate) || startDate > endDate) {
       return {
         ok: false,
         status: 400,

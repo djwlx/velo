@@ -1,4 +1,7 @@
-import type { PicCachePreset, PicProviderCacheStats } from '@/services/integration';
+import type {
+  PicCachePreset,
+  PicProviderCacheStats,
+} from '@/services/integration';
 
 export function formatDateInput(date: Date): string {
   const year = String(date.getFullYear()).padStart(4, '0');
@@ -27,7 +30,9 @@ export function addMonths(value: string, months: number): string {
   const targetYear = Math.floor(monthIndex / 12);
   const targetMonth = ((monthIndex % 12) + 12) % 12;
   const maxDay = new Date(targetYear, targetMonth + 1, 0).getDate();
-  return formatDateInput(new Date(targetYear, targetMonth, Math.min(day, maxDay)));
+  return formatDateInput(
+    new Date(targetYear, targetMonth, Math.min(day, maxDay))
+  );
 }
 
 export function diffDaysInclusive(startDate: string, endDate: string): number {
@@ -58,18 +63,25 @@ export function computePresetRange(
   if (preset === 'custom') return { startDate: today, endDate: today };
   const earliestStart = stats?.ranges.length
     ? stats.ranges.reduce(
-        (earliest, range) => (range.startDate < earliest ? range.startDate : earliest),
+        (earliest, range) =>
+          range.startDate < earliest ? range.startDate : earliest,
         stats.ranges[0]?.startDate ?? today
       )
     : null;
   if (preset === 'previousWeek') {
     if (earliestStart) {
-      return { startDate: addDays(earliestStart, -7), endDate: addDays(earliestStart, -1) };
+      return {
+        startDate: addDays(earliestStart, -7),
+        endDate: addDays(earliestStart, -1),
+      };
     }
     return { startDate: addDays(today, -6), endDate: today };
   }
   if (earliestStart) {
-    return { startDate: addMonths(earliestStart, -3), endDate: addDays(earliestStart, -1) };
+    return {
+      startDate: addMonths(earliestStart, -3),
+      endDate: addDays(earliestStart, -1),
+    };
   }
   return { startDate: addMonths(today, -3), endDate: today };
 }

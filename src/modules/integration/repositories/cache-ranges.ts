@@ -70,10 +70,7 @@ export function addCacheCoveredDay(source: string, date: string): void {
 export function listAllCacheRanges(): ExternalCacheRangeRow[] {
   return Object.entries(readCacheRanges())
     .flatMap(([source, ranges]) => ranges.map((range) => ({ source, ...range })))
-    .sort(
-      (a, b) =>
-        a.source.localeCompare(b.source) || a.startDate.localeCompare(b.startDate),
-    );
+    .sort((a, b) => a.source.localeCompare(b.source) || a.startDate.localeCompare(b.startDate));
 }
 
 export function clearCacheRanges(provider?: string): void {
