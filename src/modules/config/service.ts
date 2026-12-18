@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { decrypt, encrypt } from '../../libs/crypto.js';
 import { fail, success } from '../../utils/response.js';
 import { getAppVersion } from '../../utils/version.js';
+import { validateAiConfigValue } from './ai.js';
 import { validateAstrBotConfigValue } from './astrbot.js';
 import { validateMailConfigValue } from './mail.js';
 import { deleteConfig, getConfig, setConfig } from './repository.js';
@@ -78,7 +79,9 @@ export const setConfigHandler: Handler = async (c) => {
       return c.json(fail('invalidConfigKey', ErrorCode.ValidationFailed), 400);
     }
     const validationError =
-      validateMailConfigValue(key, value) ?? validateAstrBotConfigValue(key, value);
+      validateMailConfigValue(key, value) ??
+      validateAstrBotConfigValue(key, value) ??
+      validateAiConfigValue(key, value);
     if (validationError) {
       return c.json(fail(validationError, ErrorCode.ValidationFailed), 400);
     }

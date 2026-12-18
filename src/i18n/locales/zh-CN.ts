@@ -29,6 +29,7 @@ export const zhCN = {
   valueRequired: '配置值不能为空',
   invalidMailConfig: '邮箱配置格式无效',
   invalidAstrbotConfig: 'AstrBot 配置格式无效',
+  invalidAiConfig: 'AI 配置格式无效',
   pageRange: 'page 必须为正整数，pageSize 必须在 1 到 {max} 之间',
   pageTooLarge: '页码超出范围',
   fetch115FilesFailed: '获取 115 文件列表失败',

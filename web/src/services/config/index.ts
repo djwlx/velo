@@ -24,7 +24,10 @@ export type ConfigValueKey =
   | 'mailFromName'
   | 'astrbotBaseUrl'
   | 'astrbotApiKey'
-  | 'astrbotRecipient';
+  | 'astrbotRecipient'
+  | 'aiBaseUrl'
+  | 'aiApiKey'
+  | 'aiModel';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

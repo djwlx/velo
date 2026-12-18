@@ -19,10 +19,14 @@ export enum ConfigKey {
   astrbotBaseUrl = 'astrbotBaseUrl',
   astrbotApiKey = 'astrbotApiKey',
   astrbotRecipient = 'astrbotRecipient',
+  aiBaseUrl = 'aiBaseUrl',
+  aiApiKey = 'aiApiKey',
+  aiModel = 'aiModel',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([
   ConfigKey.cookie115,
   ConfigKey.mailPassword,
   ConfigKey.astrbotApiKey,
+  ConfigKey.aiApiKey,
 ]);

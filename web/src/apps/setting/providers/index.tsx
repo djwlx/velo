@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { withAuth } from '@/components/permission';
 import { Card, CardGroup } from '@douyinfe/semi-ui';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
+import { getAiStatus } from '@/services/ai';
 import { getAstrBotStatus } from '@/services/astrbot';
 import { get115AccountStatus } from '@/services/pan115';
 import { ProviderItem } from './components/provider-item';
 import { ConfigModal115 } from './components/115-config-modal';
+import { AiConfigModal } from './components/ai-config-modal';
 import { AstrBotConfigModal } from './components/astrbot-config-modal';
 import { EmailConfigModal } from './components/email-config-modal';
 import { loadMailConfig } from './mail-config';
@@ -20,9 +22,16 @@ function Providers() {
     error: astrbotError,
     refetch: refetchAstrBot,
   } = useRequestQuery(getAstrBotStatus);
+  const {
+    data: aiData,
+    loading: aiLoading,
+    error: aiError,
+    refetch: refetchAi,
+  } = useRequestQuery(getAiStatus);
   const [configOpen, setConfigOpen] = useState(false);
   const [emailConfigOpen, setEmailConfigOpen] = useState(false);
   const [astrbotConfigOpen, setAstrbotConfigOpen] = useState(false);
+  const [aiConfigOpen, setAiConfigOpen] = useState(false);
   const astrbotStatus = astrbotData?.data;
   const astrbotInfo = astrbotError
     ? '连接失败'
@@ -33,6 +42,14 @@ function Providers() {
         : astrbotStatus.connected
           ? astrbotStatus.baseUrl
           : `${astrbotStatus.baseUrl}（连接失败）`;
+  const aiStatus = aiData?.data;
+  const aiInfo = aiError
+    ? '连接失败'
+    : aiLoading || !aiStatus
+      ? '检查中'
+      : !aiStatus.configured
+        ? '未配置'
+        : aiStatus.model;
 
   return (
     <Card bordered={false} title="提供商">
@@ -53,6 +70,11 @@ function Providers() {
           info={astrbotInfo}
           onConfigClick={() => setAstrbotConfigOpen(true)}
         />
+        <ProviderItem
+          name="AI 管理"
+          info={aiInfo}
+          onConfigClick={() => setAiConfigOpen(true)}
+        />
       </CardGroup>
       <ConfigModal115
         open={configOpen}
@@ -68,6 +90,11 @@ function Providers() {
         open={astrbotConfigOpen}
         onOpenChange={setAstrbotConfigOpen}
         onSaved={() => void refetchAstrBot()}
+      />
+      <AiConfigModal
+        open={aiConfigOpen}
+        onOpenChange={setAiConfigOpen}
+        onSaved={() => void refetchAi()}
       />
     </Card>
   );

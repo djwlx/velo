@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 
 import { authMiddleware } from '../middleware/auth.js';
+import { aiRoute } from '../modules/ai/route.js';
 import { astrbotRoute } from '../modules/astrbot/route.js';
 import { authRoute } from '../modules/auth/route.js';
 import { configRoute } from '../modules/config/route.js';
@@ -10,6 +11,7 @@ import { pan115Route } from '../modules/pan115/route.js';
 
 export const api = new Hono();
 api.use('*', authMiddleware);
+api.route('/ai', aiRoute);
 api.route('/astrbot', astrbotRoute);
 api.route('/auth', authRoute);
 api.route('/115', pan115Route);
