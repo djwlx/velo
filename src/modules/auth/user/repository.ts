@@ -1,7 +1,6 @@
 import { and, count, desc, eq, like, or } from 'drizzle-orm';
 
 import { db, getRunChanges } from '../../../libs/db/index.js';
-import { assignRole, createAdminRole } from '../role/repository.js';
 import { users } from './schema.js';
 
 type DbClient = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
@@ -82,30 +81,5 @@ export const updateUser = (
 export const deleteUser = (client: DbClient, userId: number): number =>
   getRunChanges(client.delete(users).where(eq(users.id, userId)).run());
 
-export const registerUser = (email: string, nickname: string, passwordHash: string) =>
-  db.transaction((tx) => {
-    const existingUsers = tx.select({ value: count() }).from(users).get()?.value ?? 0;
-    const now = new Date();
-    const created = tx
-      .insert(users)
-      .values({
-        email,
-        nickname,
-        passwordHash,
-        status: 'active',
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing({ target: users.email })
-      .returning(userFields)
-      .get();
-
-    if (!created) return undefined;
-
-    if (existingUsers === 0) {
-      const adminRole = createAdminRole(tx, now);
-      if (!adminRole) throw new Error('failed to create admin role');
-      assignRole(tx, created.id, adminRole.id);
-    }
-    return created;
-  });
+export const countUsers = (client: DbClient): number =>
+  client.select({ value: count() }).from(users).get()?.value ?? 0;

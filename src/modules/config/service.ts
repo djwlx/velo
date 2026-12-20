@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { decrypt, encrypt } from '../../libs/crypto.js';
 import { fail, success } from '../../utils/response.js';
 import { getAppVersion } from '../../utils/version.js';
-import { validateAiConfigValue } from './ai.js';
-import { validateAstrBotConfigValue } from './astrbot.js';
-import { validateMailConfigValue } from './mail.js';
 import { deleteConfig, getConfig, setConfig } from './repository.js';
 import { ConfigKey } from './types.js';
-import { isConfigKey, isSensitive } from './utils.js';
+import { validateAiConfigValue } from './utils/ai.js';
+import { validateAstrBotConfigValue } from './utils/astrbot.js';
+import { isConfigKey, isSensitive } from './utils/index.js';
+import { validateMailConfigValue } from './utils/mail.js';
 
 export function getConfigValue(key: ConfigKey): string | undefined {
   const row = getConfig(key);

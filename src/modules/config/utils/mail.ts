@@ -1,5 +1,5 @@
-import type { MessageKey } from '../../i18n/index.js';
-import { ConfigKey } from './types.js';
+import type { MessageKey } from '../../../i18n/index.js';
+import { ConfigKey } from '../types.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

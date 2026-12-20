@@ -1,11 +1,23 @@
 import { ErrorCode } from '@velo/shared';
 import type { Handler } from 'hono';
 
-import { PERMISSIONS } from '../../../config/permissions.js';
+import { ADMIN_ROLE, ALL_PERMISSIONS, PERMISSIONS } from '../../../config/permissions.js';
 import { fail, success } from '../../../utils/response.js';
-import { hasPermission } from './repository.js';
+import { getUserRoleCodes, getUserRolePermissionCodes } from './repository.js';
 
-export { hasPermission };
+export const getUserPermissions = (userId: number): Set<string> => {
+  const roleCodes = getUserRoleCodes(userId);
+  if (roleCodes.includes(ADMIN_ROLE)) {
+    return new Set([ADMIN_ROLE, ...ALL_PERMISSIONS]);
+  }
+  const allowed = new Set<string>(ALL_PERMISSIONS);
+  return new Set(getUserRolePermissionCodes(userId).filter((code) => allowed.has(code)));
+};
+
+export const hasPermission = (userId: number, permissionCode: string): boolean => {
+  const permissions = getUserPermissions(userId);
+  return permissions.has(ADMIN_ROLE) || permissions.has(permissionCode);
+};
 
 export const listPermissionsHandler: Handler = (c) => c.json(success({ list: PERMISSIONS }));
 

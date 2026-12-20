@@ -1,7 +1,13 @@
 import { pickRandom } from '../../../utils/number.js';
 import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
+import {
+  positiveNumber,
+  resolveHttpsUrl,
+  shuffled,
+  splitTags,
+  stripHtml,
+} from '../utils/providers.js';
 import { fetchJson, probeUrl } from './http.js';
-import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
 
 const YANDERE_BASE = 'https://yande.re';
 const YANDERE_REFERER = 'https://yande.re/';

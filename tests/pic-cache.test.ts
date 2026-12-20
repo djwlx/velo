@@ -7,7 +7,7 @@ import {
   dateStringToDate,
   diffDaysInclusive,
   isValidDateString,
-} from '../src/modules/integration/cache-dates.js';
+} from '../src/modules/integration/utils/cache-dates.js';
 
 test('validates and offsets YYYY-MM-DD dates across month boundaries', () => {
   assert.equal(isValidDateString('2024-02-29'), true);

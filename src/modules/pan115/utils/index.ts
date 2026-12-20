@@ -1,4 +1,4 @@
-import type { Client115, FileListItem } from '../../libs/pan115/index.js';
+import type { Client115, FileListItem } from '../../../libs/pan115/index.js';
 
 export type TraversePage = {
   parentCid: string;

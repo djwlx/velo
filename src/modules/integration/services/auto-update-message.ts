@@ -7,10 +7,10 @@ import {
 import type { AstrBotNotificationImage } from '../../astrbot/services/notifications.js';
 import { getConfigValue, setConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
-import type { AutoUpdateNotificationData } from '../auto-update-notification.js';
-import { formatAutoUpdateNotificationText } from '../auto-update-notification.js';
 import { listExternalFileRowsByDateRange } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
+import type { AutoUpdateNotificationData } from '../utils/auto-update-notification.js';
+import { formatAutoUpdateNotificationText } from '../utils/auto-update-notification.js';
 import { openExternalFile } from './external-file.js';
 import { extensionFromImage } from './local-files.js';
 

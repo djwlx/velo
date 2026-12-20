@@ -1,8 +1,8 @@
 import { pickRandom } from '../../../utils/number.js';
-import { dateStringToDate, todayDateString } from '../cache-dates.js';
 import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
+import { dateStringToDate, todayDateString } from '../utils/cache-dates.js';
+import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from '../utils/providers.js';
 import { fetchJson, fetchText, probeUrl } from './http.js';
-import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from './utils.js';
 
 const PORN_PICS_BASE = 'https://www.pornpics.com';
 const PORN_PICS_REFERER = 'https://www.pornpics.com/';

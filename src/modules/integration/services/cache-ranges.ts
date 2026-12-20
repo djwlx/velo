@@ -1,6 +1,6 @@
 import { getConfig, setConfig } from '../../config/repository.js';
 import { ConfigKey } from '../../config/types.js';
-import { addDays } from '../cache-dates.js';
+import { addDays } from '../utils/cache-dates.js';
 
 export type ExternalCacheRangeRow = {
   source: string;

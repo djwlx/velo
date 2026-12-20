@@ -9,7 +9,7 @@ import { Client115 } from '../../../libs/pan115/index.js';
 import { fail, success } from '../../../utils/response.js';
 import { bulkUpsertFiles, clearFilesByClass } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
-import { fetchRecursively } from '../utils.js';
+import { fetchRecursively } from '../utils/index.js';
 import { parseCacheIdsRequest } from './cache-ids.js';
 
 export function createCacheHandler(

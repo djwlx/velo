@@ -5,7 +5,7 @@ import type { Permission } from '../config/permissions.js';
 import { ADMIN_ROLE } from '../config/permissions.js';
 import { PUBLIC_API_PATHS } from '../config/public-routes.js';
 import { verifyAccessToken } from '../libs/jwt.js';
-import { getUserPermissions } from '../modules/auth/permission/repository.js';
+import { getUserPermissions } from '../modules/auth/permission/service.js';
 import { getActiveUser } from '../modules/auth/user/repository.js';
 import { fail } from '../utils/response.js';
 

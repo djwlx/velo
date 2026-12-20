@@ -1,5 +1,5 @@
-import type { MessageKey } from '../../i18n/index.js';
-import { ConfigKey } from './types.js';
+import type { MessageKey } from '../../../i18n/index.js';
+import { ConfigKey } from '../types.js';
 
 export function validateAiConfigValue(key: ConfigKey, value: string): MessageKey | undefined {
   const trimmed = value.trim();

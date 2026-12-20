@@ -1,8 +1,8 @@
 import { rootLogger } from '../../../libs/logger.js';
-import { formatUtcDate } from '../cache-dates.js';
 import { findPicProvider } from '../providers/index.js';
 import { listExternalFileRowsBySeries } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
+import { formatUtcDate } from '../utils/cache-dates.js';
 import { cacheProviderPicsForDate } from './cache.js';
 import {
   ExternalImageFetchError,

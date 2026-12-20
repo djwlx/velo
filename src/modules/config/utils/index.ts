@@ -1,4 +1,4 @@
-import { ConfigKey, sensitiveConfigKeys } from './types.js';
+import { ConfigKey, sensitiveConfigKeys } from '../types.js';
 
 export function isSensitive(key: ConfigKey): boolean {
   return sensitiveConfigKeys.has(key);

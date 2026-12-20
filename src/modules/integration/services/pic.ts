@@ -2,14 +2,14 @@ import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
-import { shuffled } from '../providers/utils.js';
-import { cachedRowToPicItem, findRandomCachedPic } from '../repositories/external-files.js';
+import { findRandomCachedPic } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
-import { parseRandomPicQuery } from '../schema.js';
-import { getDisabledPicProviderKeys } from '../settings.js';
 import type { PicItem } from '../types.js';
+import { shuffled } from '../utils/providers.js';
+import { cachedRowToPicItem } from './external-file-mapper.js';
 import { openExternalFile } from './external-file.js';
-import { selectPicProviders } from './providers.js';
+import { parseRandomPicQuery } from './pic-query.js';
+import { getDisabledPicProviderKeys, selectPicProviders } from './providers.js';
 
 export type RandomPicOptions = {
   excludeProviderKeys?: ReadonlySet<string>;

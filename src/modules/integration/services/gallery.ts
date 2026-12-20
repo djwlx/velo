@@ -1,8 +1,4 @@
-import {
-  getExternalFileById,
-  parseTags,
-  trashExternalFileFolders,
-} from '../repositories/external-files.js';
+import { getExternalFileById, trashExternalFileFolders } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import {
   getGalleryDateCount,
@@ -15,6 +11,7 @@ import {
 } from '../repositories/gallery.js';
 import type { GalleryFolderSummaryRow } from '../repositories/gallery.js';
 import type { PicCategory } from '../types.js';
+import { parseTags } from '../utils/tags.js';
 
 export type GalleryImage = {
   id: number;

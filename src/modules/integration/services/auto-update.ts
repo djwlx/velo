@@ -4,9 +4,9 @@ import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
 import { getConfigValue, setConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
-import { sendAutoUpdateSuccessMail } from '../../mail/notifications.js';
-import { addDays, todayDateString } from '../cache-dates.js';
+import { sendAutoUpdateSuccessMail } from '../../mail/services/notifications.js';
 import { findPicProvider, picProviders } from '../providers/index.js';
+import { addDays, todayDateString } from '../utils/cache-dates.js';
 import {
   sendAutoUpdateFailureMessage,
   sendAutoUpdateMessageNotification,

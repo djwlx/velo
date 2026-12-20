@@ -8,8 +8,10 @@ import type { MessageKey } from '../../../i18n/index.js';
 import { db } from '../../../libs/db/index.js';
 import { createAccessToken } from '../../../libs/jwt.js';
 import { fail, success } from '../../../utils/response.js';
-import { getUserPermissions } from '../permission/repository.js';
+import { getUserPermissions } from '../permission/service.js';
 import {
+  assignRole,
+  createAdminRole,
   getRoleByCode,
   getRolesByIds,
   getUserRoleIds,
@@ -19,13 +21,13 @@ import {
   setUserRoles,
 } from '../role/repository.js';
 import {
+  countUsers,
   createUser,
   deleteUser,
   getUserByEmail,
   getUserById,
   getUserPublicById,
   listUsers,
-  registerUser,
   updateUser,
 } from './repository.js';
 
@@ -113,7 +115,24 @@ export const registerHandler: Handler = async (c) => {
   const password = body.password ?? '';
   const validationError = validateCredentials(email, password);
   if (validationError) return c.json(fail(validationError, ErrorCode.ValidationFailed), 400);
-  const user = registerUser(email, createDefaultNickname(), hashPassword(password));
+  const passwordHash = hashPassword(password);
+  const user = db.transaction((tx) => {
+    const existingUsers = countUsers(tx);
+    const created = createUser(tx, {
+      email,
+      nickname: createDefaultNickname(),
+      avatar: '',
+      passwordHash,
+      status: 'active',
+    });
+    if (!created) return undefined;
+    if (existingUsers === 0) {
+      const adminRole = createAdminRole(tx, new Date());
+      if (!adminRole) throw new Error('failed to create admin role');
+      assignRole(tx, created.id, adminRole.id);
+    }
+    return created;
+  });
   if (!user) return c.json(fail('emailAlreadyExists', ErrorCode.ResourceConflict), 409);
   return c.json(success({ token: createAccessToken(user), user }), 201);
 };

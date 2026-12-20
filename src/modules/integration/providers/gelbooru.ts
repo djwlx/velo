@@ -1,7 +1,7 @@
-import { addDays, dateStringToDate } from '../cache-dates.js';
 import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
+import { addDays, dateStringToDate } from '../utils/cache-dates.js';
+import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from '../utils/providers.js';
 import { buildUrl, fetchText, probeUrl } from './http.js';
-import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from './utils.js';
 
 const GELBOORU_BASE = 'https://gelbooru.com';
 const GELBOORU_REFERER = 'https://gelbooru.com/';

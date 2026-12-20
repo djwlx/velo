@@ -1,6 +1,6 @@
-import { listActiveAdminEmails } from '../auth/role/repository.js';
-import type { AutoUpdateNotificationData } from '../integration/auto-update-notification.js';
-import { formatAutoUpdateNotificationText } from '../integration/auto-update-notification.js';
+import { listActiveAdminEmails } from '../../auth/role/repository.js';
+import type { AutoUpdateNotificationData } from '../../integration/utils/auto-update-notification.js';
+import { formatAutoUpdateNotificationText } from '../../integration/utils/auto-update-notification.js';
 import { getMailConfig } from './config.js';
 import { sendMail } from './sender.js';
 

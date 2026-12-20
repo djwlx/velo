@@ -1,5 +1,5 @@
-import { getConfigValue } from '../config/service.js';
-import { ConfigKey } from '../config/types.js';
+import { getConfigValue } from '../../config/service.js';
+import { ConfigKey } from '../../config/types.js';
 
 export type MailConfig = {
   host: string;

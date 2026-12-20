@@ -1,4 +1,4 @@
-import { formatLocalDate } from '../../utils/time.js';
+import { formatLocalDate } from '../../../utils/time.js';
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 

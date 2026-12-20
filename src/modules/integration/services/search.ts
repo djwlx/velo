@@ -1,9 +1,10 @@
 import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
-import { cachedRowToSearchItem, listCachedPics } from '../repositories/external-files.js';
-import type { CachedPicSearchItem } from '../repositories/external-files.js';
-import { parsePicSearchQuery } from '../schema.js';
+import { listCachedPics } from '../repositories/external-files.js';
+import { cachedRowToSearchItem } from './external-file-mapper.js';
+import type { CachedPicSearchItem } from './external-file-mapper.js';
+import { parsePicSearchQuery } from './pic-query.js';
 
 export type PicSearchServiceResult =
   | {

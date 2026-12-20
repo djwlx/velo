@@ -1,7 +1,7 @@
 import { AstrBotClient } from '../../../libs/astrbot/index.js';
 import { getConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
-import { getAstrBotConfig } from '../config.js';
+import { getAstrBotConfig } from './config.js';
 
 export type AstrBotNotificationImage = {
   data: Blob;

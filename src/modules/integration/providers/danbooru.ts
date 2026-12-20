@@ -1,7 +1,13 @@
 import { pickRandom } from '../../../utils/number.js';
 import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
+import {
+  positiveNumber,
+  resolveHttpsUrl,
+  shuffled,
+  splitTags,
+  stripHtml,
+} from '../utils/providers.js';
 import { fetchJson, probeUrl } from './http.js';
-import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
 
 const DANBOORU_API = 'https://danbooru.donmai.us';
 const DANBOORU_UA = 'HentaiPark (Danbooru image integration)';

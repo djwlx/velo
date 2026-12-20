@@ -8,9 +8,7 @@ import { rootLogger } from '../../../libs/logger.js';
 import { createAiChatCompletion } from '../../ai/provider.js';
 import type { AiChatContentPart, AiProviderConfig } from '../../ai/provider.js';
 import { getAiProviderConfig } from '../../ai/service.js';
-import { isValidDateString } from '../cache-dates.js';
 import { findPicProvider } from '../providers/index.js';
-import { shuffled } from '../providers/utils.js';
 import {
   listExternalFileRowsByDateRange,
   listExternalFileRowsBySeries,
@@ -19,6 +17,8 @@ import {
 } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import { listTagNames } from '../tag-library/index.js';
+import { isValidDateString } from '../utils/cache-dates.js';
+import { shuffled } from '../utils/providers.js';
 import { ensureExternalFileLocal } from './external-file.js';
 import { readLocalImage } from './local-files.js';
 

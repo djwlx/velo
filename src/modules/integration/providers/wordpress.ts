@@ -7,14 +7,14 @@ import type {
   ProviderPic,
   ProviderPicImage,
 } from '../types.js';
-import { fetchJson, probeUrl } from './http.js';
 import {
   positiveNumber,
   readHtmlAttribute,
   resolveHttpsUrl,
   shuffled,
   stripHtml,
-} from './utils.js';
+} from '../utils/providers.js';
+import { fetchJson, probeUrl } from './http.js';
 
 export type WordPressProviderConfig = {
   key: string;

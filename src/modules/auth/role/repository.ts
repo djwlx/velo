@@ -25,22 +25,6 @@ export const assignRole = (client: DbClient, userId: number, roleId: number): vo
   client.insert(userRoles).values({ userId, roleId }).run();
 };
 
-export const grantPermissions = (
-  client: DbClient,
-  roleId: number,
-  permissionCodes: readonly Permission[],
-): void => {
-  const isAdmin = client
-    .select({ code: roles.code })
-    .from(roles)
-    .where(and(eq(roles.id, roleId), eq(roles.code, ADMIN_ROLE)))
-    .get();
-  if (isAdmin) return;
-  for (const permissionCode of permissionCodes) {
-    client.insert(rolePermissions).values({ roleId, permissionCode }).run();
-  }
-};
-
 export const getUserRoles = (userId: number) =>
   db
     .select({ code: roles.code, name: roles.name })
@@ -108,7 +92,9 @@ export const setRolePermissions = (
   permissionCodes: readonly Permission[],
 ): void => {
   client.delete(rolePermissions).where(eq(rolePermissions.roleId, roleId)).run();
-  grantPermissions(client, roleId, permissionCodes);
+  for (const permissionCode of permissionCodes) {
+    client.insert(rolePermissions).values({ roleId, permissionCode }).run();
+  }
 };
 
 export const setUserRoles = (client: DbClient, userId: number, roleIds: number[]): void => {
