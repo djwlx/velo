@@ -22,7 +22,7 @@ import {
   hasExternalFilesForDate,
   savePicSeries,
 } from '../repositories/external-files.js';
-import type { PicItem, PicProvider } from '../types.js';
+import type { PicItem, PicProvider, ProviderPic } from '../types.js';
 
 export type CachePreset = 'custom' | 'previousWeek' | 'previousThreeMonths';
 
@@ -177,6 +177,27 @@ async function fetchDayWithRetry(
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+export function cacheProviderPicsForDate(
+  provider: PicProvider,
+  date: string,
+  pics: ProviderPic[],
+): number {
+  let saved = 0;
+  for (const pic of pics) {
+    const item: PicItem = {
+      provider: provider.key,
+      providerName: provider.name,
+      category: provider.category,
+      ...pic,
+      // 缓存任务按天遍历，统一使用该缓存日期，避免站点时区导致日期跨天。
+      publishedAt: dateStringToDate(date),
+    };
+    savePicSeries(item);
+    saved += 1;
+  }
+  return saved;
+}
+
 async function runCacheJob(
   provider: PicProvider,
   job: CacheJobProgress,
@@ -191,18 +212,7 @@ async function runCacheJob(
       !hasExternalFilesForDate(provider.key, date)
     ) {
       const pics = await fetchDayWithRetry(provider, date);
-      for (const pic of pics) {
-        const item: PicItem = {
-          provider: provider.key,
-          providerName: provider.name,
-          category: provider.category,
-          ...pic,
-          // 缓存任务按天遍历，统一使用该缓存日期，避免站点时区导致日期跨天。
-          publishedAt: dateStringToDate(date),
-        };
-        savePicSeries(item);
-        job.cachedItems += 1;
-      }
+      job.cachedItems += cacheProviderPicsForDate(provider, date, pics);
       addCacheCoveredDay(provider.key, date);
     }
     job.processedDays = offset + 1;

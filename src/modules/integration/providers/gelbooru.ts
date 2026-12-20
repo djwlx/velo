@@ -1,5 +1,5 @@
 import { addDays, dateStringToDate } from '../cache-dates.js';
-import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
+import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
 import { buildUrl, fetchText, probeUrl } from './http.js';
 import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from './utils.js';
 
@@ -309,13 +309,3 @@ export const gelbooruProvider: PicProvider = {
     return items;
   },
 };
-
-/** 从 Gelbooru 随机获取一张图片。 */
-export function randomPic(options: PicSearchOptions = {}): Promise<ProviderPic | null> {
-  return gelbooruProvider.random(options);
-}
-
-/** 检查 Gelbooru 是否可用。 */
-export function isAvailable(options: PicRequestOptions = {}): Promise<boolean> {
-  return gelbooruProvider.isAvailable(options);
-}

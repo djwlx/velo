@@ -504,13 +504,3 @@ export const pixibbProvider: PicProvider = {
     return items;
   },
 };
-
-/** 从 PixiBB 随机获取一张图片。 */
-export function randomPic(options: PicSearchOptions = {}): Promise<ProviderPic | null> {
-  return pixibbProvider.random(options);
-}
-
-/** 检查 PixiBB 是否可用。 */
-export function isAvailable(options: PicRequestOptions = {}): Promise<boolean> {
-  return pixibbProvider.isAvailable(options);
-}

@@ -1,6 +1,6 @@
 import { pickRandom } from '../../../utils/number.js';
 import { dateStringToDate, todayDateString } from '../cache-dates.js';
-import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
+import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
 import { fetchJson, fetchText, probeUrl } from './http.js';
 import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from './utils.js';
 
@@ -268,13 +268,3 @@ export const pornpicsProvider: PicProvider = {
     return items;
   },
 };
-
-/** 从 PornPics 随机获取一张图片。 */
-export function randomPic(options: PicSearchOptions = {}): Promise<ProviderPic | null> {
-  return pornpicsProvider.random(options);
-}
-
-/** 检查 PornPics 是否可用。 */
-export function isAvailable(options: PicRequestOptions = {}): Promise<boolean> {
-  return pornpicsProvider.isAvailable(options);
-}

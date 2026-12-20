@@ -24,7 +24,7 @@ export function isValidDateString(value: string): boolean {
   return parseDateParts(value) !== null;
 }
 
-function formatUtcDate(date: Date): string {
+export function formatUtcDate(date: Date): string {
   const year = String(date.getUTCFullYear()).padStart(4, '0');
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
   const day = String(date.getUTCDate()).padStart(2, '0');

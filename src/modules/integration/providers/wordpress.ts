@@ -26,6 +26,9 @@ export type WordPressProviderConfig = {
   categories?: readonly number[];
   excludeCategories?: readonly number[];
   excludeTags?: readonly number[];
+  /** AI 生成内容的分类与标签，始终排除。 */
+  aiCategories?: readonly number[];
+  aiTags?: readonly number[];
   titleNoise?: RegExp;
 };
 
@@ -48,6 +51,8 @@ type WpPost = {
   link?: string;
   date?: string;
   date_gmt?: string;
+  categories?: number[];
+  tags?: number[];
   title?: { rendered?: string };
   content?: { rendered?: string };
   _embedded?: {
@@ -81,10 +86,10 @@ function postParams(
   };
   if (keyword) params.search = keyword;
   if (config.categories?.length) params.categories = config.categories.join(',');
-  if (config.excludeCategories?.length) {
-    params.categories_exclude = config.excludeCategories.join(',');
-  }
-  if (config.excludeTags?.length) params.tags_exclude = config.excludeTags.join(',');
+  const excludedCategories = [...(config.excludeCategories ?? []), ...(config.aiCategories ?? [])];
+  if (excludedCategories.length) params.categories_exclude = excludedCategories.join(',');
+  const excludedTags = [...(config.excludeTags ?? []), ...(config.aiTags ?? [])];
+  if (excludedTags.length) params.tags_exclude = excludedTags.join(',');
   return params;
 }
 
@@ -170,8 +175,22 @@ function parsePostDate(post: WpPost): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+function postAllowed(post: WpPost, config: WordPressProviderConfig): boolean {
+  const categories = post.categories ?? [];
+  const tags = post.tags ?? [];
+  const blockedCategories = [...(config.excludeCategories ?? []), ...(config.aiCategories ?? [])];
+  const blockedTags = [...(config.excludeTags ?? []), ...(config.aiTags ?? [])];
+  if (categories.some((id) => blockedCategories.includes(id))) return false;
+  if (tags.some((id) => blockedTags.includes(id))) return false;
+  if (config.categories?.length && !categories.some((id) => config.categories?.includes(id))) {
+    return false;
+  }
+  return true;
+}
+
 function itemFromPost(post: WpPost, config: WordPressProviderConfig): ProviderPic | null {
   if (!Number.isSafeInteger(post.id) || !post.id || post.id < 1) return null;
+  if (!postAllowed(post, config)) return null;
   const images = postImages(post, config);
   if (!images.length) return null;
   const selected = pickRandom(images);
@@ -201,7 +220,7 @@ function itemFromPost(post: WpPost, config: WordPressProviderConfig): ProviderPi
   };
 }
 
-export async function randomWordPressPic(
+async function randomWordPressPic(
   config: WordPressProviderConfig,
   options: PicSearchOptions = {},
 ): Promise<ProviderPic | null> {
@@ -240,7 +259,7 @@ export async function randomWordPressPic(
   return null;
 }
 
-export async function listWordPressPicsByDate(
+async function listWordPressPicsByDate(
   config: WordPressProviderConfig,
   date: string,
   options: PicRequestOptions = {},

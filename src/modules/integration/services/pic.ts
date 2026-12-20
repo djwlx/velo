@@ -8,7 +8,7 @@ import type { CachedPicRow } from '../repositories/external-files.js';
 import { parseRandomPicQuery } from '../schema.js';
 import { getDisabledPicProviderKeys } from '../settings.js';
 import type { PicItem } from '../types.js';
-import { fetchExternalRowImage, saveExternalImageBodyAsync } from './image.js';
+import { openExternalFile } from './external-file.js';
 import { selectPicProviders } from './providers.js';
 
 export type RandomPicOptions = {
@@ -124,29 +124,14 @@ export async function handleRandomPicRequest(
 
     const failedProviders = new Set<string>();
     let lastError: unknown;
-    for (let attempt = 0; attempt < MAX_IMAGE_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_IMAGE_ATTEMPTS && !signal.aborted; attempt += 1) {
       const row = await getRandomPicRow(parsed.value, {
         excludeProviderKeys: failedProviders,
       });
       if (!row) break;
       try {
-        const image = await fetchExternalRowImage(row, signal);
-        if (image.fromLocal) {
-          return {
-            ok: true,
-            kind: 'image',
-            body: image.body,
-            contentType: image.contentType,
-          };
-        }
-        const [responseBody, saveBody] = image.body.tee();
-        saveExternalImageBodyAsync(row, saveBody, image.contentType);
-        return {
-          ok: true,
-          kind: 'image',
-          body: responseBody,
-          contentType: image.contentType,
-        };
+        const file = await openExternalFile(row);
+        return { ok: true, kind: 'image', body: file.body, contentType: file.contentType };
       } catch (error) {
         lastError = error;
         failedProviders.add(row.source);

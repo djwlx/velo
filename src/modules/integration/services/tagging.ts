@@ -18,7 +18,7 @@ import {
   updateExternalFileAiTagsBySeries,
 } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
-import { ensureExternalRowLocal } from './image.js';
+import { ensureExternalFileLocal } from './external-file.js';
 import { readLocalImage } from './local-files.js';
 
 export type PicTagJob = {
@@ -296,7 +296,7 @@ async function runTaggingJob(
       const localRows: CachedPicRow[] = [];
       for (const row of series.rows) {
         try {
-          localRows.push(await ensureExternalRowLocal(row));
+          localRows.push(await ensureExternalFileLocal(row));
         } catch (error) {
           rootLogger.warn(
             { err: error, fileId: row.id, title: series.title },

@@ -11,7 +11,7 @@ import type { AutoUpdateNotificationData } from '../auto-update-notification.js'
 import { formatAutoUpdateNotificationText } from '../auto-update-notification.js';
 import { listExternalFileRowsByDateRange } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
-import { fetchExternalRowImage, saveExternalImageBytes } from './image.js';
+import { openExternalFile } from './external-file.js';
 import { extensionFromImage } from './local-files.js';
 
 const AUTO_UPDATE_IMAGE_LIMIT = 5;
@@ -68,22 +68,17 @@ export function pickRandomUpdatedImages(
 }
 
 async function downloadUpdatedImage(row: CachedPicRow): Promise<AstrBotNotificationImage> {
-  const image = await fetchExternalRowImage(row);
-  if (!image.contentType.toLowerCase().startsWith('image/')) {
-    throw new Error(`invalid content type: ${image.contentType}`);
+  const file = await openExternalFile(row);
+  if (!file.contentType.toLowerCase().startsWith('image/')) {
+    throw new Error(`invalid content type: ${file.contentType}`);
   }
-  const bytes = new Uint8Array(await new Response(image.body).arrayBuffer());
+  const bytes = new Uint8Array(await new Response(file.body).arrayBuffer());
   if (!bytes.length) throw new Error('empty file');
-  if (!image.fromLocal) {
-    void saveExternalImageBytes(row, bytes, image.contentType).catch((error) => {
-      rootLogger.error({ err: error, fileId: row.id }, 'auto update image local save failed');
-    });
-  }
-  const extension = extensionFromImage(row.remoteUrl ?? row.localPath, image.contentType);
+  const extension = extensionFromImage(row.remoteUrl ?? row.localPath, file.contentType);
   return {
-    data: new Blob([bytes], { type: image.contentType }),
+    data: new Blob([bytes], { type: file.contentType }),
     filename: `image-${row.id}.${extension}`,
-    contentType: image.contentType,
+    contentType: file.contentType,
   };
 }
 

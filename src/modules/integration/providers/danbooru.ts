@@ -1,5 +1,5 @@
 import { pickRandom } from '../../../utils/number.js';
-import type { PicProvider, PicRequestOptions, PicSearchOptions, ProviderPic } from '../types.js';
+import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
 import { fetchJson, probeUrl } from './http.js';
 import { positiveNumber, resolveHttpsUrl, shuffled, splitTags, stripHtml } from './utils.js';
 
@@ -132,13 +132,3 @@ export const danbooruProvider: PicProvider = {
     return items;
   },
 };
-
-/** 从 Danbooru 随机获取一张图片。 */
-export function randomPic(options: PicSearchOptions = {}): Promise<ProviderPic | null> {
-  return danbooruProvider.random(options);
-}
-
-/** 检查 Danbooru 是否可用。 */
-export function isAvailable(options: PicRequestOptions = {}): Promise<boolean> {
-  return danbooruProvider.isAvailable(options);
-}

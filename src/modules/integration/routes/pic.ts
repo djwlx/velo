@@ -12,9 +12,8 @@ import {
 } from '../services/auto-update.js';
 import { cleanupPicCache } from '../services/cache-cleanup.js';
 import { listProviderCacheStats, startProviderCache } from '../services/cache.js';
+import { openExternalFile } from '../services/external-file.js';
 import { getGalleryFileById } from '../services/gallery.js';
-import { fetchProviderImageBySource, saveExternalImageBodyAsync } from '../services/image.js';
-import { readLocalImage } from '../services/local-files.js';
 import { handleRandomPicRequest } from '../services/pic.js';
 import { getProviderAvailability, listPicProviders } from '../services/providers.js';
 import { searchCachedPics } from '../services/search.js';
@@ -186,31 +185,12 @@ picRoute.get('/file/:id/image', requirePermission('admin'), async (c) => {
   if (!row) {
     return c.json(fail('fileNotFound', ErrorCode.ResourceNotFound), 404);
   }
-  if (row.localPath) {
-    const local = await readLocalImage(row.localPath, c.req.raw.signal);
-    if (local) {
-      return new Response(local.body, {
-        status: 200,
-        headers: {
-          'Content-Type': row.mimeType || local.contentType,
-          'Cache-Control': 'private, max-age=31536000, immutable',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
-    }
-  }
-  if (!row.remoteUrl) {
-    return c.json(fail('fileNotFound', ErrorCode.ResourceNotFound), 404);
-  }
   try {
-    const image = await fetchProviderImageBySource(row.source, row.remoteUrl, c.req.raw.signal);
-    // 首次浏览外部图库时顺手落盘，后续请求直接从本地读取，避免反复回源。
-    const [body, saveBody] = image.body.tee();
-    saveExternalImageBodyAsync(row, saveBody, image.contentType);
-    return new Response(body, {
+    const file = await openExternalFile(row);
+    return new Response(file.body, {
       status: 200,
       headers: {
-        'Content-Type': image.contentType,
+        'Content-Type': file.contentType,
         'Cache-Control': 'private, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
       },

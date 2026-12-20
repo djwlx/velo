@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
@@ -12,13 +10,8 @@ import {
 } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import type { PicProvider } from '../types.js';
-import { fetchProviderImageBySource } from './image.js';
-import {
-  buildRelativeDownloadPath,
-  extensionFromImage,
-  localFileExists,
-  writeDownloadFile,
-} from './local-files.js';
+import { ensureExternalFileLocal } from './external-file.js';
+import { localFileExists } from './local-files.js';
 
 export type LocalDownloadFolderInput = {
   provider?: string;
@@ -78,47 +71,13 @@ async function runDownloadJob(folders: PreparedFolder[], job: LocalDownloadJob):
         job.processedFiles += 1;
         continue;
       }
-      if (!row.remoteUrl) {
-        updateExternalFileLocalState(row.id, {
-          downloadStatus: 'failed',
-          downloadError: '缺少远程链接',
-        });
-        job.failedFiles += 1;
-        job.processedFiles += 1;
-        continue;
-      }
 
       updateExternalFileLocalState(row.id, {
         downloadStatus: 'downloading',
         downloadError: '',
       });
       try {
-        const image = await fetchProviderImageBySource(row.source, row.remoteUrl);
-        if (!image.contentType.toLowerCase().startsWith('image/')) {
-          throw new Error(`invalid content type: ${image.contentType}`);
-        }
-        const buffer = Buffer.from(await new Response(image.body).arrayBuffer());
-        if (!buffer.length) throw new Error('empty file');
-
-        const extension = extensionFromImage(row.remoteUrl, image.contentType);
-        const localPath = buildRelativeDownloadPath({
-          date: row.publishedAt ?? row.createdAt,
-          collectionTitle: folder.folderTitle,
-          seriesId: row.seriesId,
-          position: row.position,
-          extension,
-        });
-        await writeDownloadFile(localPath, buffer);
-        const sha256 = createHash('sha256').update(buffer).digest('hex');
-        updateExternalFileLocalState(row.id, {
-          downloadStatus: 'done',
-          localPath,
-          downloadError: '',
-          mimeType: image.contentType,
-          fileSize: buffer.length,
-          sha256,
-          downloadedAt: new Date(),
-        });
+        await ensureExternalFileLocal(row);
         job.downloadedFiles += 1;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
