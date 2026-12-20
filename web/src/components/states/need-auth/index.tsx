@@ -2,13 +2,13 @@ import { IconLock } from '@douyinfe/semi-icons';
 import { Button, Space, Typography } from '@douyinfe/semi-ui';
 import { useLocation } from 'wouter';
 
-import styles from '../states.module.scss';
+import { StateShell } from '../state-shell';
 
 export function NeedAuth() {
   const [location, navigate] = useLocation();
 
   return (
-    <main className={styles.state}>
+    <StateShell>
       <Space vertical align="center" spacing="medium">
         <IconLock size="extra-large" />
         <Typography.Text>请先登录后再访问</Typography.Text>
@@ -29,6 +29,6 @@ export function NeedAuth() {
           </Button>
         </Space>
       </Space>
-    </main>
+    </StateShell>
   );
 }

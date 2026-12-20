@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { DatePicker, Modal, Progress, Tag } from '@douyinfe/semi-ui';
+import {
+  DatePicker,
+  Divider,
+  Modal,
+  Progress,
+  Space,
+  Tag,
+  Typography,
+} from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
 import { getPicTaggingStatus, startPicTagging } from '@/services/integration';
@@ -11,7 +19,7 @@ import {
   formatDateInput,
   parseDateParts,
 } from '../utils';
-import styles from './provider-tag-dialog.module.scss';
+import { Stack } from '@/components/stack';
 
 export function ProviderTagDialog({
   provider,
@@ -107,7 +115,7 @@ export function ProviderTagDialog({
       visible
       title={`打标签 · ${provider.providerName}`}
       centered
-      width={560}
+      width="min(92vw, 560px)"
       okText="开始打标签"
       cancelText="关闭"
       confirmLoading={starting}
@@ -115,18 +123,18 @@ export function ProviderTagDialog({
       onCancel={onClose}
       onOk={() => void handleStart()}
     >
-      <div className={styles.content}>
-        <p className={styles.hint}>
+      <Stack spacing={16}>
+        <Typography.Text type="tertiary" size="small">
           按合集处理：先将合集图片缓存到本地，再随机抽取最多 4 张发送给 AI
           提供商，标签会更新到合集全部图片记录上。
-        </p>
-        <div className={styles.dateInputs}>
-          <label className={styles.label}>
-            <span>开始日期</span>
+        </Typography.Text>
+
+        <Space wrap>
+          <Space vertical align="start" spacing={4}>
+            <Typography.Text>开始日期</Typography.Text>
             <DatePicker
               type="date"
               format="yyyy-MM-dd"
-              className={styles.datePicker}
               value={startDate}
               placeholder="选择开始日期"
               disabled={targetJobRunning}
@@ -134,13 +142,12 @@ export function ProviderTagDialog({
                 setStartDate(typeof dateStr === 'string' ? dateStr : '')
               }
             />
-          </label>
-          <label className={styles.label}>
-            <span>结束日期</span>
+          </Space>
+          <Space vertical align="start" spacing={4}>
+            <Typography.Text>结束日期</Typography.Text>
             <DatePicker
               type="date"
               format="yyyy-MM-dd"
-              className={styles.datePicker}
               value={endDate}
               placeholder="选择结束日期"
               disabled={targetJobRunning}
@@ -148,56 +155,66 @@ export function ProviderTagDialog({
                 setEndDate(typeof dateStr === 'string' ? dateStr : '')
               }
             />
-          </label>
-        </div>
-        <p className={styles.hint}>
+          </Space>
+        </Space>
+
+        <Typography.Text type="tertiary" size="small">
           {previewDays > 0
             ? `将处理 ${startDate} ~ ${endDate}，共 ${previewDays} 天`
             : '日期范围无效'}
-        </p>
+        </Typography.Text>
 
         {job ? (
-          <div className={styles.progress}>
-            <div className={styles.progressMeta}>
-              <Tag
-                color={
-                  job.state === 'running'
-                    ? 'blue'
+          <>
+            <Divider margin="4px 0" />
+            <Stack spacing={8}>
+              <Space wrap align="center">
+                <Tag
+                  color={
+                    job.state === 'running'
+                      ? 'blue'
+                      : job.state === 'done'
+                        ? 'green'
+                        : 'red'
+                  }
+                >
+                  {job.state === 'running'
+                    ? '打标签中'
                     : job.state === 'done'
-                      ? 'green'
-                      : 'red'
-                }
-              >
-                {job.state === 'running'
-                  ? '打标签中'
-                  : job.state === 'done'
-                    ? '已完成'
-                    : '失败'}
-              </Tag>
-              <span>
-                合集 {job.processedFolders}/{job.totalFolders}
-              </span>
-              <span>成功 {job.taggedFolders}</span>
-              <span>失败 {job.failedFolders}</span>
-            </div>
-            <Progress
-              percent={targetJobPercent}
-              showInfo={false}
-              size="small"
-              aria-label="打标签进度"
-            />
-            {job.currentFolder || job.currentStep ? (
-              <p className={styles.hint}>
-                {job.currentStep ? `${job.currentStep}：` : ''}
-                {job.currentFolder ?? ''}
-              </p>
-            ) : null}
-            {job.error ? (
-              <p className={styles.error}>错误：{job.error}</p>
-            ) : null}
-          </div>
+                      ? '已完成'
+                      : '失败'}
+                </Tag>
+                <Typography.Text size="small">
+                  合集 {job.processedFolders}/{job.totalFolders}
+                </Typography.Text>
+                <Typography.Text size="small">
+                  成功 {job.taggedFolders}
+                </Typography.Text>
+                <Typography.Text size="small">
+                  失败 {job.failedFolders}
+                </Typography.Text>
+              </Space>
+              <Progress
+                percent={targetJobPercent}
+                showInfo={false}
+                size="small"
+                aria-label="打标签进度"
+              />
+              {job.currentFolder || job.currentStep ? (
+                <Typography.Text type="tertiary" size="small">
+                  {job.currentStep ? `${job.currentStep}：` : ''}
+                  {job.currentFolder ?? ''}
+                </Typography.Text>
+              ) : null}
+              {job.error ? (
+                <Typography.Text type="danger" size="small">
+                  错误：{job.error}
+                </Typography.Text>
+              ) : null}
+            </Stack>
+          </>
         ) : null}
-      </div>
+      </Stack>
     </Modal>
   );
 }

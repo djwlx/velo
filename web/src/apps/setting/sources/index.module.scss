@@ -1,16 +1,7 @@
-/* 与上方统计信息保持间距 */
-.actions {
-  margin-top: 16px;
-}
-
-.autoUpdateCard {
-  margin-top: 16px;
-}
-
-.cacheCleanupCard {
-  margin-top: 16px;
-}
-
-.providersCard {
-  margin-top: 16px;
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }

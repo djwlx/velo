@@ -13,8 +13,8 @@ import type { SemiIconComponent } from '@/lib/semi-icon';
 import { toast } from '@/lib/toast';
 import { cachePics, cacheVideos, delete115Files } from '@/services/pan115';
 
-import type { ItemsType } from '../types';
-import styles from './SelectionActions.module.scss';
+import type { ItemsType } from '../../types';
+import styles from './index.module.scss';
 
 type CacheStatus = 'idle' | 'loading' | 'done' | 'error';
 type CacheTarget = 'pics' | 'videos';

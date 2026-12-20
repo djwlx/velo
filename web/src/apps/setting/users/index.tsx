@@ -3,7 +3,7 @@ import { Button, Card, Modal, Table, Tag } from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 import { useCallback, useState } from 'react';
 
-import { UserAvatar } from './components/UserAvatar';
+import { UserAvatar } from './components/user-avatar';
 import { withAuth } from '@/components/permission';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { toast } from '@/lib/toast';

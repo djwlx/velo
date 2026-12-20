@@ -1,0 +1,39 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.metricValue {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.cleanupList {
+  inline-size: 100%;
+}
+
+.cleanupInfo {
+  min-inline-size: 0;
+}
+
+.cleanupRow {
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .metrics {
+    gap: 8px;
+  }
+
+  .metricValue {
+    font-size: 20px;
+  }
+}

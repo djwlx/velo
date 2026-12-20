@@ -1,11 +1,11 @@
 import { Typography } from '@douyinfe/semi-ui';
 
-import styles from '../states.module.scss';
+import { StateShell } from '../state-shell';
 
 export function NotFound() {
   return (
-    <main className={styles.state}>
+    <StateShell>
       <Typography.Text>Not Found</Typography.Text>
-    </main>
+    </StateShell>
   );
 }

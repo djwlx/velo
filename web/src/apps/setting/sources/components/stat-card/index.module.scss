@@ -1,0 +1,13 @@
+.card {
+  block-size: 100%;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.value {
+  margin: 0;
+}

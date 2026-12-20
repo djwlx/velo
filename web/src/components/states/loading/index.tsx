@@ -1,11 +1,11 @@
 import { IconLoading } from '@douyinfe/semi-icons';
 
-import styles from '../states.module.scss';
+import { StateShell } from '../state-shell';
 
 export function Loading() {
   return (
-    <main className={styles.state}>
+    <StateShell>
       <IconLoading spin size="large" />
-    </main>
+    </StateShell>
   );
 }

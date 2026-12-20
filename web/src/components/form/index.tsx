@@ -1,5 +1,5 @@
 export { Form } from '@douyinfe/semi-ui/lib/es/form';
-export { FormAvatar, type FormAvatarProps } from './FormAvatar';
+export { FormAvatar, type FormAvatarProps } from './form-avatar';
 export {
   FormCheckboxGroup,
   type FormCheckboxGroupProps,

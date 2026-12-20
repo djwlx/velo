@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'wouter';
 
 import { useUser } from '@/stores/user';
-import { Header } from './Header';
+import { Header } from './header';
 import { matchPath } from './utils';
 import styles from './index.module.scss';
 import { clsx } from 'clsx';

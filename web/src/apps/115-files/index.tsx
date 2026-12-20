@@ -9,7 +9,7 @@ import { formatFileSize } from '@/utils/file';
 
 import { FileBreadcrumb } from './components/file-breadcrumb';
 import { FileName } from './components/file-name';
-import { SelectionActions } from './components/SelectionActions';
+import { SelectionActions } from './components/selection-actions';
 import type { ItemsType } from './types';
 import { use115FileList } from './hooks/use115FileList';
 import { useFileActivation } from './hooks/useFileActivation';

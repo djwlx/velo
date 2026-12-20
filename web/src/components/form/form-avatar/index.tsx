@@ -6,7 +6,7 @@ import { withField } from '@douyinfe/semi-ui/lib/es/form';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { toast } from '@/lib/toast';
 
-import styles from './FormAvatar.module.scss';
+import styles from './index.module.scss';
 
 const DEFAULT_MAX_FILE_SIZE = 50 * 1024 * 1024;
 const DEFAULT_ACCEPTED_TYPES = [

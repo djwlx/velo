@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { InputNumber, Modal, RadioGroup } from '@douyinfe/semi-ui';
+import {
+  InputNumber,
+  Modal,
+  RadioGroup,
+  Space,
+  Typography,
+} from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
 import { cleanupPicCache } from '@/services/integration';
@@ -7,8 +13,7 @@ import type {
   PicCacheCleanupMode,
   PicProviderRow,
 } from '@/services/integration';
-
-import styles from './cache-cleanup-modal.module.scss';
+import { Stack } from '@/components/stack';
 
 const CLEANUP_OPTIONS = [
   { label: '清理全部', value: 'all' },
@@ -60,6 +65,7 @@ export function CacheCleanupModal({
         providerName ? `清理外部缓存 · ${providerName}` : '清理全部外部缓存'
       }
       centered
+      width="min(92vw, 448px)"
       okText="清理"
       cancelText="取消"
       confirmLoading={cleaning}
@@ -67,7 +73,7 @@ export function CacheCleanupModal({
       onCancel={onClose}
       onOk={() => void handleCleanup()}
     >
-      <div className={styles.content}>
+      <Stack spacing={16}>
         <RadioGroup
           type="button"
           value={mode}
@@ -78,10 +84,9 @@ export function CacheCleanupModal({
           }
         />
         {mode === 'keepRecentDays' ? (
-          <label className={styles.daysField}>
-            <span>保留最近天数</span>
+          <Space>
+            <Typography.Text>保留最近天数</Typography.Text>
             <InputNumber
-              className={styles.daysInput}
               min={1}
               max={3650}
               precision={0}
@@ -98,14 +103,14 @@ export function CacheCleanupModal({
                 }
               }}
             />
-          </label>
+          </Space>
         ) : null}
-        <p className={styles.hint}>
+        <Typography.Text type="tertiary" size="small">
           {mode === 'all'
             ? `将删除 ${targetLabel}全部缓存记录、对应本地文件，并清空日期覆盖范围。`
             : `将删除 ${targetLabel}${days} 天以前的缓存记录和本地文件，保留最近 ${days} 天。`}
-        </p>
-      </div>
+        </Typography.Text>
+      </Stack>
     </Modal>
   );
 }

@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
   DatePicker,
+  Descriptions,
+  Divider,
   Modal,
   Progress,
   RadioGroup,
+  Space,
   Tag,
+  Typography,
 } from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
@@ -24,7 +28,7 @@ import {
   formatRanges,
   parseDateParts,
 } from '../utils';
-import styles from './provider-cache-dialog.module.scss';
+import { Stack } from '@/components/stack';
 
 const PRESET_OPTIONS = [
   { label: '指定日期', value: 'custom' },
@@ -118,7 +122,7 @@ export function ProviderCacheDialog({
       visible
       title={`缓存数据 · ${provider.providerName}`}
       centered
-      width={560}
+      width="min(92vw, 560px)"
       okText="开始缓存"
       cancelText="关闭"
       confirmLoading={startingCache}
@@ -126,16 +130,24 @@ export function ProviderCacheDialog({
       onCancel={onClose}
       onOk={() => void handleStartCache()}
     >
-      <div className={styles.content}>
-        <div className={styles.summary}>
-          <p className={styles.summaryText}>
-            已缓存 {stats?.cachedCount ?? 0} 条，本地缓存{' '}
-            {stats?.localCount ?? 0} 条
-          </p>
-          <p className={styles.summaryText}>
-            已覆盖日期：{formatRanges(stats?.ranges ?? [])}
-          </p>
-        </div>
+      <Stack spacing={16}>
+        <Descriptions
+          column={1}
+          data={[
+            {
+              key: '已缓存',
+              value: `${stats?.cachedCount ?? 0} 条`,
+            },
+            {
+              key: '本地缓存',
+              value: `${stats?.localCount ?? 0} 条`,
+            },
+            {
+              key: '已覆盖日期',
+              value: formatRanges(stats?.ranges ?? []),
+            },
+          ]}
+        />
 
         <RadioGroup
           type="button"
@@ -148,13 +160,12 @@ export function ProviderCacheDialog({
         />
 
         {cachePreset === 'custom' ? (
-          <div className={styles.dateInputs}>
-            <label className={styles.label}>
-              <span>开始日期</span>
+          <Space wrap>
+            <Space vertical align="start" spacing={4}>
+              <Typography.Text>开始日期</Typography.Text>
               <DatePicker
                 type="date"
                 format="yyyy-MM-dd"
-                className={styles.datePicker}
                 value={cacheStartDate}
                 placeholder="选择开始日期"
                 disabled={targetJobRunning}
@@ -162,13 +173,12 @@ export function ProviderCacheDialog({
                   setCacheStartDate(typeof dateStr === 'string' ? dateStr : '')
                 }
               />
-            </label>
-            <label className={styles.label}>
-              <span>结束日期</span>
+            </Space>
+            <Space vertical align="start" spacing={4}>
+              <Typography.Text>结束日期</Typography.Text>
               <DatePicker
                 type="date"
                 format="yyyy-MM-dd"
-                className={styles.datePicker}
                 value={cacheEndDate}
                 placeholder="选择结束日期"
                 disabled={targetJobRunning}
@@ -176,57 +186,64 @@ export function ProviderCacheDialog({
                   setCacheEndDate(typeof dateStr === 'string' ? dateStr : '')
                 }
               />
-            </label>
-          </div>
+            </Space>
+          </Space>
         ) : null}
 
-        <p className={styles.hint}>
+        <Typography.Text type="tertiary" size="small">
           {previewDays > 0
             ? `将缓存 ${previewRange.startDate} ~ ${previewRange.endDate}，共 ${previewDays} 天`
             : '日期范围无效'}
-        </p>
+        </Typography.Text>
 
         {targetJob ? (
-          <div className={styles.progress}>
-            <div className={styles.progressMeta}>
-              <Tag
-                color={
-                  targetJob.state === 'running'
-                    ? 'blue'
+          <>
+            <Divider margin="4px 0" />
+            <Stack spacing={8}>
+              <Space wrap align="center">
+                <Tag
+                  color={
+                    targetJob.state === 'running'
+                      ? 'blue'
+                      : targetJob.state === 'done'
+                        ? 'green'
+                        : 'red'
+                  }
+                >
+                  {targetJob.state === 'running'
+                    ? '缓存中'
                     : targetJob.state === 'done'
-                      ? 'green'
-                      : 'red'
-                }
-              >
-                {targetJob.state === 'running'
-                  ? '缓存中'
-                  : targetJob.state === 'done'
-                    ? '已完成'
-                    : '缓存失败'}
-              </Tag>
-              <span>
-                已处理 {targetJob.processedDays}/{targetJob.totalDays} 天
-              </span>
-              <span>已缓存 {targetJob.cachedItems} 条</span>
-            </div>
-            <Progress
-              percent={targetJobPercent}
-              showInfo={false}
-              size="small"
-              aria-label="缓存进度"
-            />
-            <p className={styles.hint}>
-              缓存范围：{targetJob.startDate} ~ {targetJob.endDate}
-              {targetJob.currentDate
-                ? `，当前日期：${targetJob.currentDate}`
-                : ''}
-            </p>
-            {targetJob.error ? (
-              <p className={styles.error}>错误：{targetJob.error}</p>
-            ) : null}
-          </div>
+                      ? '已完成'
+                      : '缓存失败'}
+                </Tag>
+                <Typography.Text size="small">
+                  已处理 {targetJob.processedDays}/{targetJob.totalDays} 天
+                </Typography.Text>
+                <Typography.Text size="small">
+                  已缓存 {targetJob.cachedItems} 条
+                </Typography.Text>
+              </Space>
+              <Progress
+                percent={targetJobPercent}
+                showInfo={false}
+                size="small"
+                aria-label="缓存进度"
+              />
+              <Typography.Text type="tertiary" size="small">
+                缓存范围：{targetJob.startDate} ~ {targetJob.endDate}
+                {targetJob.currentDate
+                  ? `，当前日期：${targetJob.currentDate}`
+                  : ''}
+              </Typography.Text>
+              {targetJob.error ? (
+                <Typography.Text type="danger" size="small">
+                  错误：{targetJob.error}
+                </Typography.Text>
+              ) : null}
+            </Stack>
+          </>
         ) : null}
-      </div>
+      </Stack>
     </Modal>
   );
 }

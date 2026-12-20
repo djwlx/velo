@@ -5,8 +5,8 @@ import { useLocation } from 'wouter';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { useSidebar } from '@/stores/sidebar';
 import { useUser } from '@/stores/user';
-import { getInitials } from './utils';
-import styles from './Header.module.scss';
+import { getInitials } from '../utils';
+import styles from './index.module.scss';
 
 export function Header() {
   const signOut = useUser((state) => state.signOut);

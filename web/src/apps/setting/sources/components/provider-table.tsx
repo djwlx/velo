@@ -1,4 +1,12 @@
-import { Button, Progress, Space, Switch, Table, Tag } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Progress,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+} from '@douyinfe/semi-ui';
 import type { ColumnProps } from '@douyinfe/semi-ui/lib/es/table';
 
 import type {
@@ -7,7 +15,7 @@ import type {
 } from '@/services/integration';
 
 import { formatRanges } from '../utils';
-import styles from './provider-table.module.scss';
+import { Stack } from '@/components/stack';
 
 const CATEGORY_LABELS: Record<PicProviderRow['category'], string> = {
   1: '三次元',
@@ -46,12 +54,21 @@ export function ProviderTable({
       key: 'provider',
       dataIndex: 'providerName',
       title: '提供方',
-      render: (_value, item) => `${item.providerName} (${item.provider})`,
+      width: 140,
+      render: (_value, item) => (
+        <Stack spacing={0}>
+          <Typography.Text strong>{item.providerName}</Typography.Text>
+          <Typography.Text type="tertiary" size="small">
+            {item.provider}
+          </Typography.Text>
+        </Stack>
+      ),
     },
     {
       key: 'category',
       dataIndex: 'category',
       title: '分类',
+      width: 80,
       render: (_value, item) => (
         <Tag color={item.category === 2 ? 'purple' : 'blue'}>
           {CATEGORY_LABELS[item.category]}
@@ -62,6 +79,7 @@ export function ProviderTable({
       key: 'available',
       dataIndex: 'available',
       title: '可用状态',
+      width: 90,
       render: (_value, item) =>
         item.available === null ? (
           <Tag color="grey">检查中</Tag>
@@ -75,6 +93,7 @@ export function ProviderTable({
       key: 'enabled',
       dataIndex: 'enabled',
       title: '启用',
+      width: 70,
       render: (_value, item) => (
         <Switch
           checked={item.enabled}
@@ -91,7 +110,7 @@ export function ProviderTable({
     {
       key: 'autoUpdate',
       title: '自动更新',
-      width: 110,
+      width: 90,
       render: (_value, item) => {
         const autoUpdateEnabled = autoUpdateProviders.includes(item.provider);
         return (
@@ -110,34 +129,35 @@ export function ProviderTable({
       },
     },
     {
-      key: 'cachedCount',
-      title: '已缓存',
-      width: 90,
-      render: (_value, item) => cacheStats[item.provider]?.cachedCount ?? '-',
-    },
-    {
-      key: 'localCount',
-      title: '本地缓存',
-      width: 100,
-      render: (_value, item) => cacheStats[item.provider]?.localCount ?? '-',
-    },
-    {
-      key: 'taggedCount',
-      title: '已打标签',
-      width: 100,
-      render: (_value, item) => cacheStats[item.provider]?.taggedCount ?? '-',
+      key: 'cacheStats',
+      title: '缓存数据',
+      width: 170,
+      render: (_value, item) => {
+        const stats = cacheStats[item.provider];
+        if (!stats) return '-';
+        return (
+          <Stack spacing={0}>
+            <Typography.Text size="small">
+              已缓存 {stats.cachedCount}
+            </Typography.Text>
+            <Typography.Text type="tertiary" size="small">
+              本地 {stats.localCount} · 已打标签 {stats.taggedCount}
+            </Typography.Text>
+          </Stack>
+        );
+      },
     },
     {
       key: 'cacheRange',
       title: '缓存日期',
-      width: 220,
+      width: 200,
       render: (_value, item) =>
         formatRanges(cacheStats[item.provider]?.ranges ?? []),
     },
     {
       key: 'cacheProgress',
       title: '缓存进度',
-      width: 190,
+      width: 180,
       render: (_value, item) => {
         const job = cacheStats[item.provider]?.job;
         if (!job) return '-';
@@ -150,18 +170,20 @@ export function ProviderTable({
                 )
               : 0;
           return (
-            <div className={styles.cacheProgressCell}>
-              <span>
+            <Stack spacing={4}>
+              <Typography.Text size="small">
                 缓存中 {job.processedDays}/{job.totalDays} 天
-              </span>
+              </Typography.Text>
               <Progress
                 percent={percent}
                 showInfo={false}
                 size="small"
                 aria-label="缓存进度"
               />
-              <span>{job.currentDate ?? ''}</span>
-            </div>
+              <Typography.Text type="tertiary" size="small">
+                {job.currentDate ?? ''}
+              </Typography.Text>
+            </Stack>
           );
         }
         if (job.state === 'done') {
@@ -177,9 +199,9 @@ export function ProviderTable({
     {
       key: 'actions',
       title: '操作',
-      width: 280,
+      width: 210,
       render: (_value, item) => (
-        <Space wrap>
+        <Space spacing={0}>
           <Button
             theme="borderless"
             type="primary"
@@ -198,7 +220,7 @@ export function ProviderTable({
             aria-label={`缓存 ${item.providerName} 数据`}
             onClick={() => onCache(item)}
           >
-            缓存数据
+            缓存
           </Button>
           <Button
             theme="borderless"
@@ -218,7 +240,7 @@ export function ProviderTable({
             aria-label={`清理 ${item.providerName} 缓存`}
             onClick={() => onCleanup(item)}
           >
-            清理缓存
+            清理
           </Button>
         </Space>
       ),
@@ -233,6 +255,7 @@ export function ProviderTable({
       rowKey="provider"
       loading={loading && providers.length === 0}
       pagination={false}
+      scroll={{ x: 1180 }}
     />
   );
 }

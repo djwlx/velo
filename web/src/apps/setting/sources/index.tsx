@@ -1,37 +1,36 @@
 import { useState } from 'react';
 import { IconRefresh } from '@douyinfe/semi-icons';
-import { Button, Card, Descriptions, Modal, Space } from '@douyinfe/semi-ui';
+import {
+  Button,
+  Card,
+  Col,
+  Row,
+  TabPane,
+  Tabs,
+  Typography,
+} from '@douyinfe/semi-ui';
 
 import { withAuth } from '@/components/permission';
-import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { toast } from '@/lib/toast';
 import type { PicProviderRow } from '@/services/integration';
-import { clearPics, clearVideos, get115CacheStats } from '@/services/pan115';
 
-import { AutoUpdateCard } from './components/auto-update-card';
-import { CacheCleanupCard } from './components/cache-cleanup-card';
+import { AutoUpdatePanel } from './components/auto-update-panel';
 import { CacheCleanupModal } from './components/cache-cleanup-modal';
+import { CachePanel } from './components/cache-panel';
 import { ProviderCacheDialog } from './components/provider-cache-dialog';
 import { ProviderTable } from './components/provider-table';
 import { ProviderTagDialog } from './components/provider-tag-dialog';
+import { StatCard } from './components/stat-card';
 import { usePicAutoUpdate } from './hooks/usePicAutoUpdate';
 import { usePicCacheStats } from './hooks/usePicCacheStats';
 import { usePicProviders } from './hooks/usePicProviders';
 import styles from './index.module.scss';
+import { Stack } from '@/components/stack';
 
-type ClearTarget = 'pic' | 'video';
-
-const CLEAR_LABELS: Record<ClearTarget, string> = {
-  pic: '缓存图片',
-  video: '缓存视频',
-};
+type SourceTab = 'providers' | 'cache' | 'auto-update';
 
 function AdminSourcesPage() {
-  const { data, refetch } = useRequestQuery(get115CacheStats);
-  const stats = data?.data;
-  const [clearTarget, setClearTarget] = useState<ClearTarget>('pic');
-  const [clearOpen, setClearOpen] = useState(false);
-  const [clearing, setClearing] = useState(false);
+  const [activeTab, setActiveTab] = useState<SourceTab>('providers');
   const [cacheTarget, setCacheTarget] = useState<PicProviderRow | null>(null);
   const [cacheDialogKey, setCacheDialogKey] = useState(0);
   const [tagTarget, setTagTarget] = useState<PicProviderRow | null>(null);
@@ -60,30 +59,6 @@ function AdminSourcesPage() {
     updateConfig: updateAutoUpdateConfig,
     runNow: runAutoUpdateNow,
   } = usePicAutoUpdate();
-
-  const openClear = (target: ClearTarget) => {
-    setClearTarget(target);
-    setClearOpen(true);
-  };
-
-  const handleClear = async () => {
-    if (clearing) return;
-
-    setClearing(true);
-    try {
-      await (clearTarget === 'pic' ? clearPics() : clearVideos());
-      toast.add({
-        type: 'success',
-        title: `已清空${CLEAR_LABELS[clearTarget]}`,
-      });
-      setClearOpen(false);
-      await refetch();
-    } catch {
-      // 请求层已经提示错误，保持对话框打开以便重试。
-    } finally {
-      setClearing(false);
-    }
-  };
 
   const previewProvider = (provider: PicProviderRow) => {
     const url = `/api/integration/pic/random?provider=${encodeURIComponent(provider.provider)}&mode=image`;
@@ -180,106 +155,111 @@ function AdminSourcesPage() {
     }
   };
 
-  const sourceStats = [
-    { key: '缓存图片数量', value: stats?.cachedRandomPicCount ?? '-' },
-    { key: '缓存视频数量', value: stats?.cachedRandomVideoCount ?? '-' },
-  ];
-
-  const clearLabel = CLEAR_LABELS[clearTarget];
   const totalCached = Object.values(cacheStats).reduce(
     (sum, item) => sum + item.cachedCount,
     0
   );
+  const availableCount = providers.filter(
+    (provider) => provider.available === true
+  ).length;
+  const enabledCount = providers.filter((provider) => provider.enabled).length;
 
   return (
     <>
       <Card bordered={false} title="图源管理">
-        <Descriptions data={sourceStats} />
-        <Space className={styles.actions}>
-          <Button type="danger" onClick={() => openClear('pic')}>
-            清空缓存图片
-          </Button>
-          <Button type="danger" onClick={() => openClear('video')}>
-            清空缓存视频
-          </Button>
-        </Space>
-
-        <Modal
-          visible={clearOpen}
-          title={`清空${clearLabel}`}
-          centered
-          okText="清空"
-          cancelText="取消"
-          confirmLoading={clearing}
-          okButtonProps={{ type: 'danger' }}
-          onCancel={() => setClearOpen(false)}
-          onOk={() => void handleClear()}
+        <Tabs
+          type="line"
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as SourceTab)}
         >
-          确定要清空全部{clearLabel}
-          吗？清空后随机页面将取不到内容，直到重新缓存文件列表。
-        </Modal>
-      </Card>
+          <TabPane itemKey="providers" tab="图片提供方">
+            <Stack spacing={16}>
+              <Row gutter={[16, 16]}>
+                <Col xs={24} sm={8}>
+                  <StatCard
+                    label="图片提供方"
+                    value={providers.length}
+                    hint="当前已接入"
+                  />
+                </Col>
+                <Col xs={24} sm={8}>
+                  <StatCard
+                    label="可用来源"
+                    value={availableCount}
+                    hint="连通性检查通过"
+                  />
+                </Col>
+                <Col xs={24} sm={8}>
+                  <StatCard
+                    label="已启用"
+                    value={enabledCount}
+                    hint="参与随机与缓存任务"
+                  />
+                </Col>
+              </Row>
+              <div className={styles.toolbar}>
+                <Typography.Text type="tertiary">
+                  启用后，来源才会参与随机图片与缓存任务。
+                </Typography.Text>
+                <Button
+                  icon={<IconRefresh spin={providersLoading} />}
+                  disabled={providersLoading}
+                  onClick={() => {
+                    void refreshProviders();
+                    refreshCacheStats();
+                  }}
+                >
+                  刷新状态
+                </Button>
+              </div>
+              <ProviderTable
+                providers={providers}
+                loading={providersLoading}
+                cacheStats={cacheStats}
+                togglingProvider={togglingProvider}
+                autoUpdateProviders={autoUpdateStatus?.providers ?? []}
+                togglingAutoUpdateProvider={togglingAutoProvider}
+                onToggle={(provider, enabled) =>
+                  void toggleProvider(provider, enabled)
+                }
+                onToggleAutoUpdate={(provider, enabled) =>
+                  void handleToggleAutoUpdateProvider(provider, enabled)
+                }
+                onPreview={previewProvider}
+                onCache={openCacheModal}
+                onTag={setTagTarget}
+                onCleanup={setCleanupProvider}
+              />
+            </Stack>
+          </TabPane>
 
-      <div className={styles.autoUpdateCard}>
-        <AutoUpdateCard
-          status={autoUpdateStatus}
-          toggling={togglingAutoUpdate}
-          togglingMailNotify={togglingMailNotify}
-          togglingMessageNotify={togglingMessageNotify}
-          starting={startingAutoUpdate}
-          onToggleEnabled={(enabled) => void handleToggleAutoUpdate(enabled)}
-          onToggleMailNotify={(enabled) => void handleToggleMailNotify(enabled)}
-          onToggleMessageNotify={(enabled) =>
-            void handleToggleMessageNotify(enabled)
-          }
-          onRunNow={() => void handleRunAutoUpdate()}
-        />
-      </div>
+          <TabPane itemKey="cache" tab="缓存管理">
+            <CachePanel
+              totalCached={totalCached}
+              onCleaned={refreshCacheStats}
+            />
+          </TabPane>
 
-      <div className={styles.cacheCleanupCard}>
-        <CacheCleanupCard
-          totalCached={totalCached}
-          onCleaned={refreshCacheStats}
-        />
-      </div>
-
-      <Card
-        bordered={false}
-        title="图片提供方"
-        className={styles.providersCard}
-        headerExtraContent={
-          <Button
-            theme="borderless"
-            type="tertiary"
-            icon={<IconRefresh spin={providersLoading} />}
-            aria-label="刷新图片提供方状态"
-            onClick={() => {
-              if (!providersLoading) {
-                void refreshProviders();
-                refreshCacheStats();
+          <TabPane itemKey="auto-update" tab="自动更新">
+            <AutoUpdatePanel
+              status={autoUpdateStatus}
+              toggling={togglingAutoUpdate}
+              togglingMailNotify={togglingMailNotify}
+              togglingMessageNotify={togglingMessageNotify}
+              starting={startingAutoUpdate}
+              onToggleEnabled={(enabled) =>
+                void handleToggleAutoUpdate(enabled)
               }
-            }}
-          />
-        }
-      >
-        <ProviderTable
-          providers={providers}
-          loading={providersLoading}
-          cacheStats={cacheStats}
-          togglingProvider={togglingProvider}
-          autoUpdateProviders={autoUpdateStatus?.providers ?? []}
-          togglingAutoUpdateProvider={togglingAutoProvider}
-          onToggle={(provider, enabled) =>
-            void toggleProvider(provider, enabled)
-          }
-          onToggleAutoUpdate={(provider, enabled) =>
-            void handleToggleAutoUpdateProvider(provider, enabled)
-          }
-          onPreview={previewProvider}
-          onCache={openCacheModal}
-          onTag={setTagTarget}
-          onCleanup={setCleanupProvider}
-        />
+              onToggleMailNotify={(enabled) =>
+                void handleToggleMailNotify(enabled)
+              }
+              onToggleMessageNotify={(enabled) =>
+                void handleToggleMessageNotify(enabled)
+              }
+              onRunNow={() => void handleRunAutoUpdate()}
+            />
+          </TabPane>
+        </Tabs>
       </Card>
 
       {cleanupProvider ? (

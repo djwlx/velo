@@ -8,8 +8,8 @@ import { toast } from '@/lib/toast';
 import { getAiModels, testAiConnection } from '@/services/ai';
 import { saveConfigValues } from '@/services/config';
 
-import { loadAiConfig } from '../ai-config';
-import styles from './ai-config-modal.module.scss';
+import { loadAiConfig } from '../../ai-config';
+import styles from './index.module.scss';
 
 type AiConfigFormValues = {
   aiBaseUrl: string;

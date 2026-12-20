@@ -1,7 +1,7 @@
 import { Avatar } from '@douyinfe/semi-ui';
 import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 
-import styles from './UserAvatar.module.scss';
+import styles from './index.module.scss';
 
 export interface UserAvatarProps {
   src: string;

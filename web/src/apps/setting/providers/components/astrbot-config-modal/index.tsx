@@ -8,8 +8,8 @@ import { toast } from '@/lib/toast';
 import { testAstrBotConnection } from '@/services/astrbot';
 import { saveConfigValues } from '@/services/config';
 
-import { loadAstrBotConfig } from '../astrbot-config';
-import styles from './astrbot-config-modal.module.scss';
+import { loadAstrBotConfig } from '../../astrbot-config';
+import styles from './index.module.scss';
 
 type AstrBotFormValues = {
   astrbotBaseUrl: string;

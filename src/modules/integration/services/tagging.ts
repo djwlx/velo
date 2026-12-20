@@ -18,6 +18,7 @@ import {
   updateExternalFileAiTagsBySeries,
 } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
+import { listTagNames } from '../tag-library/index.js';
 import { ensureExternalFileLocal } from './external-file.js';
 import { readLocalImage } from './local-files.js';
 
@@ -60,71 +61,6 @@ const TAG_AI_TIMEOUT_MS = 90_000;
 const TAG_AI_MAX_TOKENS = 2048;
 const TAG_JOB_LOCK_KEY = 'integration-pic-tag';
 
-const AI_TAGGING_VOCABULARY = [
-  '长发',
-  '短发',
-  '双马尾',
-  '眼镜',
-  '兽耳',
-  '巨乳',
-  '贫乳',
-  '长腿',
-  '丝袜',
-  '连裤袜',
-  '女仆装',
-  '校服',
-  '制服',
-  '护士装',
-  '修女装',
-  '和服',
-  '旗袍',
-  '泳装',
-  '比基尼',
-  '死库水',
-  '婚纱',
-  '兔女郎',
-  '运动服',
-  '情趣内衣',
-  '高跟鞋',
-  '纹身',
-  '深色皮肤',
-  '熟女',
-  '少女',
-  '写真',
-  '角色扮演',
-  '全彩',
-  '无码',
-  '有码',
-  '动漫',
-  '三维',
-  '单人',
-  '多人',
-  '室内',
-  '户外',
-  '夜景',
-  '沙滩',
-  '泳池',
-  '浴室',
-  '性交',
-  '口交',
-  '乳交',
-  '足交',
-  '肛交',
-  '自慰',
-  '百合',
-  '扶她',
-  '触手',
-  '调教',
-  '束缚',
-  '露出',
-  '群交',
-  '颜射',
-  '内射',
-  '潮吹',
-  '背德',
-  '睡奸',
-];
-
 const TAG_SYSTEM_PROMPT = `你是一个成人向图片合集的标签整理助手。你会看到同一合集中随机抽取的若干张图片，请根据这些图片为整个合集生成标签。
 
 必须严格只输出一个 JSON 对象，不要输出 Markdown 代码块、解释或额外文字，固定格式：
@@ -138,7 +74,7 @@ const TAG_SYSTEM_PROMPT = `你是一个成人向图片合集的标签整理助�
 5. 不要推测真人身份，不要编造图片中不可见的内容。
 6. tags 数组中的每一项必须是字符串。
 
-参考词表：${AI_TAGGING_VOCABULARY.join('、')}`;
+参考词表：${listTagNames().join('、')}`;
 
 const tagJobs = new Map<string, PicTagJob>();
 const tagJobsById = new Map<string, PicTagJob>();
