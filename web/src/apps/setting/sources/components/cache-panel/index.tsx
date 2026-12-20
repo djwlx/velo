@@ -105,7 +105,7 @@ export function CachePanel({
         </Card>
 
         <Card title="清理缓存">
-          <Stack spacing={12}>
+          <Stack spacing={16}>
             <Typography.Text type="tertiary">
               清理后不可恢复。清空 115
               缓存后，随机页面将取不到对应内容，直到重新缓存文件列表；清理外部图库缓存会同时删除本地文件。
@@ -137,7 +137,7 @@ export function CachePanel({
                   清空
                 </Button>
               </Row>
-              <Divider margin="12px 0" />
+              <Divider margin="0" />
               <Row
                 type="flex"
                 justify="space-between"
@@ -163,7 +163,7 @@ export function CachePanel({
                   清空
                 </Button>
               </Row>
-              <Divider margin="12px 0" />
+              <Divider margin="0" />
               <Row
                 type="flex"
                 justify="space-between"

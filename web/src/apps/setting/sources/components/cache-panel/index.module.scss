@@ -17,6 +17,8 @@
 }
 
 .cleanupList {
+  display: flex;
+  flex-direction: column;
   inline-size: 100%;
 }
 
@@ -25,7 +27,16 @@
 }
 
 .cleanupRow {
-  gap: 12px;
+  gap: 16px;
+  padding-block: 12px;
+}
+
+.cleanupRow:first-child {
+  padding-block-start: 4px;
+}
+
+.cleanupRow:last-child {
+  padding-block-end: 4px;
 }
 
 @media (max-width: 640px) {
