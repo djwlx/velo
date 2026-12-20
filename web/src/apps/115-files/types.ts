@@ -7,6 +7,7 @@ export interface ItemsType {
   name: string;
   size?: number;
   isDir: boolean;
+  previewable?: boolean;
   cid?: string;
   pickCode?: string | null;
 }

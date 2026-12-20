@@ -6,6 +6,7 @@ export interface Pan115FileItem {
   isDirectory: boolean;
   type: string | null;
   size: number;
+  previewable: boolean;
 }
 
 export interface Pan115PathItem {

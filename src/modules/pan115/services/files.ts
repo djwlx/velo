@@ -6,6 +6,7 @@ import { fail, success } from '../../../utils/response.js';
 import { buildContentDisposition } from '../../../utils/string.js';
 import { deleteCachedFiles } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
+import { getBrowserPreviewContentType } from '../utils/file-preview.js';
 import { is115LocalProxyEnabled, redirectTo115 } from './download.js';
 
 const DEFAULT_PAGE = 1;
@@ -51,6 +52,7 @@ export const getFiles: Handler<Pan115Env> = async (c) => {
       isDirectory: !item.fid,
       type: item.class || null,
       size: item.fid ? item.s : 0,
+      previewable: Boolean(item.fid) && getBrowserPreviewContentType(item.n) !== undefined,
     }));
 
     const path = (result.path ?? []).map((item) => ({
@@ -76,12 +78,6 @@ export const getFiles: Handler<Pan115Env> = async (c) => {
     return c.json(fail('fetch115FilesFailed', ErrorCode.ExternalServiceFailed), 502);
   }
 };
-
-const isInlinePreviewable = (mime: string): boolean =>
-  mime.startsWith('image/') ||
-  mime.startsWith('video/') ||
-  mime.startsWith('audio/') ||
-  mime === 'application/pdf';
 
 type DeleteFilesRequest = {
   ids: string[];
@@ -152,6 +148,18 @@ export const deleteFiles: Handler<Pan115Env> = async (c) => {
   return c.json(success({ deleted: parsed.ids.length }));
 };
 
+const normalizeRequestedFileName = (value: string | undefined): string | undefined => {
+  const normalized = value
+    ?.replaceAll('\\', '/')
+    .split('/')
+    .at(-1)
+    // oxlint-disable-next-line no-control-regex -- Remove control characters from requested filenames.
+    ?.replace(/[\u0000-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 255);
+  return normalized || undefined;
+};
+
 export const getFile: Handler<Pan115Env> = async (c) => {
   const pickCode = c.req.param('pickCode')?.trim() ?? '';
   if (!pickCode) {
@@ -164,10 +172,18 @@ export const getFile: Handler<Pan115Env> = async (c) => {
       userAgent: c.req.header('User-Agent'),
     });
     const fileInfo = await client.download.getUrl({ pickCode });
-    if (!is115LocalProxyEnabled()) return redirectTo115(c, fileInfo.url);
+    const fileName = normalizeRequestedFileName(c.req.query('name')) ?? fileInfo.file_name;
+    const previewContentType = getBrowserPreviewContentType(fileName);
+    // 可预览文件始终经服务端转发，确保响应头为 inline，避免 115 直链触发下载。
+    if (!is115LocalProxyEnabled() && !previewContentType) {
+      return redirectTo115(c, fileInfo.url);
+    }
 
     const range = c.req.header('Range');
-    const headers: Record<string, string> = { 'User-Agent': client.userAgent };
+    const headers: Record<string, string> = {
+      'User-Agent': client.userAgent,
+      Referer: 'https://115.com/',
+    };
     if (range) headers.Range = range;
     const response = await fetch(fileInfo.url, { headers });
 
@@ -175,7 +191,7 @@ export const getFile: Handler<Pan115Env> = async (c) => {
       return c.json(fail('download115FileFailed', ErrorCode.ExternalServiceFailed), 502);
     }
 
-    const dispositionType = isInlinePreviewable(fileInfo.mime) ? 'inline' : 'attachment';
+    const dispositionType = previewContentType ? 'inline' : 'attachment';
     const upstreamLength = response.headers.get('Content-Length') ?? String(fileInfo.file_size);
 
     return new Response(response.body, {
@@ -183,9 +199,9 @@ export const getFile: Handler<Pan115Env> = async (c) => {
       headers: {
         'Accept-Ranges': response.headers.get('Accept-Ranges') ?? 'bytes',
         'Cache-Control': 'private, no-store',
-        'Content-Type': fileInfo.mime,
+        'Content-Type': previewContentType ?? fileInfo.mime,
         'Content-Length': upstreamLength,
-        'Content-Disposition': buildContentDisposition(fileInfo.file_name, dispositionType),
+        'Content-Disposition': buildContentDisposition(fileName, dispositionType),
         ...(response.status === 206 && response.headers.get('Content-Range')
           ? { 'Content-Range': response.headers.get('Content-Range')! }
           : {}),

@@ -24,7 +24,7 @@ export const toBreadcrumbs = (
     .map((entry) => ({ cid: entry.cid, name: entry.name })),
 ];
 
-const buildFileUrl = (pickCode: string): string => {
+const buildFileUrl = (pickCode: string, name?: string): string => {
   const normalizedPickCode = pickCode.trim();
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(normalizedPickCode)) {
     throw new TypeError('Invalid pickCode');
@@ -36,21 +36,22 @@ const buildFileUrl = (pickCode: string): string => {
   );
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
   if (token) url.searchParams.set('token', token);
+  if (name) url.searchParams.set('name', name);
   return url.toString();
 };
 
-export const getFilePreviewUrl = (pickCode: string): string =>
-  buildFileUrl(pickCode);
+export const getFilePreviewUrl = (pickCode: string, name?: string): string =>
+  buildFileUrl(pickCode, name);
 
 export const downloadFile = (pickCode: string, name: string) => {
   const anchor = document.createElement('a');
-  anchor.href = buildFileUrl(pickCode);
+  anchor.href = buildFileUrl(pickCode, name);
   anchor.download = name;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
 };
 
-export const previewFile = (pickCode: string): void => {
-  window.open(getFilePreviewUrl(pickCode), '_blank', 'noopener');
+export const previewFile = (pickCode: string, name?: string): void => {
+  window.open(getFilePreviewUrl(pickCode, name), '_blank', 'noopener');
 };

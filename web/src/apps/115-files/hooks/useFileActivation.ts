@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation } from 'wouter';
 
-import { isPreviewableFileName } from '../components/file-name';
 import type { ItemsType } from '../types';
 import {
   ROOT_ENTRY,
@@ -28,7 +27,7 @@ export function useFileActivation() {
         return;
       }
       if (!item.pickCode) return;
-      if (isPreviewableFileName(item.name)) previewFile(item.pickCode);
+      if (item.previewable) previewFile(item.pickCode, item.name);
       else downloadFile(item.pickCode, item.name);
     },
     [navigate]

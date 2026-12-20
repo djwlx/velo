@@ -27,6 +27,7 @@ export function use115FileList(cid: string) {
           cid: item.cid,
           size: item.size,
           pickCode: item.pickCode,
+          previewable: item.previewable,
         })),
         page: res.data.page,
         total: res.data.total,

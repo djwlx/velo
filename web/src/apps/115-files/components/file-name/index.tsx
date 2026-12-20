@@ -90,17 +90,8 @@ const DOCUMENT_EXTENSIONS = new Set([
   'pages',
 ]);
 
-const PREVIEW_EXTENSIONS = new Set([
-  ...IMAGE_EXTENSIONS,
-  ...AUDIO_EXTENSIONS,
-  'pdf',
-]);
-
 const getExtension = (name: string) =>
   name.split('.').pop()?.toLowerCase() ?? '';
-
-export const isPreviewableFileName = (name: string): boolean =>
-  isVideoFileName(name) || PREVIEW_EXTENSIONS.has(getExtension(name));
 
 function getFileIcon(name: string, className?: string): ReactNode {
   const extension = getExtension(name);
