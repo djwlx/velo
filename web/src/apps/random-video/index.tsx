@@ -99,9 +99,9 @@ export function RandomVideoPage() {
       if (deleteOpen) return;
       if (event.key === 'Escape' && !isFullscreenActive()) navigate('/');
 
-      // 快捷键：空格 / 回车刷新。焦点在播放器、按钮等控件上时交给原生行为，
-      // 避免和控件自身的键盘触发（播放/暂停、按钮回车点击）重复执行。
-      if (event.key !== ' ' && event.key !== 'Enter') return;
+      // 快捷键：回车刷新。空格保留给播放器的播放/暂停，不在这里处理。
+      // 焦点在按钮等控件上时交给原生行为，避免和控件自身的键盘触发重复执行。
+      if (event.key !== 'Enter') return;
       if (event.repeat || isFullscreenActive()) return;
       const target = event.target;
       if (
