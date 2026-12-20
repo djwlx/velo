@@ -28,6 +28,7 @@ import type {
 
 import { DownloadProgress } from './components/download-progress';
 import { FolderModal } from './components/folder-modal';
+import { GalleryTimeline } from './components/timeline';
 import { GalleryDateSection } from './components/date-section';
 import { TagProgress } from './components/tag-progress';
 import { useExternalGallery } from './hooks/useExternalGallery';
@@ -364,6 +365,8 @@ export function ExternalGalleryPage() {
           ) : null
         }
       />
+
+      <GalleryTimeline groups={groups} />
 
       <FolderModal
         target={folderTarget}

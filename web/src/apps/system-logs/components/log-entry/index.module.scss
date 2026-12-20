@@ -1,0 +1,134 @@
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--semi-color-border);
+  border-inline-start: 3px solid var(--semi-color-text-3);
+  border-radius: var(--semi-border-radius-medium);
+  background-color: var(--semi-color-bg-1);
+}
+
+.entry[data-level='debug'] {
+  border-inline-start-color: var(--semi-color-info);
+}
+
+.entry[data-level='info'] {
+  border-inline-start-color: var(--semi-color-success);
+}
+
+.entry[data-level='warn'] {
+  border-inline-start-color: var(--semi-color-warning);
+}
+
+.entry[data-level='error'],
+.entry[data-level='fatal'] {
+  border-inline-start-color: var(--semi-color-danger);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.levelTag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: var(--semi-color-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.source {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: var(--semi-color-text-3);
+}
+
+.messageRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.messageLabel {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--semi-color-text-2);
+}
+
+.message {
+  margin: 0;
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 6px 10px;
+  border-radius: var(--semi-border-radius-extra-small);
+  background-color: var(--semi-color-fill-0);
+}
+
+.fieldKey {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--semi-color-text-2);
+  overflow-wrap: anywhere;
+}
+
+.fieldValue {
+  margin: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  max-block-size: 200px;
+  overflow: auto;
+
+  code {
+    display: block;
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--semi-color-text-1);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .entry {
+    padding: 12px;
+  }
+}

@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { IconArrowRight } from '@douyinfe/semi-icons';
 
-type ShortcutCardTone = 'blue' | 'purple' | 'orange';
+type ShortcutCardTone = 'blue' | 'purple' | 'orange' | 'green';
 interface AppCardProps {
   href: string;
   title: string;

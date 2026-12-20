@@ -2,7 +2,8 @@
   inline-size: 100%;
   max-inline-size: 1440px;
   margin-inline: auto;
-  padding: 24px;
+  padding-block: 24px;
+  padding-inline: 24px 64px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -102,4 +103,12 @@
 .loadMoreHint {
   font-size: 13px;
   color: var(--semi-color-text-3);
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding-block: 16px;
+    padding-inline: 16px 44px;
+    gap: 16px;
+  }
 }

@@ -8,6 +8,7 @@ import { configRoute } from '../modules/config/route.js';
 import { filesRoute } from '../modules/files/route.js';
 import { integrationRoute } from '../modules/integration/route.js';
 import { pan115Route } from '../modules/pan115/route.js';
+import { logsRoute } from '../modules/system-logs/route.js';
 
 export const api = new Hono();
 api.use('*', authMiddleware);
@@ -18,3 +19,4 @@ api.route('/115', pan115Route);
 api.route('/config', configRoute);
 api.route('/files', filesRoute);
 api.route('/integration', integrationRoute);
+api.route('/logs', logsRoute);

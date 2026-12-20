@@ -62,6 +62,11 @@
   color: rgba(var(--semi-orange-5), 1);
 }
 
+.green {
+  background-color: rgba(var(--semi-green-0), 1);
+  color: rgba(var(--semi-green-5), 1);
+}
+
 .link:hover .blue {
   background-color: rgba(var(--semi-blue-5), 1);
   color: #fff;
@@ -75,6 +80,11 @@
 .link:hover .orange {
   background-color: rgba(var(--semi-orange-5), 1);
   color: #fff;
+}
+
+.link:hover .green {
+  background-color: rgba(var(--semi-green-5), 1);
+  color: var(--semi-color-white);
 }
 
 .arrow {

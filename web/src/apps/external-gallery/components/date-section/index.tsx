@@ -59,13 +59,14 @@ export function GalleryDateSection({
 
   return (
     <section
+      id={`gallery-date-${group.date}`}
       className={styles.dateSection}
-      aria-labelledby={`gallery-date-${group.date}`}
+      aria-labelledby={`gallery-date-heading-${group.date}`}
     >
       <header className={styles.dateHeader}>
         <div className={styles.dateTitle}>
           <IconCalendar aria-hidden="true" />
-          <h2 id={`gallery-date-${group.date}`}>
+          <h2 id={`gallery-date-heading-${group.date}`}>
             {formatDateHeading(group.date)}
           </h2>
           <span className={styles.dateRaw}>{group.date}</span>

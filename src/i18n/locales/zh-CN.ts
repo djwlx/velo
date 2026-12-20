@@ -36,6 +36,8 @@ export const zhCN = {
   taggingFoldersNotFound: '所选日期范围内没有可打标签的合集',
   pageRange: 'page 必须为正整数，pageSize 必须在 1 到 {max} 之间',
   pageTooLarge: '页码超出范围',
+  invalidLogLevel: '日志等级无效，支持 trace、debug、info、warn、error、fatal',
+  invalidLogDate: '日志日期无效，格式应为 YYYY-MM-DD',
   fetch115FilesFailed: '获取 115 文件列表失败',
   pickCodeRequired: 'pickCode 不能为空',
   download115FileFailed: '下载 115 文件失败',

@@ -2,6 +2,7 @@ import {
   IconFolderOpen,
   IconGallery,
   IconImage,
+  IconTerminal,
   IconVideo,
 } from '@douyinfe/semi-icons';
 
@@ -39,6 +40,13 @@ export function Home() {
           description="按日期浏览图片与合集文件夹"
           icon={<IconGallery />}
           tone="blue"
+        />
+        <AppCard
+          href="/system-logs"
+          title="系统日志"
+          description="查看系统运行日志，按等级筛选"
+          icon={<IconTerminal />}
+          tone="green"
         />
       </div>
     </main>
