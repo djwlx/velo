@@ -5,7 +5,7 @@ import { users } from '../auth/user/schema.js';
 import { uploadedFiles } from './schema.js';
 
 export const createUploadedFile = (values: {
-  storageKey: string;
+  relativePath: string;
   originalName: string;
   contentType: string;
   sizeBytes: number;
@@ -34,7 +34,7 @@ export const getUploadedAvatarFile = (id: number) =>
   db
     .select({
       id: uploadedFiles.id,
-      storageKey: uploadedFiles.storageKey,
+      relativePath: uploadedFiles.relativePath,
       originalName: uploadedFiles.originalName,
       contentType: uploadedFiles.contentType,
       sizeBytes: uploadedFiles.sizeBytes,

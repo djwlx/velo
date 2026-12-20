@@ -95,9 +95,10 @@ To reset a development database, stop the server and remove `data/index.db`.
 
 ## Server files
 
-Uploaded avatars are stored in `data/uploads` relative to the server working
-directory. In Docker this is `/app/data/uploads`, inside the existing
-`/app/data` volume. Daily logs are stored in `data/logs`.
+Uploaded files are stored under `data/uploads/YYYY/MM` relative to the server
+working directory. In Docker this is `/app/data/uploads`, inside the existing
+`/app/data` volume. Existing flat upload records remain readable. Daily logs are
+stored in `data/logs`.
 
 All file endpoints require login. `POST /api/files/upload` requires
 `file:write`, and `GET /api/files/:id` serves an uploaded file to its owner or

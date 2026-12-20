@@ -57,6 +57,13 @@
       "when": 1797592552681,
       "tag": "0007_add_ai_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797776413891,
+      "tag": "0008_rename_upload_relative_path",
+      "breakpoints": true
     }
   ]
 }

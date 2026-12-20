@@ -12,6 +12,7 @@ import { lookup } from 'mime-types';
 import { DATA_DIRECTORY } from '../../libs/db/index.js';
 import { fail, success } from '../../utils/response.js';
 import { buildContentDisposition } from '../../utils/string.js';
+import { formatLocalDate } from '../../utils/time.js';
 import type { AuthUser } from '../auth/user/service.js';
 import {
   createUploadedFile,
@@ -21,8 +22,13 @@ import {
 
 const UPLOAD_DIRECTORY = path.join(DATA_DIRECTORY, 'uploads');
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const STORAGE_KEY_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.[a-z0-9]{1,16})?$/i;
+const RELATIVE_PATH_PATTERN =
+  /^(?:\d{4}\/\d{2}\/)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?:\.[a-z0-9]{1,16})?$/i;
+
+const createUploadRelativePath = (extension: string): string => {
+  const [year, month] = formatLocalDate().split('-');
+  return `${year}/${month}/${randomUUID()}${extension}`;
+};
 
 const normalizeFilename = (filename: string): string => {
   const normalized = filename
@@ -65,20 +71,22 @@ export const uploadFileHandler: Handler = async (c) => {
   const originalName = normalizeFilename(uploaded.name);
   const extension = path.extname(originalName);
   const safeExtension = /^\.[a-z0-9]{1,16}$/i.test(extension) ? extension : '';
-  const storageKey = `${randomUUID()}${safeExtension}`;
-  const storagePath = path.join(UPLOAD_DIRECTORY, storageKey);
+  const relativePath = createUploadRelativePath(safeExtension);
+  const storagePath = path.join(UPLOAD_DIRECTORY, relativePath);
+  const storageDirectory = path.dirname(storagePath);
   const contentType = lookup(originalName) || 'application/octet-stream';
 
   try {
-    await mkdir(UPLOAD_DIRECTORY, { recursive: true, mode: 0o700 });
+    await mkdir(storageDirectory, { recursive: true, mode: 0o700 });
     await chmod(UPLOAD_DIRECTORY, 0o700);
+    await chmod(storageDirectory, 0o700);
     await pipeline(
       Readable.from(uploaded.stream()),
       createWriteStream(storagePath, { flags: 'wx', mode: 0o600 }),
     );
 
     const saved = createUploadedFile({
-      storageKey,
+      relativePath,
       originalName,
       contentType,
       sizeBytes: uploaded.size,
@@ -112,12 +120,12 @@ export const downloadFileHandler: Handler = async (c) => {
   if (avatarFile && !avatarFile.contentType.startsWith('image/')) {
     return c.json(fail('fileNotFound', ErrorCode.ResourceNotFound), 404);
   }
-  if (!STORAGE_KEY_PATTERN.test(file.storageKey)) {
-    c.get('logger').error('stored file has invalid storage key');
+  if (!RELATIVE_PATH_PATTERN.test(file.relativePath)) {
+    c.get('logger').error('stored file has invalid relative path');
     return c.json(fail('internalError', ErrorCode.InternalError), 500);
   }
 
-  const storagePath = path.join(UPLOAD_DIRECTORY, file.storageKey);
+  const storagePath = path.join(UPLOAD_DIRECTORY, file.relativePath);
   try {
     const metadata = await lstat(storagePath);
     if (!metadata.isFile()) {
