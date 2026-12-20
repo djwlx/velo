@@ -4,8 +4,8 @@ import { NotFound } from '@/components/states/not-found';
 
 import { SettingLayout } from './components/layout';
 import Providers from './providers';
-import AdminDashboard from './dashboard';
 import RoleManagement from './roles';
+import AdminSources from './sources';
 import UserInfo from './me';
 import UserManagement from './users';
 
@@ -18,7 +18,7 @@ export function SettingRoutes() {
         </Route>
         <Route path="/setting/me" component={UserInfo} />
         <Route path="/setting/users" component={UserManagement} />
-        <Route path="/setting/dashboard" component={AdminDashboard} />
+        <Route path="/setting/sources" component={AdminSources} />
         <Route path="/setting/providers" component={Providers} />
         <Route path="/setting/roles" component={RoleManagement} />
         <Route component={NotFound} />

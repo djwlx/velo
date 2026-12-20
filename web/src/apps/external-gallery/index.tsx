@@ -317,7 +317,7 @@ export function ExternalGalleryPage() {
           <IconGallery size="large" aria-hidden="true" />
           <p>外部图库还没有缓存内容</p>
           <p className={styles.emptyHint}>
-            先在仪表盘中为提供方缓存数据，即可在这里浏览。
+            先在图源管理中为提供方缓存数据，即可在这里浏览。
           </p>
         </div>
       ) : null}

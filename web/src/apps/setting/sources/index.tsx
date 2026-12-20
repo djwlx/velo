@@ -26,7 +26,7 @@ const CLEAR_LABELS: Record<ClearTarget, string> = {
   video: '缓存视频',
 };
 
-function AdminDashboardPage() {
+function AdminSourcesPage() {
   const { data, refetch } = useRequestQuery(get115CacheStats);
   const stats = data?.data;
   const [clearTarget, setClearTarget] = useState<ClearTarget>('pic');
@@ -180,7 +180,7 @@ function AdminDashboardPage() {
     }
   };
 
-  const dashboard = [
+  const sourceStats = [
     { key: '缓存图片数量', value: stats?.cachedRandomPicCount ?? '-' },
     { key: '缓存视频数量', value: stats?.cachedRandomVideoCount ?? '-' },
   ];
@@ -193,8 +193,8 @@ function AdminDashboardPage() {
 
   return (
     <>
-      <Card bordered={false} title="仪表盘">
-        <Descriptions data={dashboard} />
+      <Card bordered={false} title="图源管理">
+        <Descriptions data={sourceStats} />
         <Space className={styles.actions}>
           <Button type="danger" onClick={() => openClear('pic')}>
             清空缓存图片
@@ -315,4 +315,4 @@ function AdminDashboardPage() {
   );
 }
 
-export default withAuth(AdminDashboardPage, { permission: 'admin' });
+export default withAuth(AdminSourcesPage, { permission: 'admin' });

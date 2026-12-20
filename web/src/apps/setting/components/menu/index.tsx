@@ -35,8 +35,8 @@ function SettingNav({ className, onNavigate }: SettingNavProps) {
 
   const adminItems = [
     {
-      itemKey: '/setting/dashboard',
-      text: '仪表盘',
+      itemKey: '/setting/sources',
+      text: '图源管理',
       icon: <IconGridSquare />,
     },
     {
