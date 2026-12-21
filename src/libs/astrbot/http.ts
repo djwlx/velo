@@ -4,6 +4,13 @@ import type { AstrBotClientOptions, AstrBotRequestOptions } from './types.js';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+export class AstrBotTimeoutError extends Error {
+  constructor(cause?: unknown) {
+    super('AstrBot request timed out', cause === undefined ? undefined : { cause });
+    this.name = 'AstrBotTimeoutError';
+  }
+}
+
 export function normalizeAstrBotBaseUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -63,7 +70,11 @@ export class HttpClient {
   ): Promise<T> {
     const controller = new AbortController();
     const timeoutMs = options.timeoutMs ?? this.timeoutMs;
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     const abort = () => controller.abort();
     if (options.signal) {
       if (options.signal.aborted) controller.abort();
@@ -87,8 +98,8 @@ export class HttpClient {
       });
       return await handler(response);
     } catch (error) {
-      if (controller.signal.aborted) {
-        throw new Error('AstrBot request timed out', { cause: error });
+      if (timedOut) {
+        throw new AstrBotTimeoutError(error);
       }
       throw error;
     } finally {

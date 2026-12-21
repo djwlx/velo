@@ -6,7 +6,7 @@ export { ConfigProfilesAPI } from './config-profiles.js';
 export { ConfigRoutesAPI } from './config-routes.js';
 export { ConversationsAPI } from './conversations.js';
 export { FilesAPI } from './files.js';
-export { HttpClient, normalizeAstrBotBaseUrl } from './http.js';
+export { AstrBotTimeoutError, HttpClient, normalizeAstrBotBaseUrl } from './http.js';
 export { ImAPI } from './im.js';
 export { McpAPI } from './mcp.js';
 export { PersonasAPI } from './personas.js';

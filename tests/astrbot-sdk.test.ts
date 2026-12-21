@@ -1,7 +1,7 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 
-import { AstrBotClient } from '../src/libs/astrbot/index.js';
+import { AstrBotClient, AstrBotTimeoutError } from '../src/libs/astrbot/index.js';
 
 type FetchCall = {
   input: string;
@@ -111,6 +111,57 @@ test('throws the AstrBot error message when a request fails', async () => {
     );
   } finally {
     restore();
+  }
+});
+
+test('throws a timeout error when a request exceeds its timeout', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = ((_input: RequestInfo | URL, init: RequestInit = {}) => {
+    return new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () =>
+        reject(new DOMException('The operation was aborted.', 'AbortError')),
+      );
+    });
+  }) as typeof fetch;
+  try {
+    await assert.rejects(
+      () => createClient().im.sendMessage({ umo: 'test:umo', message: 'hello' }, { timeoutMs: 5 }),
+      (error: unknown) => {
+        assert.ok(error instanceof AstrBotTimeoutError);
+        assert.equal(error.message, 'AstrBot request timed out');
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('does not report an external abort as a timeout', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = ((_input: RequestInfo | URL, init: RequestInit = {}) => {
+    return new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () =>
+        reject(new DOMException('The operation was aborted.', 'AbortError')),
+      );
+    });
+  }) as typeof fetch;
+  const controller = new AbortController();
+  try {
+    const request = createClient().im.sendMessage(
+      { umo: 'test:umo', message: 'hello' },
+      { signal: controller.signal, timeoutMs: 1000 },
+    );
+    controller.abort();
+    await assert.rejects(
+      () => request,
+      (error: unknown) => {
+        assert.ok(!(error instanceof AstrBotTimeoutError));
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

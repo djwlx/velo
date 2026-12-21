@@ -1,6 +1,7 @@
 import { rootLogger } from '../../../libs/logger.js';
 import {
-  sendConfiguredAstrBotImages,
+  isAstrBotNotificationTimeout,
+  sendConfiguredAstrBotImage,
   sendConfiguredAstrBotText,
   uploadConfiguredAstrBotImage,
 } from '../../astrbot/services/notifications.js';
@@ -41,6 +42,15 @@ function writeSentImageIds(ids: number[]): void {
     ConfigKey.autoUpdateMessageSentImages,
     JSON.stringify(ids.slice(-AUTO_UPDATE_IMAGE_HISTORY_LIMIT)),
   );
+}
+
+function recordSentImageIds(ids: number[]): void {
+  try {
+    const nextIds = [...new Set([...readSentImageIds(), ...ids])];
+    writeSentImageIds(nextIds);
+  } catch (error) {
+    rootLogger.error({ err: error }, 'auto update sent image state save failed');
+  }
 }
 
 export function pickRandomUpdatedImages(
@@ -129,7 +139,14 @@ export async function sendAutoUpdateMessageNotification(
   try {
     await sendConfiguredAstrBotText(summaryLines.join('\n'));
   } catch (error) {
-    rootLogger.error({ err: error }, 'auto update summary message failed');
+    if (isAstrBotNotificationTimeout(error)) {
+      rootLogger.warn(
+        { err: error },
+        'auto update summary message timed out; result is uncertain, skipping follow-up notifications',
+      );
+    } else {
+      rootLogger.error({ err: error }, 'auto update summary message failed');
+    }
     return;
   }
 
@@ -155,31 +172,48 @@ export async function sendAutoUpdateMessageNotification(
     }
   }
 
-  if (failures.length) {
+  // 超时说明请求可能已在 AstrBot 侧处理完成，再补发失败通知会造成重复消息。
+  const reportableFailures = failures.filter(({ error }) => !isAstrBotNotificationTimeout(error));
+  if (reportableFailures.length) {
     await sendFailureText(
       [
-        `Velo 自动更新图片发送失败 ${failures.length} 张：`,
-        ...failures.map(({ row, error }) => `- ${rowLabel(row)}：${errorMessage(error)}`),
+        `Velo 自动更新图片发送失败 ${reportableFailures.length} 张：`,
+        ...reportableFailures.map(({ row, error }) => `- ${rowLabel(row)}：${errorMessage(error)}`),
       ].join('\n'),
+    );
+  }
+  if (failures.length > reportableFailures.length) {
+    rootLogger.warn(
+      { count: failures.length - reportableFailures.length },
+      'auto update image upload timed out; skipping failure notification to avoid duplicate messages',
     );
   }
   if (!uploaded.length) return;
 
-  try {
-    await sendConfiguredAstrBotImages(uploaded.map((item) => item.attachmentId));
-  } catch (error) {
-    rootLogger.error({ err: error }, 'auto update image message failed');
-    await sendFailureText(`Velo 自动更新图片消息发送失败。\n原因：${errorMessage(error)}`);
-    return;
+  // 逐张发送，避免多张图片合并在一个请求里被 AstrBot 顺序处理时总耗时超过单次请求超时。
+  let sentCount = 0;
+  for (const item of uploaded) {
+    try {
+      await sendConfiguredAstrBotImage(item.attachmentId);
+      recordSentImageIds([item.id]);
+      sentCount += 1;
+    } catch (error) {
+      if (isAstrBotNotificationTimeout(error)) {
+        // 消息很可能已经送达，记录为已发送，避免下次再次推送同一张图片。
+        rootLogger.warn(
+          { err: error, fileId: item.id },
+          'auto update image message timed out; assuming delivered to avoid duplicate notifications',
+        );
+        recordSentImageIds([item.id]);
+        sentCount += 1;
+        break;
+      }
+      rootLogger.error({ err: error, fileId: item.id }, 'auto update image message failed');
+      await sendFailureText(`Velo 自动更新图片消息发送失败。\n原因：${errorMessage(error)}`);
+      return;
+    }
   }
-
-  try {
-    const nextIds = [...new Set([...readSentImageIds(), ...uploaded.map((item) => item.id)])];
-    writeSentImageIds(nextIds);
-  } catch (error) {
-    rootLogger.error({ err: error }, 'auto update sent image state save failed');
-  }
-  rootLogger.info({ count: uploaded.length }, 'auto update image message notification sent');
+  rootLogger.info({ count: sentCount }, 'auto update image message notification sent');
 }
 
 export async function sendAutoUpdateFailureMessage(error: unknown): Promise<void> {
