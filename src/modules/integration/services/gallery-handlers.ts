@@ -13,6 +13,7 @@ import {
   listGalleryImages,
   setGalleryFavorite,
   trashGalleryFolders,
+  uploadMissingFavoriteCloudflareImages,
 } from './gallery.js';
 import { startPicTaggingFolders } from './tagging.js';
 
@@ -90,6 +91,15 @@ export const setGalleryFavoriteHandler: Handler = async (c) => {
     return c.json(fail('galleryFileNotFound', ErrorCode.ResourceNotFound), 404);
   }
   return c.json(success(result));
+};
+
+export const uploadMissingGalleryFavoritesToCloudflareHandler: Handler = (c) => {
+  c.header('Cache-Control', 'no-store');
+  const result = uploadMissingFavoriteCloudflareImages();
+  if (!result.ok) {
+    return c.json(fail(result.message, ErrorCode.ConfigurationMissing), 400);
+  }
+  return c.json(success(result.result));
 };
 
 export const trashGalleryFoldersHandler: Handler = async (c) => {

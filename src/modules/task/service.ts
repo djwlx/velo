@@ -18,11 +18,7 @@ import {
   listTaskRowsByBatchId,
 } from './repository.js';
 import type { NewTaskRow, TaskRow } from './schema.js';
-import {
-  isTerminalTaskStatus,
-  TASK_STATUS_VALUES,
-  TASK_TYPE_VALUES,
-} from './types.js';
+import { isTerminalTaskStatus, TASK_STATUS_VALUES, TASK_TYPE_VALUES } from './types.js';
 import type {
   CreateTaskBatchInput,
   TaskBatch,
@@ -67,7 +63,11 @@ export type TaskBatchSummary = {
   error: string;
 };
 
-function parsePageValue(value: string | undefined, fallback: number, max: number): number | undefined {
+function parsePageValue(
+  value: string | undefined,
+  fallback: number,
+  max: number,
+): number | undefined {
   const raw = value?.trim();
   if (!raw) return fallback;
   if (!/^\d+$/.test(raw)) return undefined;
@@ -195,7 +195,7 @@ export function createTaskBatch(input: CreateTaskBatchInput): TaskBatch {
       status: 'pending',
       title: task.title,
       batchId,
-      scope,
+      scope: task.scope ?? scope,
       dependsOnId: dependsOnId ?? null,
       extra: serializeJson(task.extra),
       result: null,
@@ -274,9 +274,7 @@ export function summarizeTaskBatch(tasks: TaskDto[]): TaskBatchSummary {
     return { state: 'done', startedAt: 0, finishedAt: null, error: '' };
   }
   const terminal = tasks.every((task) => isTerminalTaskStatus(task.status));
-  const failed = tasks.find(
-    (task) => task.status === 'failed' || task.status === 'cancelled',
-  );
+  const failed = tasks.find((task) => task.status === 'failed' || task.status === 'cancelled');
   return {
     state: resolveTaskBatchState(tasks),
     startedAt: Math.min(...tasks.map((task) => task.startedAt ?? task.createdAt)),

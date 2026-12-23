@@ -36,10 +36,10 @@
 .thumbButtonFavorite::after {
   content: '';
   position: absolute;
-  inset: -3px;
+  inset: 0;
+  z-index: 1;
   border: 2px solid var(--semi-color-danger);
-  border-radius: calc(var(--semi-border-radius-medium) + 3px);
-  box-shadow: 0 4px 16px -8px var(--semi-color-danger);
+  border-radius: var(--semi-border-radius-medium);
   pointer-events: none;
 }
 
@@ -55,6 +55,7 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
+  border-radius: inherit;
 }
 
 .thumbImg {
@@ -73,7 +74,7 @@
   position: absolute;
   inset-block-start: 8px;
   inset-inline-end: 8px;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   place-items: center;
   inline-size: 24px;
@@ -83,6 +84,79 @@
   background-color: var(--semi-color-danger);
   box-shadow: var(--semi-shadow-0);
   pointer-events: none;
+}
+
+.likeBurst {
+  position: absolute;
+  inset-block-start: var(--burst-y);
+  inset-inline-start: var(--burst-x);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  font-size: 76px;
+  line-height: 1;
+  color: var(--semi-color-danger);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.2);
+  animation: like-burst 760ms cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.likeBurstIcon {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+@keyframes like-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(-18deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.28) rotate(8deg);
+  }
+  42% {
+    transform: translate(-50%, -50%) scale(0.94) rotate(-4deg);
+  }
+  58% {
+    transform: translate(-50%, -50%) scale(1.06) rotate(0deg);
+  }
+  76% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -72%) scale(1.08);
+  }
+}
+
+@media (max-width: 768px) {
+  .likeBurst {
+    font-size: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .likeBurst {
+    animation: like-burst-fade 560ms ease-out forwards;
+  }
+}
+
+@keyframes like-burst-fade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 .contextMenuAnchor {

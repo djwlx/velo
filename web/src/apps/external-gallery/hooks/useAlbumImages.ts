@@ -112,11 +112,22 @@ export function useAlbumImages(provider: string, seriesId: string) {
     }
   }, [images.length, loading, provider, seriesId, total]);
 
-  const updateFavorite = useCallback((id: number, favorite: boolean) => {
-    setImages((current) =>
-      current.map((image) => (image.id === id ? { ...image, favorite } : image))
-    );
-  }, []);
+  const updateFavorite = useCallback(
+    (id: number, favorite: boolean, cloudflareUrl?: string) => {
+      setImages((current) =>
+        current.map((image) =>
+          image.id === id
+            ? {
+                ...image,
+                favorite,
+                ...(cloudflareUrl ? { cloudflareUrl } : {}),
+              }
+            : image
+        )
+      );
+    },
+    []
+  );
 
   return {
     folder,

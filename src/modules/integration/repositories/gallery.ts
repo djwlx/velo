@@ -82,9 +82,32 @@ export function listGalleryFavoriteImageRows(page: number, pageSize: number): Ca
     .all();
 }
 
+export function listGalleryFavoriteCloudflareRows(): Array<{
+  id: number;
+  title: string;
+  cloudflareImageUrl: string | null;
+}> {
+  return db
+    .select({
+      id: externalFiles.id,
+      title: externalFiles.title,
+      cloudflareImageUrl: externalFiles.cloudflareImageUrl,
+    })
+    .from(externalFiles)
+    .where(favoriteWhere)
+    .all();
+}
+
 export function updateGalleryImageFavorite(id: number, favorite: boolean): void {
   db.update(externalFiles)
     .set({ favorite, updatedAt: new Date() })
+    .where(and(eq(externalFiles.id, id), imageWhere))
+    .run();
+}
+
+export function updateGalleryImageCloudflareUrl(id: number, cloudflareImageUrl: string): void {
+  db.update(externalFiles)
+    .set({ cloudflareImageUrl, updatedAt: new Date() })
     .where(and(eq(externalFiles.id, id), imageWhere))
     .run();
 }

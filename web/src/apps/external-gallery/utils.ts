@@ -1,6 +1,54 @@
-import type { ExternalGalleryFolder } from '@/services/integration';
+import type {
+  ExternalGalleryFolder,
+  ExternalGalleryImage,
+} from '@/services/integration';
 
 export type ViewMode = 'images' | 'folders' | 'favorites';
+
+const AI_TAG_COLORS = [
+  'amber',
+  'blue',
+  'cyan',
+  'green',
+  'indigo',
+  'light-blue',
+  'light-green',
+  'lime',
+  'orange',
+  'pink',
+  'purple',
+  'red',
+  'teal',
+  'violet',
+  'yellow',
+] as const;
+
+export function getAiTagColor(tag: string) {
+  let hash = 0;
+  for (let index = 0; index < tag.length; index += 1) {
+    hash = (hash * 31 + tag.charCodeAt(index)) >>> 0;
+  }
+  return AI_TAG_COLORS[hash % AI_TAG_COLORS.length];
+}
+
+export function buildFolderDisplayTags(
+  folder: Pick<ExternalGalleryFolder, 'tags' | 'aiTags'>
+): Array<{ name: string; isAi: boolean }> {
+  const aiTagSet = new Set(folder.aiTags);
+  const seenTags = new Set<string>();
+  const displayTags: Array<{ name: string; isAi: boolean }> = [];
+  for (const tag of folder.tags) {
+    if (aiTagSet.has(tag) || seenTags.has(tag)) continue;
+    seenTags.add(tag);
+    displayTags.push({ name: tag, isAi: false });
+  }
+  for (const tag of folder.aiTags) {
+    if (seenTags.has(tag)) continue;
+    seenTags.add(tag);
+    displayTags.push({ name: tag, isAi: true });
+  }
+  return displayTags;
+}
 
 export const VIEW_OPTIONS = [
   { label: '图片模式', value: 'images' },
@@ -50,4 +98,11 @@ export function formatDateHeading(date: string): string {
   return dateHeadingFormatter.format(
     new Date(parts[0] as number, (parts[1] as number) - 1, parts[2])
   );
+}
+
+export function getGalleryImageRemoteUrl(
+  image: Pick<ExternalGalleryImage, 'cloudflareUrl'>
+): string | undefined {
+  const cloudflareUrl = image.cloudflareUrl?.trim();
+  return cloudflareUrl || undefined;
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `velo_files_external` ADD `cloudflare_image_url` text;

@@ -18,6 +18,7 @@ export const TASK_TYPE = {
   picProviderCache: 'pic.provider.cache',
   picTagFolder: 'pic.tag.folder',
   picDownloadFolder: 'pic.download.folder',
+  picCloudflareUpload: 'pic.cloudflare.upload',
   pan115Cache: 'pan115.cache',
 } as const;
 
@@ -47,6 +48,11 @@ export type PicDownloadFolderExtra = {
   seriesId: string;
   title: string;
   totalFiles: number;
+};
+
+export type PicCloudflareUploadExtra = {
+  fileId: number;
+  title: string;
 };
 
 export type Pan115CacheExtra = {
@@ -116,6 +122,7 @@ export type TaskBatchItemInput = {
   key?: string;
   type: TaskType;
   title: string;
+  scope?: string;
   extra?: TaskExtra;
   dependsOnKey?: string;
 };

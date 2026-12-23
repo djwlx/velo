@@ -1,20 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import { Dropdown, Image } from '@douyinfe/semi-ui';
-import { IconImage, IconLikeHeart } from '@douyinfe/semi-icons';
+import { IconCopy, IconImage, IconLikeHeart } from '@douyinfe/semi-icons';
 
 import { ResponsiveImagePreview } from '@/components/image-preview';
 import { useInView } from '@/hooks/useInView';
+import { toast } from '@/lib/toast';
 import { getExternalGalleryImageUrl } from '@/services/integration';
 import type { ExternalGalleryImage } from '@/services/integration';
+import { copyText } from '@/utils/clipboard';
 
+import { getGalleryImageRemoteUrl } from '../../utils';
 import { useMasonryColumns } from './useMasonry';
 import styles from './index.module.scss';
 
 const DOUBLE_CLICK_DELAY = 220;
+const LIKE_BURST_DURATION = 760;
 
 type GalleryContextMenu = {
   image: ExternalGalleryImage;
+  x: number;
+  y: number;
+};
+
+type LikeBurst = {
+  key: number;
   x: number;
   y: number;
 };
@@ -36,6 +46,9 @@ function GalleryImageItem({
 }) {
   const { ref, inView } = useInView<HTMLDivElement>();
   const previewTimer = useRef<number | null>(null);
+  const burstTimer = useRef<number | null>(null);
+  const burstId = useRef(0);
+  const [likeBurst, setLikeBurst] = useState<LikeBurst | null>(null);
   const label = image.title || `图片 ${image.position + 1}`;
   const aspectRatio =
     image.width && image.height
@@ -49,6 +62,9 @@ function GalleryImageItem({
     () => () => {
       if (previewTimer.current !== null) {
         window.clearTimeout(previewTimer.current);
+      }
+      if (burstTimer.current !== null) {
+        window.clearTimeout(burstTimer.current);
       }
     },
     []
@@ -70,11 +86,30 @@ function GalleryImageItem({
     }, DOUBLE_CLICK_DELAY);
   };
 
-  const handleDoubleClick = () => {
+  const handleDoubleClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (!onToggleFavorite) return;
     if (previewTimer.current !== null) {
       window.clearTimeout(previewTimer.current);
       previewTimer.current = null;
+    }
+    if (!image.favorite) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const hasPoint = event.clientX !== 0 || event.clientY !== 0;
+      const x = hasPoint ? event.clientX - rect.left : rect.width / 2;
+      const y = hasPoint ? event.clientY - rect.top : rect.height / 2;
+      burstId.current += 1;
+      if (burstTimer.current !== null) {
+        window.clearTimeout(burstTimer.current);
+      }
+      setLikeBurst({
+        key: burstId.current,
+        x: Math.min(Math.max(x, 0), rect.width),
+        y: Math.min(Math.max(y, 0), rect.height),
+      });
+      burstTimer.current = window.setTimeout(() => {
+        setLikeBurst(null);
+        burstTimer.current = null;
+      }, LIKE_BURST_DURATION);
     }
     onToggleFavorite(image);
   };
@@ -107,6 +142,21 @@ function GalleryImageItem({
             />
           ) : null}
         </div>
+        {likeBurst ? (
+          <span
+            key={likeBurst.key}
+            className={styles.likeBurst}
+            style={
+              {
+                '--burst-x': `${likeBurst.x}px`,
+                '--burst-y': `${likeBurst.y}px`,
+              } as CSSProperties
+            }
+            aria-hidden="true"
+          >
+            <IconLikeHeart className={styles.likeBurstIcon} />
+          </span>
+        ) : null}
         {image.favorite ? (
           <span className={styles.favoriteBadge} aria-hidden="true">
             <IconLikeHeart size="small" />
@@ -169,12 +219,23 @@ export function GalleryImageGrid({
   };
 
   const contextMenuImage = contextMenu?.image;
+  const contextMenuCopyUrl = contextMenuImage
+    ? getGalleryImageRemoteUrl(contextMenuImage)
+    : undefined;
   const anchorStyle = contextMenu
     ? ({
         '--menu-x': `${contextMenu.x}px`,
         '--menu-y': `${contextMenu.y}px`,
       } as CSSProperties)
     : undefined;
+
+  const handleCopyLink = async (url: string) => {
+    const copied = await copyText(url);
+    toast.add({
+      type: copied ? 'success' : 'error',
+      title: copied ? '链接已复制' : '复制链接失败',
+    });
+  };
 
   return (
     <>
@@ -229,6 +290,17 @@ export function GalleryImageGrid({
                   }}
                 >
                   {contextMenuImage.favorite ? '取消喜欢' : '添加到我喜欢'}
+                </Dropdown.Item>
+              ) : null}
+              {contextMenuCopyUrl ? (
+                <Dropdown.Item
+                  icon={<IconCopy />}
+                  onClick={() => {
+                    void handleCopyLink(contextMenuCopyUrl);
+                    setContextMenu(null);
+                  }}
+                >
+                  复制链接
                 </Dropdown.Item>
               ) : null}
               {onOpenAlbum ? (

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createReadStream, lstatSync } from 'node:fs';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -36,6 +36,23 @@ export function localFileExists(localPath: string): boolean {
     return lstatSync(absolute).isFile();
   } catch {
     return false;
+  }
+}
+
+export async function readLocalImageBytes(
+  localPath: string,
+): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  const absolute = resolveLocalDownloadPath(localPath);
+  if (!absolute) return null;
+  try {
+    const stat = lstatSync(absolute);
+    if (!stat.isFile()) return null;
+    return {
+      bytes: new Uint8Array(await readFile(absolute)),
+      contentType: lookup(absolute) || 'image/jpeg',
+    };
+  } catch {
+    return null;
   }
 }
 

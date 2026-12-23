@@ -1,3 +1,4 @@
+import { isCloudflareImageUploadConfigured } from '../../cloudflare-image/services/upload.js';
 import { getExternalFileById, trashExternalFileFolders } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import {
@@ -6,6 +7,7 @@ import {
   getGalleryFolderSummary,
   getGalleryImageCount,
   listGalleryAlbumSummaryRows,
+  listGalleryFavoriteCloudflareRows,
   listGalleryFavoriteImageRows,
   listGalleryRandomImageRows,
   listGalleryRowsBySeriesPage,
@@ -14,6 +16,10 @@ import {
 import type { GalleryFolderSummaryRow } from '../repositories/gallery.js';
 import type { PicCategory } from '../types.js';
 import { parseTags } from '../utils/tags.js';
+import {
+  enqueueFavoriteCloudflareUpload,
+  enqueueFavoriteCloudflareUploads,
+} from './cloudflare-upload.js';
 import { getDisabledPicProviderKeys } from './providers.js';
 
 const MAX_SEED = 2147483647;
@@ -31,6 +37,8 @@ export type GalleryImage = {
   favorite: boolean;
   publishedAt: Date;
   url: string;
+  remoteUrl?: string;
+  cloudflareUrl?: string;
 };
 
 export type GalleryFolder = {
@@ -80,6 +88,15 @@ export type GalleryFolderDetail = {
 export type GalleryFavoriteResult = {
   fileId: number;
   favorite: boolean;
+  cloudflareUrl?: string;
+};
+
+export type GalleryFavoriteCloudflareUploadResult = {
+  total: number;
+  uploaded: number;
+  queued: number;
+  active: number;
+  skipped: number;
 };
 
 function categoryOf(value: number | null): PicCategory {
@@ -87,6 +104,8 @@ function categoryOf(value: number | null): PicCategory {
 }
 
 function rowToImage(row: CachedPicRow): GalleryImage {
+  const remoteUrl = row.remoteUrl?.trim() || undefined;
+  const cloudflareUrl = row.cloudflareImageUrl?.trim() || undefined;
   return {
     id: row.id,
     provider: row.source,
@@ -99,7 +118,9 @@ function rowToImage(row: CachedPicRow): GalleryImage {
     ...(row.height ? { height: row.height } : {}),
     favorite: row.favorite,
     publishedAt: row.publishedAt ?? row.createdAt,
-    url: row.remoteUrl ?? row.localPath ?? '',
+    url: remoteUrl ?? row.localPath ?? '',
+    ...(remoteUrl ? { remoteUrl } : {}),
+    ...(cloudflareUrl ? { cloudflareUrl } : {}),
   };
 }
 
@@ -169,7 +190,33 @@ export function setGalleryFavorite(
   const row = getExternalFileById(fileId);
   if (!row || row.mediaType !== 'image') return null;
   updateGalleryImageFavorite(fileId, favorite);
-  return { fileId, favorite };
+  const cloudflareUrl = row.cloudflareImageUrl?.trim() || undefined;
+  if (favorite && !cloudflareUrl) {
+    enqueueFavoriteCloudflareUpload(row);
+  }
+  return { fileId, favorite, ...(cloudflareUrl ? { cloudflareUrl } : {}) };
+}
+
+export function uploadMissingFavoriteCloudflareImages():
+  | { ok: true; result: GalleryFavoriteCloudflareUploadResult }
+  | { ok: false; message: 'cloudflareImageConfigMissing' } {
+  if (!isCloudflareImageUploadConfigured()) {
+    return { ok: false, message: 'cloudflareImageConfigMissing' };
+  }
+  const rows = listGalleryFavoriteCloudflareRows();
+  const missing = rows.filter((row) => !row.cloudflareImageUrl?.trim());
+  const uploaded = rows.length - missing.length;
+  const { queued, active } = enqueueFavoriteCloudflareUploads(missing);
+  return {
+    ok: true,
+    result: {
+      total: rows.length,
+      uploaded,
+      queued,
+      active,
+      skipped: uploaded + active,
+    },
+  };
 }
 
 export function listGalleryAlbums(

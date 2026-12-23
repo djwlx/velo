@@ -24,6 +24,7 @@ export const TASK_TYPE_LABELS: Record<string, string> = {
   'pic.provider.cache': '图源缓存',
   'pic.tag.folder': '合集打标签',
   'pic.download.folder': '下载合集',
+  'pic.cloudflare.upload': 'Cloudflare 上传',
   'pan115.cache': '115 目录缓存',
 };
 
@@ -53,6 +54,7 @@ const RESULT_LABELS: Record<string, string> = {
   failedFiles: '失败文件',
   cachedFiles: '缓存文件',
   pics: '合集',
+  cloudflareUrl: '上传链接',
 };
 
 const EXTRA_LABELS: Record<string, string> = {
@@ -62,6 +64,7 @@ const EXTRA_LABELS: Record<string, string> = {
   force: '强制刷新',
   seriesId: '合集 ID',
   rowId: '记录 ID',
+  fileId: '图片 ID',
   title: '标题',
   startDate: '开始日期',
   endDate: '结束日期',

@@ -2,6 +2,7 @@ import { ACCESS_TOKEN_KEY, API_BASE_URL, request } from '@/utils/request';
 
 import type {
   ExternalGalleryAlbumsPage,
+  ExternalGalleryCloudflareUploadResult,
   ExternalGalleryFavoriteResult,
   ExternalGalleryFavoritesPage,
   ExternalGalleryFolderDetail,
@@ -53,6 +54,12 @@ export const setExternalGalleryFavorite = (fileId: number, favorite: boolean) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fileId, favorite }),
   });
+
+export const uploadMissingFavoriteImagesToCloudflare = () =>
+  request<ExternalGalleryCloudflareUploadResult>(
+    '/integration/gallery/favorites/cloudflare-upload',
+    { method: 'POST' }
+  );
 
 export const getExternalGalleryAlbums = (
   options: {

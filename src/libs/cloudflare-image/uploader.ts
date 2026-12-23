@@ -9,13 +9,13 @@ import type {
   CloudflareImageUploadResponse,
 } from './models.js';
 import { toBlob } from './request.js';
-import type { UploadAPI } from './upload.js';
 import type {
   CloudflareImageLargeFileChannelType,
   CloudflareImageRequestOptions,
   CloudflareImageUploadConfig,
   CloudflareImageUploadInput,
 } from './types.js';
+import type { UploadAPI } from './upload.js';
 
 const HF_DIRECT_THRESHOLD = 20 * 1024 * 1024;
 const HF_SAMPLE_SIZE = 512;
@@ -135,10 +135,7 @@ async function sha256Hex(file: CloudflareImageUploadInput): Promise<string> {
   return hash.digest('hex');
 }
 
-async function readFileSample(
-  file: CloudflareImageUploadInput,
-  size: number,
-): Promise<string> {
+async function readFileSample(file: CloudflareImageUploadInput, size: number): Promise<string> {
   const length = Math.min(size, HF_SAMPLE_SIZE);
   let bytes: Uint8Array;
   if (file instanceof Blob) {
@@ -174,15 +171,10 @@ export class UploaderAPI {
   ): Promise<CloudflareImagePutResult> {
     const meta = resolveInputMeta(file, options);
     const folder = normalizeUploadFolder(options.uploadFolder ?? this.defaults.uploadFolder);
-    const uploadThread = normalizeUploadThread(
-      options.uploadThread ?? this.defaults.uploadThread,
-    );
-    const largeChannelType =
-      options.largeChannelType ?? this.defaults.largeChannelType ?? '';
-    const smallChannelNames =
-      options.smallChannelNames ?? this.defaults.smallChannelNames ?? [];
-    const largeChannelName =
-      options.largeChannelName ?? this.defaults.largeChannelName ?? '';
+    const uploadThread = normalizeUploadThread(options.uploadThread ?? this.defaults.uploadThread);
+    const largeChannelType = options.largeChannelType ?? this.defaults.largeChannelType ?? '';
+    const smallChannelNames = options.smallChannelNames ?? this.defaults.smallChannelNames ?? [];
+    const largeChannelName = options.largeChannelName ?? this.defaults.largeChannelName ?? '';
 
     if (meta.size < HF_DIRECT_THRESHOLD) {
       return this.standardUpload(
@@ -194,14 +186,7 @@ export class UploaderAPI {
       );
     }
     if (largeChannelType === 'huggingface') {
-      return this.huggingFaceUpload(
-        file,
-        meta,
-        largeChannelName,
-        folder,
-        uploadThread,
-        options,
-      );
+      return this.huggingFaceUpload(file, meta, largeChannelName, folder, uploadThread, options);
     }
     if (isChunkedChannelType(largeChannelType)) {
       return this.chunkedUpload(
@@ -228,6 +213,7 @@ export class UploaderAPI {
     const response = await this.uploadApi.upload(file, {
       filename: meta.fileName,
       ...(options.contentType ? { contentType: options.contentType } : {}),
+      ...(options.uploadChannel ? { uploadChannel: options.uploadChannel } : {}),
       channelName,
       uploadFolder: folder,
       returnFormat: 'default',
@@ -434,9 +420,7 @@ export class UploaderAPI {
 
     const parsedChunkSize = Number.parseInt(chunkSizeValue, 10);
     const chunkSize =
-      Number.isFinite(parsedChunkSize) && parsedChunkSize > 0
-        ? parsedChunkSize
-        : 20 * 1024 * 1024;
+      Number.isFinite(parsedChunkSize) && parsedChunkSize > 0 ? parsedChunkSize : 20 * 1024 * 1024;
     const partUrls = new Map<number, string>();
     for (const [key, url] of Object.entries(headers)) {
       if (key === 'chunk_size' || !/^\d+$/.test(key)) continue;

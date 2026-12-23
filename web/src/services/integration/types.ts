@@ -36,6 +36,8 @@ export interface ExternalGalleryImage {
   favorite: boolean;
   publishedAt: string;
   url: string;
+  remoteUrl?: string;
+  cloudflareUrl?: string;
 }
 
 export interface ExternalGalleryFolder {
@@ -85,6 +87,15 @@ export interface ExternalGalleryFolderDetail {
 export interface ExternalGalleryFavoriteResult {
   fileId: number;
   favorite: boolean;
+  cloudflareUrl?: string;
+}
+
+export interface ExternalGalleryCloudflareUploadResult {
+  total: number;
+  uploaded: number;
+  queued: number;
+  active: number;
+  skipped: number;
 }
 
 export type PicCacheCleanupMode = 'all' | 'keepRecentDays';

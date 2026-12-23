@@ -23,6 +23,7 @@ export const externalFiles = sqliteTable(
     keywords: text('keywords').notNull().default(''),
     metadata: text('metadata').notNull().default('{}'),
     remoteUrl: text('remote_url'),
+    cloudflareImageUrl: text('cloudflare_image_url'),
     localPath: text('local_path'),
     mimeType: text('mime_type').notNull().default(''),
     fileSize: integer('file_size'),

@@ -31,6 +31,7 @@ export const zhCN = {
   invalidAstrbotConfig: 'AstrBot 配置格式无效',
   invalidAiConfig: 'AI 配置格式无效',
   invalidCloudflareImageConfig: 'Cloudflare Image 配置格式无效',
+  cloudflareImageConfigMissing: '请先配置 Cloudflare Image',
   aiConfigMissing: '请先配置 AI 提供商',
   tagJobRunning: '打标签任务正在运行',
   taggingFoldersNotFound: '所选合集不存在或不可打标签',

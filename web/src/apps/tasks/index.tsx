@@ -83,7 +83,11 @@ function TasksPage() {
       dataIndex: 'type',
       width: 140,
       render: (_value, record) => (
-        <Typography.Text type="tertiary" size="small" className={styles.singleLine}>
+        <Typography.Text
+          type="tertiary"
+          size="small"
+          className={styles.singleLine}
+        >
           {taskTypeLabel(record.type)}
         </Typography.Text>
       ),
@@ -130,9 +134,7 @@ function TasksPage() {
 
   const handleStatusChange = (value: unknown) => {
     const next =
-      typeof value === 'string' && value
-        ? (value as TaskStatus)
-        : undefined;
+      typeof value === 'string' && value ? (value as TaskStatus) : undefined;
     setStatusFilter(next);
     setPage(1);
     setSelectedIds([]);
@@ -253,6 +255,7 @@ function TasksPage() {
             columns={columns}
             dataSource={items}
             pagination={false}
+            hideExpandedColumn={false}
             loading={loading && !data}
             rowSelection={{
               selectedRowKeys: selectedIds,

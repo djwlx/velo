@@ -55,6 +55,7 @@ export type CloudflareImagePutOptions = CloudflareImageUploadConfig &
     authCode?: string;
     expire?: string;
     uploadNameType?: CloudflareImageUploadNameType;
+    uploadChannel?: CloudflareImageUploadChannel;
     filename?: string;
     contentType?: string;
   };

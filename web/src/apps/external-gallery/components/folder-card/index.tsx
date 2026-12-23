@@ -5,35 +5,10 @@ import { useInView } from '@/hooks/useInView';
 import { getExternalGalleryImageUrl } from '@/services/integration';
 import type { ExternalGalleryFolder } from '@/services/integration';
 
+import { buildFolderDisplayTags, getAiTagColor } from '../../utils';
 import styles from './index.module.scss';
 
-const AI_TAG_COLORS = [
-  'amber',
-  'blue',
-  'cyan',
-  'green',
-  'indigo',
-  'light-blue',
-  'light-green',
-  'lime',
-  'orange',
-  'pink',
-  'purple',
-  'red',
-  'teal',
-  'violet',
-  'yellow',
-] as const;
-
 const MAX_VISIBLE_TAGS = 3;
-
-function getAiTagColor(tag: string) {
-  let hash = 0;
-  for (let index = 0; index < tag.length; index += 1) {
-    hash = (hash * 31 + tag.charCodeAt(index)) >>> 0;
-  }
-  return AI_TAG_COLORS[hash % AI_TAG_COLORS.length];
-}
 
 export function FolderCard({
   folder,
@@ -47,19 +22,7 @@ export function FolderCard({
   onOpen: (folder: ExternalGalleryFolder) => void;
 }) {
   const { ref, inView } = useInView<HTMLDivElement>();
-  const aiTagSet = new Set(folder.aiTags);
-  const seenTags = new Set<string>();
-  const displayTags: Array<{ name: string; isAi: boolean }> = [];
-  for (const tag of folder.tags) {
-    if (aiTagSet.has(tag) || seenTags.has(tag)) continue;
-    seenTags.add(tag);
-    displayTags.push({ name: tag, isAi: false });
-  }
-  for (const tag of folder.aiTags) {
-    if (seenTags.has(tag)) continue;
-    seenTags.add(tag);
-    displayTags.push({ name: tag, isAi: true });
-  }
+  const displayTags = buildFolderDisplayTags(folder);
   const hiddenTagCount = Math.max(0, displayTags.length - MAX_VISIBLE_TAGS);
 
   return (

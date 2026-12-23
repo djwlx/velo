@@ -1,4 +1,5 @@
 import { registerPicCacheTaskHandlers } from '../modules/integration/services/cache-tasks.js';
+import { registerPicCloudflareUploadTaskHandlers } from '../modules/integration/services/cloudflare-upload-tasks.js';
 import { registerPicDownloadTaskHandlers } from '../modules/integration/services/download-tasks.js';
 import { registerPicTagTaskHandlers } from '../modules/integration/services/tagging-tasks.js';
 import { registerPan115CacheTaskHandlers } from '../modules/pan115/services/cache-tasks.js';
@@ -12,6 +13,7 @@ export function initializeTaskSystem(): void {
   registerPicCacheTaskHandlers();
   registerPicTagTaskHandlers();
   registerPicDownloadTaskHandlers();
+  registerPicCloudflareUploadTaskHandlers();
   registerPan115CacheTaskHandlers();
   taskExecutor.start();
 }

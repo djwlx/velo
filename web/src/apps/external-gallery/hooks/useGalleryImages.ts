@@ -141,11 +141,22 @@ export function useGalleryImages({
     }
   }, [enabled, images.length, loading, provider, source, total]);
 
-  const updateFavorite = useCallback((id: number, favorite: boolean) => {
-    setImages((current) =>
-      current.map((image) => (image.id === id ? { ...image, favorite } : image))
-    );
-  }, []);
+  const updateFavorite = useCallback(
+    (id: number, favorite: boolean, cloudflareUrl?: string) => {
+      setImages((current) =>
+        current.map((image) =>
+          image.id === id
+            ? {
+                ...image,
+                favorite,
+                ...(cloudflareUrl ? { cloudflareUrl } : {}),
+              }
+            : image
+        )
+      );
+    },
+    []
+  );
 
   const removeImage = useCallback((id: number) => {
     setImages((current) => current.filter((image) => image.id !== id));

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Ref } from 'react';
 import {
+  IconCloudUploadStroked,
   IconDownload,
   IconGallery,
   IconLoading,
@@ -14,6 +15,7 @@ import { toast } from '@/lib/toast';
 import {
   setExternalGalleryFavorite,
   trashExternalGalleryFolders,
+  uploadMissingFavoriteImagesToCloudflare,
 } from '@/services/integration';
 import type {
   ExternalGalleryFolder,
@@ -41,6 +43,7 @@ export function ExternalGalleryPage() {
   >({});
   const [trashOpen, setTrashOpen] = useState(false);
   const [trashing, setTrashing] = useState(false);
+  const [checkingCloudflare, setCheckingCloudflare] = useState(false);
 
   const isImages = viewMode === 'images';
   const isFavorites = viewMode === 'favorites';
@@ -118,7 +121,19 @@ export function ExternalGalleryPage() {
     imagesFeed.updateFavorite(image.id, nextFavorite);
     favoritesFeed.updateFavorite(image.id, nextFavorite);
     try {
-      await setExternalGalleryFavorite(image.id, nextFavorite);
+      const result = await setExternalGalleryFavorite(image.id, nextFavorite);
+      if (result.data.cloudflareUrl) {
+        imagesFeed.updateFavorite(
+          image.id,
+          nextFavorite,
+          result.data.cloudflareUrl
+        );
+        favoritesFeed.updateFavorite(
+          image.id,
+          nextFavorite,
+          result.data.cloudflareUrl
+        );
+      }
       if (!nextFavorite) favoritesFeed.removeImage(image.id);
       toast.add({
         type: 'success',
@@ -127,6 +142,29 @@ export function ExternalGalleryPage() {
     } catch {
       imagesFeed.updateFavorite(image.id, !nextFavorite);
       favoritesFeed.updateFavorite(image.id, !nextFavorite);
+    }
+  };
+
+  const handleCheckCloudflareUploads = async () => {
+    if (checkingCloudflare) return;
+    setCheckingCloudflare(true);
+    try {
+      const result = await uploadMissingFavoriteImagesToCloudflare();
+      const { uploaded, queued, active } = result.data;
+      const details: string[] = [];
+      if (uploaded) details.push(`${uploaded} 张已上传跳过`);
+      if (active) details.push(`${active} 张正在上传`);
+      if (queued) details.push(`已创建 ${queued} 个上传任务`);
+      toast.add({
+        type: 'success',
+        title: details.length
+          ? `检测完成：${details.join('，')}`
+          : '检测完成，无需上传',
+      });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setCheckingCloudflare(false);
     }
   };
 
@@ -294,6 +332,15 @@ export function ExternalGalleryPage() {
                 放入废纸篓{selectedCount ? ` (${selectedCount})` : ''}
               </Button>
             </>
+          ) : null}
+          {isFavorites ? (
+            <Button
+              icon={<IconCloudUploadStroked />}
+              loading={checkingCloudflare}
+              onClick={() => void handleCheckCloudflareUploads()}
+            >
+              一键检测
+            </Button>
           ) : null}
           <Button
             icon={<IconRefresh spin={activeLoading} />}

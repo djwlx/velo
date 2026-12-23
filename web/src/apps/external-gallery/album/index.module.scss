@@ -46,6 +46,13 @@
   color: var(--semi-color-text-2);
 }
 
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
 .loadingState {
   display: grid;
   place-items: center;
