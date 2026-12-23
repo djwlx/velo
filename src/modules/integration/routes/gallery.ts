@@ -3,9 +3,10 @@ import { Hono } from 'hono';
 import { requirePermission } from '../../../middleware/auth.js';
 import {
   getGalleryFolderHandler,
-  listGalleryDatesHandler,
-  listGalleryFoldersByDateHandler,
-  listGalleryImagesByDateHandler,
+  listGalleryAlbumsHandler,
+  listGalleryFavoritesHandler,
+  listGalleryImagesHandler,
+  setGalleryFavoriteHandler,
   startGalleryDownloadHandler,
   startGalleryTaggingHandler,
   trashGalleryFoldersHandler,
@@ -15,9 +16,10 @@ export const galleryRoute = new Hono();
 
 galleryRoute.use('*', requirePermission('admin'));
 
-galleryRoute.get('/', listGalleryDatesHandler);
-galleryRoute.get('/date', listGalleryImagesByDateHandler);
-galleryRoute.get('/folders', listGalleryFoldersByDateHandler);
+galleryRoute.get('/images', listGalleryImagesHandler);
+galleryRoute.get('/favorites', listGalleryFavoritesHandler);
+galleryRoute.post('/favorite', setGalleryFavoriteHandler);
+galleryRoute.get('/albums', listGalleryAlbumsHandler);
 galleryRoute.post('/trash', trashGalleryFoldersHandler);
 galleryRoute.get('/folder', getGalleryFolderHandler);
 galleryRoute.post('/tag', startGalleryTaggingHandler);

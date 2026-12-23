@@ -55,6 +55,7 @@ export const zhCN = {
   autoUpdateRunning: '自动更新任务正在运行',
   noAutoUpdateProviders: '请先选择自动更新的提供方',
   galleryFolderNotFound: '图库文件夹不存在',
+  galleryFileNotFound: '图库图片不存在',
   fetchExternalFileFailed: '获取外部文件失败',
   noRandomPic: '暂无符合条件的图片',
   fetchRandomPicFailed: '获取随机图片失败',

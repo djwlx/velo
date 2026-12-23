@@ -4,14 +4,14 @@ import type { Handler } from 'hono';
 import { readJsonRecord } from '../../../utils/request.js';
 import { fail, success } from '../../../utils/response.js';
 import { findPicProvider } from '../providers/index.js';
-import { isValidDateString } from '../utils/cache-dates.js';
 import { parsePositiveInt } from '../utils/request.js';
 import { startLocalDownload } from './download.js';
 import {
   getGalleryFolder,
-  listGalleryDates,
-  listGalleryFoldersByDate,
-  listGalleryImagesByDate,
+  listGalleryAlbums,
+  listGalleryFavorites,
+  listGalleryImages,
+  setGalleryFavorite,
   trashGalleryFolders,
 } from './gallery.js';
 import { startPicTaggingFolders } from './tagging.js';
@@ -26,10 +26,29 @@ function parseGalleryProvider(
   return { ok: true, provider: provider.key };
 }
 
-export const listGalleryDatesHandler: Handler = (c) => {
+export const listGalleryImagesHandler: Handler = (c) => {
   c.header('Cache-Control', 'no-store');
   const page = parsePositiveInt(c.req.query('page'), 1);
-  const pageSize = parsePositiveInt(c.req.query('pageSize'), 20);
+  const pageSize = parsePositiveInt(c.req.query('pageSize'), 30);
+  if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
+    return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
+  }
+  const seedParam = c.req.query('seed')?.trim();
+  const seed = seedParam ? parsePositiveInt(seedParam, 1) : undefined;
+  if (seed !== undefined && (Number.isNaN(seed) || seed <= 0 || seed > 2147483647)) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const provider = parseGalleryProvider(c.req.query('provider'));
+  if (!provider.ok) {
+    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
+  }
+  return c.json(success(listGalleryImages(page, pageSize, provider.provider, seed)));
+};
+
+export const listGalleryAlbumsHandler: Handler = (c) => {
+  c.header('Cache-Control', 'no-store');
+  const page = parsePositiveInt(c.req.query('page'), 1);
+  const pageSize = parsePositiveInt(c.req.query('pageSize'), 24);
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
@@ -37,43 +56,40 @@ export const listGalleryDatesHandler: Handler = (c) => {
   if (!provider.ok) {
     return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
   }
-  return c.json(success(listGalleryDates(page, pageSize, provider.provider)));
+  return c.json(success(listGalleryAlbums(page, pageSize, provider.provider)));
 };
 
-export const listGalleryImagesByDateHandler: Handler = (c) => {
+export const listGalleryFavoritesHandler: Handler = (c) => {
   c.header('Cache-Control', 'no-store');
-  const date = c.req.query('date')?.trim() ?? '';
-  if (!isValidDateString(date)) {
-    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
   const page = parsePositiveInt(c.req.query('page'), 1);
-  const pageSize = parsePositiveInt(c.req.query('pageSize'), 100);
-  if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 500) {
-    return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
-  }
-  const provider = parseGalleryProvider(c.req.query('provider'));
-  if (!provider.ok) {
-    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
-  }
-  return c.json(success(listGalleryImagesByDate(date, page, pageSize, provider.provider)));
-};
-
-export const listGalleryFoldersByDateHandler: Handler = (c) => {
-  c.header('Cache-Control', 'no-store');
-  const date = c.req.query('date')?.trim() ?? '';
-  if (!isValidDateString(date)) {
-    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
-  const page = parsePositiveInt(c.req.query('page'), 1);
-  const pageSize = parsePositiveInt(c.req.query('pageSize'), 12);
+  const pageSize = parsePositiveInt(c.req.query('pageSize'), 30);
   if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
     return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
   }
-  const provider = parseGalleryProvider(c.req.query('provider'));
-  if (!provider.ok) {
-    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
+  return c.json(success(listGalleryFavorites(page, pageSize)));
+};
+
+export const setGalleryFavoriteHandler: Handler = async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const record = await readJsonRecord(c.req);
+  if (!record) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
-  return c.json(success(listGalleryFoldersByDate(date, page, pageSize, provider.provider)));
+  const fileId = record.fileId;
+  const favorite = record.favorite;
+  if (
+    typeof fileId !== 'number' ||
+    !Number.isSafeInteger(fileId) ||
+    fileId <= 0 ||
+    typeof favorite !== 'boolean'
+  ) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const result = setGalleryFavorite(fileId, favorite);
+  if (!result) {
+    return c.json(fail('galleryFileNotFound', ErrorCode.ResourceNotFound), 404);
+  }
+  return c.json(success(result));
 };
 
 export const trashGalleryFoldersHandler: Handler = async (c) => {
@@ -118,7 +134,12 @@ export const getGalleryFolderHandler: Handler = (c) => {
   if (!seriesId || seriesId.length > 500) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
-  const result = getGalleryFolder(provider.key, seriesId);
+  const page = parsePositiveInt(c.req.query('page'), 1);
+  const pageSize = parsePositiveInt(c.req.query('pageSize'), 30);
+  if (Number.isNaN(page) || Number.isNaN(pageSize) || pageSize > 100) {
+    return c.json(fail('invalidPagination', ErrorCode.ValidationFailed), 400);
+  }
+  const result = getGalleryFolder(provider.key, seriesId, page, pageSize);
   if (!result) {
     return c.json(fail('galleryFolderNotFound', ErrorCode.ResourceNotFound), 404);
   }

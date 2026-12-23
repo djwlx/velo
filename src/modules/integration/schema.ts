@@ -9,6 +9,7 @@ export const externalFiles = sqliteTable(
     sourceType: text('source_type').notNull().default('provider'),
     mediaType: text('media_type').notNull().default('image'),
     category: integer('category'),
+    favorite: integer('favorite', { mode: 'boolean' }).notNull().default(false),
     externalId: text('external_id').notNull().default(''),
     seriesId: text('series_id').notNull().default(''),
     seriesUrl: text('series_url').notNull().default(''),
@@ -46,5 +47,6 @@ export const externalFiles = sqliteTable(
     index('velo_files_external_download_status_idx').on(table.downloadStatus),
     index('velo_files_external_sha256_idx').on(table.sha256),
     index('velo_files_external_source_published_at_idx').on(table.source, table.publishedAt),
+    index('velo_files_external_favorite_idx').on(table.favorite),
   ],
 );

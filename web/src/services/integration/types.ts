@@ -33,6 +33,7 @@ export interface ExternalGalleryImage {
   position: number;
   width?: number;
   height?: number;
+  favorite: boolean;
   publishedAt: string;
   url: string;
 }
@@ -51,31 +52,22 @@ export interface ExternalGalleryFolder {
   coverImageId: number;
 }
 
-export interface ExternalGalleryDateGroup {
-  date: string;
-  imageCount: number;
-  seriesCount: number;
-  folders: ExternalGalleryFolder[];
-  previewImages: ExternalGalleryImage[];
-}
-
-export interface ExternalGalleryDatesPage {
-  items: ExternalGalleryDateGroup[];
+export interface ExternalGalleryImagesPage {
+  items: ExternalGalleryImage[];
   total: number;
   page: number;
   pageSize: number;
+  seed: number;
 }
 
-export interface ExternalGalleryDateImagesPage {
-  date: string;
+export interface ExternalGalleryFavoritesPage {
   items: ExternalGalleryImage[];
   total: number;
   page: number;
   pageSize: number;
 }
 
-export interface ExternalGalleryFoldersPage {
-  date: string;
+export interface ExternalGalleryAlbumsPage {
   items: ExternalGalleryFolder[];
   total: number;
   page: number;
@@ -85,6 +77,14 @@ export interface ExternalGalleryFoldersPage {
 export interface ExternalGalleryFolderDetail {
   folder: ExternalGalleryFolder;
   images: ExternalGalleryImage[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ExternalGalleryFavoriteResult {
+  fileId: number;
+  favorite: boolean;
 }
 
 export type PicCacheCleanupMode = 'all' | 'keepRecentDays';

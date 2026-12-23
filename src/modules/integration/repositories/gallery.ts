@@ -1,16 +1,22 @@
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 
 import { db } from '../../../libs/db/index.js';
 import { externalFiles } from '../schema.js';
 import type { CachedPicRow } from './external-files.js';
 
 const imageWhere = and(eq(externalFiles.mediaType, 'image'), isNull(externalFiles.deletedAt));
+const favoriteWhere = and(imageWhere, eq(externalFiles.favorite, true));
 const dateExpression = sql<string>`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch')`;
 const folderKeyExpression = sql`${externalFiles.source} || ':' || coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`;
+const latestDateExpression = sql<string>`max(${dateExpression})`;
 
-function galleryImageWhere(provider?: string) {
-  if (!provider) return imageWhere;
-  return and(imageWhere, eq(externalFiles.source, provider));
+function galleryImageWhere(provider?: string, excludedProviderKeys?: ReadonlySet<string>) {
+  const conditions = [imageWhere];
+  if (provider) conditions.push(eq(externalFiles.source, provider));
+  if (excludedProviderKeys?.size) {
+    conditions.push(notInArray(externalFiles.source, [...excludedProviderKeys]));
+  }
+  return and(...conditions);
 }
 
 export type GalleryFolderSummaryRow = {
@@ -26,66 +32,82 @@ export type GalleryFolderSummaryRow = {
   coverImageId: number;
 };
 
-export function getGalleryDateCount(provider?: string): number {
+export type GalleryAlbumSummaryRow = GalleryFolderSummaryRow & {
+  date: string;
+};
+
+export function getGalleryImageCount(
+  provider?: string,
+  excludedProviderKeys?: ReadonlySet<string>,
+): number {
   return (
     db
-      .select({ value: sql<number>`count(distinct ${dateExpression})` })
+      .select({ value: count() })
       .from(externalFiles)
-      .where(galleryImageWhere(provider))
+      .where(galleryImageWhere(provider, excludedProviderKeys))
       .get()?.value ?? 0
   );
 }
 
-export function getGalleryDateSummaryRows(
-  page: number,
-  pageSize: number,
-  provider?: string,
-): Array<{ date: string; imageCount: number; seriesCount: number }> {
+export function listGalleryRandomImageRows(options: {
+  page: number;
+  pageSize: number;
+  seed: number;
+  provider?: string;
+  excludedProviderKeys?: ReadonlySet<string>;
+}): CachedPicRow[] {
+  const randomOrder = sql`((${externalFiles.id} * 1103515245 + ${options.seed}) % 2147483647)`;
   return db
-    .select({
-      date: dateExpression,
-      imageCount: count(),
-      seriesCount: sql<number>`count(distinct ${folderKeyExpression})`,
-    })
+    .select()
     .from(externalFiles)
-    .where(galleryImageWhere(provider))
-    .groupBy(dateExpression)
-    .orderBy(desc(dateExpression))
+    .where(galleryImageWhere(options.provider, options.excludedProviderKeys))
+    .orderBy(randomOrder, externalFiles.id)
+    .limit(options.pageSize)
+    .offset((options.page - 1) * options.pageSize)
+    .all();
+}
+
+export function getGalleryFavoriteCount(): number {
+  return db.select({ value: count() }).from(externalFiles).where(favoriteWhere).get()?.value ?? 0;
+}
+
+export function listGalleryFavoriteImageRows(page: number, pageSize: number): CachedPicRow[] {
+  return db
+    .select()
+    .from(externalFiles)
+    .where(favoriteWhere)
+    .orderBy(desc(externalFiles.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize)
     .all();
 }
 
-export function listGalleryPreviewRowsByDate(
-  date: string,
-  limit: number,
-  provider?: string,
-): CachedPicRow[] {
-  return db
-    .select()
-    .from(externalFiles)
-    .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
-    .orderBy(desc(externalFiles.id))
-    .limit(limit)
-    .all();
+export function updateGalleryImageFavorite(id: number, favorite: boolean): void {
+  db.update(externalFiles)
+    .set({ favorite, updatedAt: new Date() })
+    .where(and(eq(externalFiles.id, id), imageWhere))
+    .run();
 }
 
-export function getGalleryFolderCountForDate(date: string, provider?: string): number {
+export function getGalleryFolderCount(
+  provider?: string,
+  excludedProviderKeys?: ReadonlySet<string>,
+): number {
   return (
     db
       .select({ value: sql<number>`count(distinct ${folderKeyExpression})` })
       .from(externalFiles)
-      .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
+      .where(galleryImageWhere(provider, excludedProviderKeys))
       .get()?.value ?? 0
   );
 }
 
-export function listGalleryFolderSummaryRowsByDate(
-  date: string,
+export function listGalleryAlbumSummaryRows(
   page: number,
   pageSize: number,
   provider?: string,
-): GalleryFolderSummaryRow[] {
+  excludedProviderKeys?: ReadonlySet<string>,
+): GalleryAlbumSummaryRow[] {
   return db
     .select({
       source: externalFiles.source,
@@ -98,43 +120,56 @@ export function listGalleryFolderSummaryRowsByDate(
       aiTags: sql<string>`max(${externalFiles.aiTags})`,
       imageCount: count(),
       coverImageId: sql<number>`min(${externalFiles.id})`,
+      date: latestDateExpression,
     })
     .from(externalFiles)
-    .where(and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`))
+    .where(galleryImageWhere(provider, excludedProviderKeys))
     .groupBy(
       externalFiles.source,
       sql`coalesce(nullif(${externalFiles.seriesId}, ''), 'id:' || ${externalFiles.id})`,
     )
-    .orderBy(externalFiles.source, sql`max(${externalFiles.seriesId})`)
+    .orderBy(desc(latestDateExpression), externalFiles.source, sql`max(${externalFiles.seriesId})`)
     .limit(pageSize)
     .offset((page - 1) * pageSize)
     .all();
 }
 
-export function listGalleryImageRowsByDate(
-  date: string,
+export function getGalleryFolderSummary(
+  source: string,
+  seriesId: string,
+): GalleryAlbumSummaryRow | undefined {
+  return db
+    .select({
+      source: externalFiles.source,
+      sourceName: sql<string>`max(${externalFiles.sourceName})`,
+      category: sql<number | null>`max(${externalFiles.category})`,
+      seriesId: externalFiles.seriesId,
+      title: sql<string>`max(${externalFiles.title})`,
+      seriesUrl: sql<string>`max(${externalFiles.seriesUrl})`,
+      tags: sql<string>`max(${externalFiles.tags})`,
+      aiTags: sql<string>`max(${externalFiles.aiTags})`,
+      imageCount: count(),
+      coverImageId: sql<number>`min(${externalFiles.id})`,
+      date: latestDateExpression,
+    })
+    .from(externalFiles)
+    .where(and(imageWhere, eq(externalFiles.source, source), eq(externalFiles.seriesId, seriesId)))
+    .groupBy(externalFiles.source, externalFiles.seriesId)
+    .get();
+}
+
+export function listGalleryRowsBySeriesPage(
+  source: string,
+  seriesId: string,
   page: number,
   pageSize: number,
-  provider?: string,
-): { rows: CachedPicRow[]; total: number } {
-  const where = and(galleryImageWhere(provider), sql`${dateExpression} = ${date}`);
-  const total = db.select({ value: count() }).from(externalFiles).where(where).get()?.value ?? 0;
-  const rows = db
-    .select()
-    .from(externalFiles)
-    .where(where)
-    .orderBy(desc(externalFiles.id))
-    .limit(pageSize)
-    .offset((page - 1) * pageSize)
-    .all();
-  return { rows, total };
-}
-
-export function listGalleryRowsBySeries(source: string, seriesId: string): CachedPicRow[] {
+): CachedPicRow[] {
   return db
     .select()
     .from(externalFiles)
     .where(and(imageWhere, eq(externalFiles.source, source), eq(externalFiles.seriesId, seriesId)))
     .orderBy(externalFiles.position, externalFiles.id)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize)
     .all();
 }

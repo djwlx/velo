@@ -1,89 +1,134 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { Ref } from 'react';
 import {
   IconDownload,
   IconGallery,
   IconLoading,
   IconRefresh,
 } from '@douyinfe/semi-icons';
-import {
-  Button,
-  List,
-  Modal,
-  RadioGroup,
-  Select,
-  Space,
-} from '@douyinfe/semi-ui';
+import { Button, Modal, RadioGroup, Select, Space } from '@douyinfe/semi-ui';
+import { useLocation } from 'wouter';
 
 import { withAuth } from '@/components/permission';
 import { toast } from '@/lib/toast';
 import {
-  getExternalGalleryFolder,
+  setExternalGalleryFavorite,
   trashExternalGalleryFolders,
 } from '@/services/integration';
 import type {
-  ExternalGalleryDateGroup,
   ExternalGalleryFolder,
   ExternalGalleryImage,
 } from '@/services/integration';
 
-import { FolderModal } from './components/folder-modal';
-import { GalleryTimeline } from './components/timeline';
-import { GalleryDateSection } from './components/date-section';
-import { useExternalGallery } from './hooks/useExternalGallery';
+import { AlbumSection } from './components/album-section';
+import { GalleryImageGrid } from './components/image-grid';
 import { useFolderTagging } from './hooks/useFolderTagging';
+import { useGalleryAlbums } from './hooks/useGalleryAlbums';
+import { useGalleryImages } from './hooks/useGalleryImages';
 import { useGalleryProviders } from './hooks/useGalleryProviders';
+import { useInfiniteScroll } from './hooks/useInfiniteScroll';
 import { useLocalDownload } from './hooks/useLocalDownload';
-import { folderKey, VIEW_OPTIONS } from './utils';
+import { folderKey, groupFoldersByDate, VIEW_OPTIONS } from './utils';
 import type { ViewMode } from './utils';
 import styles from './index.module.scss';
 
 export function ExternalGalleryPage() {
+  const [, navigate] = useLocation();
   const [providerFilter, setProviderFilter] = useState<string | undefined>();
   const [viewMode, setViewMode] = useState<ViewMode>('images');
   const [selectedFolders, setSelectedFolders] = useState<
     Record<string, ExternalGalleryFolder>
   >({});
-  const [folderTarget, setFolderTarget] =
-    useState<ExternalGalleryFolder | null>(null);
-  const [folderImages, setFolderImages] = useState<ExternalGalleryImage[]>([]);
-  const [folderLoading, setFolderLoading] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [trashing, setTrashing] = useState(false);
-  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const {
-    groups,
-    total,
-    loading,
-    loadingMore,
-    error,
-    expandedDates,
-    expandedFolders,
-    refresh,
-    loadMore,
-    expandDate,
-    expandFolders,
-  } = useExternalGallery(providerFilter);
+  const isImages = viewMode === 'images';
+  const isFavorites = viewMode === 'favorites';
+  const isFolders = viewMode === 'folders';
+  const isImageFeed = isImages || isFavorites;
+  const imagesFeed = useGalleryImages({
+    source: 'random',
+    provider: providerFilter,
+    enabled: isImages,
+  });
+  const favoritesFeed = useGalleryImages({
+    source: 'favorites',
+    enabled: isFavorites,
+  });
+  const albumsFeed = useGalleryAlbums(providerFilter, isFolders);
   const providers = useGalleryProviders();
   const { starting: startingDownload, startDownload } = useLocalDownload();
   const { starting: startingTag, startTagging } = useFolderTagging();
+
   const providerOptions = [
     { label: '全部提供方', value: '' },
-    ...providers.map((provider) => ({
-      label: provider.providerName,
-      value: provider.provider,
-    })),
+    ...providers
+      .filter((provider) => provider.enabled)
+      .map((provider) => ({
+        label: provider.providerName,
+        value: provider.provider,
+      })),
   ];
 
-  const allFolders = groups.flatMap(
-    (group) => expandedFolders[group.date]?.folders ?? group.folders
+  const allFolders = albumsFeed.folders;
+  const albumGroups = useMemo(
+    () => groupFoldersByDate(allFolders),
+    [allFolders]
   );
   const hasFolders = allFolders.length > 0;
-  const hasMoreDates = groups.length > 0 && groups.length < total;
   const allSelected =
     hasFolders &&
     allFolders.every((folder) => Boolean(selectedFolders[folderKey(folder)]));
   const selectedCount = Object.keys(selectedFolders).length;
+
+  const activeImagesFeed = isFavorites ? favoritesFeed : imagesFeed;
+  const activeFeed = isImageFeed ? activeImagesFeed : albumsFeed;
+  const activeLoading = activeFeed.loading;
+  const activeError = activeFeed.error;
+  const activeRefresh = activeFeed.refresh;
+  const activeLoadMore = activeFeed.loadMore;
+  const activeItemCount = isImageFeed
+    ? activeImagesFeed.images.length
+    : albumsFeed.folders.length;
+
+  const imageSentinelRef = useInfiniteScroll<HTMLDivElement>({
+    enabled: isImages && imagesFeed.hasMore && !imagesFeed.error,
+    loading: imagesFeed.loading || imagesFeed.loadingMore,
+    onLoadMore: imagesFeed.loadMore,
+  });
+  const favoriteSentinelRef = useInfiniteScroll<HTMLDivElement>({
+    enabled: isFavorites && favoritesFeed.hasMore && !favoritesFeed.error,
+    loading: favoritesFeed.loading || favoritesFeed.loadingMore,
+    onLoadMore: favoritesFeed.loadMore,
+  });
+  const albumSentinelRef = useInfiniteScroll<HTMLDivElement>({
+    enabled: isFolders && albumsFeed.hasMore && !albumsFeed.error,
+    loading: albumsFeed.loading || albumsFeed.loadingMore,
+    onLoadMore: albumsFeed.loadMore,
+  });
+
+  const openAlbum = (provider: string, seriesId: string) => {
+    if (!seriesId) return;
+    const params = new URLSearchParams({ provider, seriesId });
+    navigate(`/external-gallery/album?${params.toString()}`);
+  };
+
+  const handleToggleFavorite = async (image: ExternalGalleryImage) => {
+    const nextFavorite = !image.favorite;
+    imagesFeed.updateFavorite(image.id, nextFavorite);
+    favoritesFeed.updateFavorite(image.id, nextFavorite);
+    try {
+      await setExternalGalleryFavorite(image.id, nextFavorite);
+      if (!nextFavorite) favoritesFeed.removeImage(image.id);
+      toast.add({
+        type: 'success',
+        title: nextFavorite ? '已添加到我喜欢' : '已取消喜欢',
+      });
+    } catch {
+      imagesFeed.updateFavorite(image.id, !nextFavorite);
+      favoritesFeed.updateFavorite(image.id, !nextFavorite);
+    }
+  };
 
   const toggleFolder = (folder: ExternalGalleryFolder) => {
     const key = folderKey(folder);
@@ -107,13 +152,13 @@ export function ExternalGalleryPage() {
     );
   };
 
-  const toggleDateFolders = (folders: ExternalGalleryFolder[]) => {
+  const toggleFolders = (folders: ExternalGalleryFolder[]) => {
     setSelectedFolders((previous) => {
-      const allDateSelected =
+      const allGroupSelected =
         folders.length > 0 &&
         folders.every((folder) => Boolean(previous[folderKey(folder)]));
       const next = { ...previous };
-      if (allDateSelected) {
+      if (allGroupSelected) {
         for (const folder of folders) delete next[folderKey(folder)];
       } else {
         for (const folder of folders) next[folderKey(folder)] = folder;
@@ -122,31 +167,10 @@ export function ExternalGalleryPage() {
     });
   };
 
-  const openFolder = async (folder: ExternalGalleryFolder) => {
-    setFolderTarget(folder);
-    setFolderImages([]);
-    setFolderLoading(true);
-    try {
-      const result = await getExternalGalleryFolder(
-        folder.provider,
-        folder.seriesId
-      );
-      setFolderTarget(result.data.folder);
-      setFolderImages(result.data.images);
-    } catch {
-      setFolderTarget(null);
-      setFolderImages([]);
-    } finally {
-      setFolderLoading(false);
-    }
-  };
-
   const handleProviderChange = (value: unknown) => {
     const nextProvider = typeof value === 'string' && value ? value : undefined;
     setProviderFilter(nextProvider);
     setSelectedFolders({});
-    setFolderTarget(null);
-    setFolderImages([]);
   };
 
   const handleDownloadSelected = async () => {
@@ -176,7 +200,7 @@ export function ExternalGalleryPage() {
       });
       setSelectedFolders({});
       setTrashOpen(false);
-      await refresh();
+      activeRefresh();
     } catch {
       // 请求层已经提示错误。
     } finally {
@@ -184,25 +208,30 @@ export function ExternalGalleryPage() {
     }
   };
 
-  useEffect(() => {
-    if (!hasMoreDates || loading || loadingMore) return;
-    const target = loadMoreRef.current;
-    if (!target || typeof IntersectionObserver === 'undefined') return;
+  const renderFeedFooter = (
+    hasMore: boolean,
+    loadingMore: boolean,
+    sentinelRef: Ref<HTMLDivElement>,
+    hint: string
+  ) =>
+    hasMore ? (
+      <div ref={sentinelRef} className={styles.loadMoreRow} aria-live="polite">
+        {loadingMore ? (
+          <span className={styles.loadMoreStatus}>
+            <IconLoading spin aria-hidden="true" />
+            {hint}
+          </span>
+        ) : (
+          <span className={styles.loadMoreHint}>继续下滑自动加载</span>
+        )}
+      </div>
+    ) : null;
 
-    const scrollRoot = target.closest('[data-scroll-root]');
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-      },
-      {
-        root: scrollRoot instanceof HTMLElement ? scrollRoot : null,
-        rootMargin: '400px 0px',
-        threshold: 0,
-      }
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMoreDates, loadMore, loading, loadingMore]);
+  const description = isImages
+    ? `共 ${imagesFeed.total} 张图片，随机展示已缓存且启用的图源图片`
+    : isFavorites
+      ? `共 ${favoritesFeed.total} 张喜欢的图片`
+      : `共 ${albumsFeed.total} 个合集，按日期浏览缓存的相册`;
 
   return (
     <main className={styles.page}>
@@ -211,17 +240,19 @@ export function ExternalGalleryPage() {
           <IconGallery size="large" aria-hidden="true" />
           <div>
             <h1>外部图库</h1>
-            <p>共 {total} 个日期，按日期浏览缓存的图片与合集文件夹</p>
+            <p>{description}</p>
           </div>
         </div>
         <Space wrap>
-          <Select
-            className={styles.providerFilter}
-            value={providerFilter ?? ''}
-            optionList={providerOptions}
-            insetLabel="提供方"
-            onChange={handleProviderChange}
-          />
+          {!isFavorites ? (
+            <Select
+              className={styles.providerFilter}
+              value={providerFilter ?? ''}
+              optionList={providerOptions}
+              insetLabel="提供方"
+              onChange={handleProviderChange}
+            />
+          ) : null}
           <RadioGroup
             type="button"
             value={viewMode}
@@ -231,7 +262,7 @@ export function ExternalGalleryPage() {
               setViewMode(String(event.target.value) as ViewMode)
             }
           />
-          {viewMode === 'folders' ? (
+          {isFolders ? (
             <>
               <Button disabled={!hasFolders} onClick={toggleSelectAll}>
                 {allSelected ? '取消全选' : '全选'}
@@ -265,89 +296,100 @@ export function ExternalGalleryPage() {
             </>
           ) : null}
           <Button
-            icon={<IconRefresh spin={loading} />}
-            disabled={loading}
-            onClick={() => void refresh()}
+            icon={<IconRefresh spin={activeLoading} />}
+            disabled={activeLoading || activeFeed.loadingMore}
+            onClick={() => void activeRefresh()}
           >
-            刷新
+            {isImages ? '换一批' : '刷新'}
           </Button>
         </Space>
       </header>
 
-      {error ? (
+      {activeError && activeItemCount === 0 ? (
         <div className={styles.errorState} role="alert">
-          <p>{error}</p>
-          <Button onClick={() => void refresh()}>重新加载</Button>
+          <p>{activeError}</p>
+          <Button onClick={() => void activeRefresh()}>重新加载</Button>
         </div>
       ) : null}
 
-      {loading && !groups.length ? (
+      {activeError && activeItemCount > 0 ? (
+        <div className={styles.errorBanner} role="alert">
+          <span>{activeError}</span>
+          <Button
+            size="small"
+            theme="borderless"
+            onClick={() => void activeLoadMore()}
+          >
+            重试加载
+          </Button>
+        </div>
+      ) : null}
+
+      {activeLoading && activeItemCount === 0 ? (
         <div className={styles.loadingState} aria-label="加载中">
           <IconLoading spin size="large" />
         </div>
       ) : null}
 
-      {!loading && !error && !groups.length ? (
+      {!activeLoading && !activeError && activeItemCount === 0 ? (
         <div className={styles.emptyState}>
           <IconGallery size="large" aria-hidden="true" />
-          <p>外部图库还没有缓存内容</p>
+          <p>{isFavorites ? '还没有喜欢的图片' : '外部图库还没有缓存内容'}</p>
           <p className={styles.emptyHint}>
-            先在图源管理中为提供方缓存数据，即可在这里浏览。
+            {isFavorites
+              ? '在图片模式双击图片，或右键选择“添加到我喜欢”。'
+              : '先在图源管理中为提供方缓存数据，即可在这里浏览。'}
           </p>
         </div>
       ) : null}
 
-      <List<ExternalGalleryDateGroup>
-        className={styles.dateList}
-        dataSource={groups}
-        split={false}
-        bordered={false}
-        renderItem={(group) => (
-          <List.Item className={styles.dateListItem}>
-            <GalleryDateSection
-              group={group}
-              viewMode={viewMode}
-              expanded={expandedDates[group.date]}
-              expandedFolders={expandedFolders[group.date]}
-              selectedFolders={selectedFolders}
-              onExpand={(target) => void expandDate(target)}
-              onExpandFolders={(target) => void expandFolders(target)}
-              onToggleFolder={toggleFolder}
-              onToggleDateFolders={toggleDateFolders}
-              onOpenFolder={(folder) => void openFolder(folder)}
-            />
-          </List.Item>
-        )}
-        loadMore={
-          hasMoreDates ? (
-            <div
-              ref={loadMoreRef}
-              className={styles.loadMoreRow}
-              aria-live="polite"
-            >
-              {loadingMore ? (
-                <span className={styles.loadMoreStatus}>
-                  <IconLoading spin aria-hidden="true" />
-                  正在加载更多日期
-                </span>
-              ) : (
-                <span className={styles.loadMoreHint}>
-                  继续下滑加载更多日期
-                </span>
+      {isImageFeed && activeImagesFeed.images.length ? (
+        <>
+          <GalleryImageGrid
+            images={activeImagesFeed.images}
+            onToggleFavorite={(image) => void handleToggleFavorite(image)}
+            onOpenAlbum={(image) => openAlbum(image.provider, image.seriesId)}
+          />
+          {isImages
+            ? renderFeedFooter(
+                imagesFeed.hasMore,
+                imagesFeed.loadingMore,
+                imageSentinelRef,
+                '正在加载更多图片'
+              )
+            : renderFeedFooter(
+                favoritesFeed.hasMore,
+                favoritesFeed.loadingMore,
+                favoriteSentinelRef,
+                '正在加载更多喜欢的图片'
               )}
-            </div>
-          ) : null
-        }
-      />
+        </>
+      ) : null}
 
-      <GalleryTimeline groups={groups} />
-
-      <FolderModal
-        target={folderTarget}
-        images={folderImages}
-        loading={folderLoading}
-        onClose={() => setFolderTarget(null)}
-      />
+      {isFolders && allFolders.length ? (
+        <>
+          <div className={styles.albumList}>
+            {albumGroups.map((group) => (
+              <AlbumSection
+                key={group.date}
+                group={group}
+                selectedFolders={selectedFolders}
+                onToggleFolder={toggleFolder}
+                onToggleFolders={toggleFolders}
+                onOpenFolder={(folder) =>
+                  openAlbum(folder.provider, folder.seriesId)
+                }
+              />
+            ))}
+          </div>
+          {renderFeedFooter(
+            albumsFeed.hasMore,
+            albumsFeed.loadingMore,
+            albumSentinelRef,
+            '正在加载更多相册'
+          )}
+        </>
+      ) : null}
 
       <Modal
         visible={trashOpen}

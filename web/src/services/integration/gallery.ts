@@ -1,14 +1,60 @@
 import { ACCESS_TOKEN_KEY, API_BASE_URL, request } from '@/utils/request';
 
 import type {
-  ExternalGalleryDateImagesPage,
-  ExternalGalleryDatesPage,
+  ExternalGalleryAlbumsPage,
+  ExternalGalleryFavoriteResult,
+  ExternalGalleryFavoritesPage,
   ExternalGalleryFolderDetail,
-  ExternalGalleryFoldersPage,
+  ExternalGalleryImagesPage,
   ExternalGalleryTrashResult,
 } from './types';
 
-export const getExternalGallery = (
+export const getExternalGalleryImages = (
+  options: {
+    page?: number;
+    pageSize?: number;
+    provider?: string;
+    seed?: number;
+    signal?: AbortSignal;
+  } = {}
+) => {
+  const params = new URLSearchParams();
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  if (options.provider) params.set('provider', options.provider);
+  if (options.seed) params.set('seed', String(options.seed));
+  const query = params.toString();
+  return request<ExternalGalleryImagesPage>(
+    `/integration/gallery/images${query ? `?${query}` : ''}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const getExternalGalleryFavorites = (
+  options: {
+    page?: number;
+    pageSize?: number;
+    signal?: AbortSignal;
+  } = {}
+) => {
+  const params = new URLSearchParams();
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  const query = params.toString();
+  return request<ExternalGalleryFavoritesPage>(
+    `/integration/gallery/favorites${query ? `?${query}` : ''}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const setExternalGalleryFavorite = (fileId: number, favorite: boolean) =>
+  request<ExternalGalleryFavoriteResult>('/integration/gallery/favorite', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileId, favorite }),
+  });
+
+export const getExternalGalleryAlbums = (
   options: {
     page?: number;
     pageSize?: number;
@@ -21,46 +67,8 @@ export const getExternalGallery = (
   if (options.pageSize) params.set('pageSize', String(options.pageSize));
   if (options.provider) params.set('provider', options.provider);
   const query = params.toString();
-  return request<ExternalGalleryDatesPage>(
-    `/integration/gallery${query ? `?${query}` : ''}`,
-    { toast: false, signal: options.signal }
-  );
-};
-
-export const getExternalGalleryDate = (
-  date: string,
-  options: {
-    page?: number;
-    pageSize?: number;
-    provider?: string;
-    signal?: AbortSignal;
-  } = {}
-) => {
-  const params = new URLSearchParams({ date });
-  if (options.page) params.set('page', String(options.page));
-  if (options.pageSize) params.set('pageSize', String(options.pageSize));
-  if (options.provider) params.set('provider', options.provider);
-  return request<ExternalGalleryDateImagesPage>(
-    `/integration/gallery/date?${params.toString()}`,
-    { toast: false, signal: options.signal }
-  );
-};
-
-export const getExternalGalleryFolders = (
-  date: string,
-  options: {
-    page?: number;
-    pageSize?: number;
-    provider?: string;
-    signal?: AbortSignal;
-  } = {}
-) => {
-  const params = new URLSearchParams({ date });
-  if (options.page) params.set('page', String(options.page));
-  if (options.pageSize) params.set('pageSize', String(options.pageSize));
-  if (options.provider) params.set('provider', options.provider);
-  return request<ExternalGalleryFoldersPage>(
-    `/integration/gallery/folders?${params.toString()}`,
+  return request<ExternalGalleryAlbumsPage>(
+    `/integration/gallery/albums${query ? `?${query}` : ''}`,
     { toast: false, signal: options.signal }
   );
 };
@@ -68,9 +76,15 @@ export const getExternalGalleryFolders = (
 export const getExternalGalleryFolder = (
   provider: string,
   seriesId: string,
-  options: { signal?: AbortSignal } = {}
+  options: {
+    page?: number;
+    pageSize?: number;
+    signal?: AbortSignal;
+  } = {}
 ) => {
   const params = new URLSearchParams({ provider, seriesId });
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
   return request<ExternalGalleryFolderDetail>(
     `/integration/gallery/folder?${params.toString()}`,
     { toast: false, signal: options.signal }

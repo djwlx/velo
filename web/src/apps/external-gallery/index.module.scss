@@ -3,7 +3,7 @@
   max-inline-size: 1440px;
   margin-inline: auto;
   padding-block: 24px;
-  padding-inline: 24px 64px;
+  padding-inline: 24px;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -40,17 +40,10 @@
   inline-size: 180px;
 }
 
-.dateList {
-  inline-size: 100%;
-}
-
-.dateListItem {
-  display: block;
-  padding: 0;
-}
-
-.dateListItem + .dateListItem {
-  margin-block-start: 28px;
+.albumList {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 
 .loadingState {
@@ -79,6 +72,18 @@
   color: var(--semi-color-danger);
 }
 
+.errorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--semi-border-radius-small);
+  font-size: 13px;
+  color: var(--semi-color-danger);
+  background-color: var(--semi-color-danger-light-default);
+}
+
 .emptyHint {
   margin: 0;
   font-size: 13px;
@@ -89,7 +94,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding-block: 12px;
+  padding-block: 16px;
 }
 
 .loadMoreStatus {
@@ -108,7 +113,7 @@
 @media (max-width: 768px) {
   .page {
     padding-block: 16px;
-    padding-inline: 16px 44px;
+    padding-inline: 16px;
     gap: 16px;
   }
 }

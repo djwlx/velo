@@ -1,17 +1,22 @@
 import { getExternalFileById, trashExternalFileFolders } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import {
-  getGalleryDateCount,
-  getGalleryDateSummaryRows,
-  getGalleryFolderCountForDate,
-  listGalleryFolderSummaryRowsByDate,
-  listGalleryImageRowsByDate,
-  listGalleryPreviewRowsByDate,
-  listGalleryRowsBySeries,
+  getGalleryFavoriteCount,
+  getGalleryFolderCount,
+  getGalleryFolderSummary,
+  getGalleryImageCount,
+  listGalleryAlbumSummaryRows,
+  listGalleryFavoriteImageRows,
+  listGalleryRandomImageRows,
+  listGalleryRowsBySeriesPage,
+  updateGalleryImageFavorite,
 } from '../repositories/gallery.js';
 import type { GalleryFolderSummaryRow } from '../repositories/gallery.js';
 import type { PicCategory } from '../types.js';
 import { parseTags } from '../utils/tags.js';
+import { getDisabledPicProviderKeys } from './providers.js';
+
+const MAX_SEED = 2147483647;
 
 export type GalleryImage = {
   id: number;
@@ -23,6 +28,7 @@ export type GalleryImage = {
   position: number;
   width?: number;
   height?: number;
+  favorite: boolean;
   publishedAt: Date;
   url: string;
 };
@@ -41,31 +47,22 @@ export type GalleryFolder = {
   coverImageId: number;
 };
 
-export type GalleryDateGroup = {
-  date: string;
-  imageCount: number;
-  seriesCount: number;
-  folders: GalleryFolder[];
-  previewImages: GalleryImage[];
-};
-
-export type GalleryDatesPage = {
-  items: GalleryDateGroup[];
+export type GalleryImagesPage = {
+  items: GalleryImage[];
   total: number;
   page: number;
   pageSize: number;
+  seed: number;
 };
 
-export type GalleryDateImagesPage = {
-  date: string;
+export type GalleryFavoritesPage = {
   items: GalleryImage[];
   total: number;
   page: number;
   pageSize: number;
 };
 
-export type GalleryFoldersPage = {
-  date: string;
+export type GalleryAlbumsPage = {
   items: GalleryFolder[];
   total: number;
   page: number;
@@ -75,15 +72,18 @@ export type GalleryFoldersPage = {
 export type GalleryFolderDetail = {
   folder: GalleryFolder;
   images: GalleryImage[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type GalleryFavoriteResult = {
+  fileId: number;
+  favorite: boolean;
 };
 
 function categoryOf(value: number | null): PicCategory {
   return value === 2 ? 2 : 1;
-}
-
-function rowDate(row: CachedPicRow): string {
-  const value = row.publishedAt ?? row.createdAt;
-  return new Date(value).toISOString().slice(0, 10);
 }
 
 function rowToImage(row: CachedPicRow): GalleryImage {
@@ -97,68 +97,10 @@ function rowToImage(row: CachedPicRow): GalleryImage {
     position: row.position,
     ...(row.width ? { width: row.width } : {}),
     ...(row.height ? { height: row.height } : {}),
+    favorite: row.favorite,
     publishedAt: row.publishedAt ?? row.createdAt,
     url: row.remoteUrl ?? row.localPath ?? '',
   };
-}
-
-function folderKey(row: Pick<CachedPicRow, 'source' | 'seriesId' | 'id'>): string {
-  return `${row.source}\u0000${row.seriesId || `id:${row.id}`}`;
-}
-
-function groupFolders(rows: CachedPicRow[], date: string): GalleryFolder[] {
-  type Accumulator = {
-    source: string;
-    sourceName: string;
-    category: PicCategory;
-    seriesId: string;
-    title: string;
-    pageUrl: string;
-    tags: Set<string>;
-    aiTags: Set<string>;
-    imageCount: number;
-    cover: CachedPicRow;
-  };
-  const folders = new Map<string, Accumulator>();
-  for (const row of rows) {
-    const key = folderKey(row);
-    const existing = folders.get(key);
-    if (!existing) {
-      folders.set(key, {
-        source: row.source,
-        sourceName: row.sourceName,
-        category: categoryOf(row.category),
-        seriesId: row.seriesId,
-        title: row.title,
-        pageUrl: row.seriesUrl,
-        tags: new Set(parseTags(row.tags)),
-        aiTags: new Set(parseTags(row.aiTags)),
-        imageCount: 1,
-        cover: row,
-      });
-      continue;
-    }
-    existing.imageCount += 1;
-    for (const tag of parseTags(row.tags)) existing.tags.add(tag);
-    for (const tag of parseTags(row.aiTags)) existing.aiTags.add(tag);
-    if (!existing.title && row.title) existing.title = row.title;
-    if (!existing.pageUrl && row.seriesUrl) existing.pageUrl = row.seriesUrl;
-    if (row.position < existing.cover.position) existing.cover = row;
-  }
-
-  return [...folders.values()].map((folder) => ({
-    provider: folder.source,
-    providerName: folder.sourceName,
-    category: folder.category,
-    seriesId: folder.seriesId,
-    title: folder.title,
-    pageUrl: folder.pageUrl,
-    date,
-    tags: [...folder.tags],
-    aiTags: [...folder.aiTags],
-    imageCount: folder.imageCount,
-    coverImageId: folder.cover.id,
-  }));
 }
 
 function folderSummaryToGalleryFolder(row: GalleryFolderSummaryRow, date: string): GalleryFolder {
@@ -177,55 +119,42 @@ function folderSummaryToGalleryFolder(row: GalleryFolderSummaryRow, date: string
   };
 }
 
-export function listGalleryDates(
-  page: number,
-  pageSize: number,
-  provider?: string,
-): GalleryDatesPage {
-  const total = getGalleryDateCount(provider);
-  const dateRows = getGalleryDateSummaryRows(page, pageSize, provider);
-  const items: GalleryDateGroup[] = dateRows.map((row) => {
-    const folders = listGalleryFolderSummaryRowsByDate(row.date, 1, 12, provider).map((folder) =>
-      folderSummaryToGalleryFolder(folder, row.date),
-    );
-    const previewImages = listGalleryPreviewRowsByDate(row.date, 12, provider).map(rowToImage);
-    return {
-      date: row.date,
-      imageCount: row.imageCount,
-      seriesCount: row.seriesCount,
-      folders,
-      previewImages,
-    };
-  });
-  return { items, total, page, pageSize };
+export function normalizeGallerySeed(seed?: number): number {
+  if (Number.isInteger(seed) && seed !== undefined && seed > 0 && seed <= MAX_SEED) {
+    return seed;
+  }
+  return Math.floor(Math.random() * MAX_SEED) + 1;
 }
 
-export function listGalleryFoldersByDate(
-  date: string,
+export function listGalleryImages(
   page: number,
   pageSize: number,
   provider?: string,
-): GalleryFoldersPage {
-  const total = getGalleryFolderCountForDate(date, provider);
-  const rows = listGalleryFolderSummaryRowsByDate(date, page, pageSize, provider);
+  seed?: number,
+): GalleryImagesPage {
+  const excludedProviderKeys = getDisabledPicProviderKeys();
+  const actualSeed = normalizeGallerySeed(seed);
+  const total = getGalleryImageCount(provider, excludedProviderKeys);
+  const rows = listGalleryRandomImageRows({
+    page,
+    pageSize,
+    seed: actualSeed,
+    ...(provider ? { provider } : {}),
+    excludedProviderKeys,
+  });
   return {
-    date,
-    items: rows.map((row) => folderSummaryToGalleryFolder(row, date)),
+    items: rows.map(rowToImage),
     total,
     page,
     pageSize,
+    seed: actualSeed,
   };
 }
 
-export function listGalleryImagesByDate(
-  date: string,
-  page: number,
-  pageSize: number,
-  provider?: string,
-): GalleryDateImagesPage {
-  const { rows, total } = listGalleryImageRowsByDate(date, page, pageSize, provider);
+export function listGalleryFavorites(page: number, pageSize: number): GalleryFavoritesPage {
+  const total = getGalleryFavoriteCount();
+  const rows = listGalleryFavoriteImageRows(page, pageSize);
   return {
-    date,
     items: rows.map(rowToImage),
     total,
     page,
@@ -233,13 +162,48 @@ export function listGalleryImagesByDate(
   };
 }
 
-export function getGalleryFolder(provider: string, seriesId: string): GalleryFolderDetail | null {
-  const rows = listGalleryRowsBySeries(provider, seriesId);
-  if (!rows.length) return null;
-  const date = rowDate(rows[0] as CachedPicRow);
-  const folder = groupFolders(rows, date)[0];
-  if (!folder) return null;
-  return { folder, images: rows.map(rowToImage) };
+export function setGalleryFavorite(
+  fileId: number,
+  favorite: boolean,
+): GalleryFavoriteResult | null {
+  const row = getExternalFileById(fileId);
+  if (!row || row.mediaType !== 'image') return null;
+  updateGalleryImageFavorite(fileId, favorite);
+  return { fileId, favorite };
+}
+
+export function listGalleryAlbums(
+  page: number,
+  pageSize: number,
+  provider?: string,
+): GalleryAlbumsPage {
+  const excludedProviderKeys = getDisabledPicProviderKeys();
+  const total = getGalleryFolderCount(provider, excludedProviderKeys);
+  const rows = listGalleryAlbumSummaryRows(page, pageSize, provider, excludedProviderKeys);
+  return {
+    items: rows.map((row) => folderSummaryToGalleryFolder(row, row.date)),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export function getGalleryFolder(
+  provider: string,
+  seriesId: string,
+  page: number,
+  pageSize: number,
+): GalleryFolderDetail | null {
+  const summary = getGalleryFolderSummary(provider, seriesId);
+  if (!summary) return null;
+  const rows = listGalleryRowsBySeriesPage(provider, seriesId, page, pageSize);
+  return {
+    folder: folderSummaryToGalleryFolder(summary, summary.date),
+    images: rows.map(rowToImage),
+    total: summary.imageCount,
+    page,
+    pageSize,
+  };
 }
 
 export function getGalleryFileById(id: number): CachedPicRow | undefined {

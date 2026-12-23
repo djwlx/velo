@@ -38,7 +38,7 @@ export function Home() {
         <AppCard
           href="/external-gallery"
           title="外部图库"
-          description="按日期浏览图片与合集文件夹"
+          description="浏览随机图片、相册与喜欢的图片"
           icon={<IconGallery />}
           tone="blue"
         />

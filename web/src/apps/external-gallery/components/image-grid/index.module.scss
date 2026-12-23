@@ -1,11 +1,51 @@
-.imageGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
+.masonry {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  inline-size: 100%;
+}
+
+.masonryColumn {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.masonryItem {
+  inline-size: 100%;
+}
+
+.thumbButton {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--semi-border-radius-medium);
+  background: transparent;
+  cursor: zoom-in;
+
+  &:focus-visible {
+    outline: 2px solid var(--semi-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.thumbButtonFavorite::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--semi-color-danger);
+  border-radius: calc(var(--semi-border-radius-medium) + 3px);
+  box-shadow: 0 4px 16px -8px var(--semi-color-danger);
+  pointer-events: none;
 }
 
 .thumbSlot {
-  aspect-ratio: 3 / 4;
+  inline-size: 100%;
+  aspect-ratio: var(--aspect-ratio, 3 / 4);
   border-radius: var(--semi-border-radius-medium);
   overflow: hidden;
   background-color: var(--semi-color-fill-0);
@@ -22,5 +62,38 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  cursor: zoom-in;
+  transition: transform 0.25s ease;
+}
+
+.thumbButton:hover .thumbImg {
+  transform: scale(1.03);
+}
+
+.favoriteBadge {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 50%;
+  color: var(--semi-color-white);
+  background-color: var(--semi-color-danger);
+  box-shadow: var(--semi-shadow-0);
+  pointer-events: none;
+}
+
+.contextMenuAnchor {
+  position: fixed;
+  inset-block-start: var(--menu-y);
+  inset-inline-start: var(--menu-x);
+  inline-size: 0;
+  block-size: 0;
+  pointer-events: none;
+}
+
+.contextMenu {
+  min-inline-size: 160px;
 }

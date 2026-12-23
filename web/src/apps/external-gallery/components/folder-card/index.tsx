@@ -25,6 +25,8 @@ const AI_TAG_COLORS = [
   'yellow',
 ] as const;
 
+const MAX_VISIBLE_TAGS = 3;
+
 function getAiTagColor(tag: string) {
   let hash = 0;
   for (let index = 0; index < tag.length; index += 1) {
@@ -58,64 +60,65 @@ export function FolderCard({
     seenTags.add(tag);
     displayTags.push({ name: tag, isAi: true });
   }
+  const hiddenTagCount = Math.max(0, displayTags.length - MAX_VISIBLE_TAGS);
 
   return (
-    <div className={styles.folderCardWrap}>
-      <article
-        className={clsx(
-          styles.folderCard,
-          selected && styles.folderCardSelected
-        )}
+    <article
+      className={clsx(styles.folderCard, selected && styles.folderCardSelected)}
+    >
+      <button
+        type="button"
+        className={styles.folderOpen}
+        aria-label={`打开合集 ${folder.title || folder.seriesId}`}
+        onClick={() => onOpen(folder)}
       >
-        <button
-          type="button"
-          className={styles.folderOpen}
-          aria-label={`打开文件夹 ${folder.title || folder.seriesId}`}
-          onClick={() => onOpen(folder)}
-        >
-          <div ref={ref} className={styles.folderCover}>
-            {inView ? (
-              <img
-                src={getExternalGalleryImageUrl(folder.coverImageId)}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                className={styles.folderCoverImage}
-              />
-            ) : null}
-            <span className={styles.folderCount}>{folder.imageCount} 张</span>
+        <div ref={ref} className={styles.folderCover}>
+          {inView ? (
+            <img
+              src={getExternalGalleryImageUrl(folder.coverImageId)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={styles.folderCoverImage}
+            />
+          ) : null}
+          <span className={styles.folderCount}>{folder.imageCount} 张</span>
+        </div>
+        <div className={styles.folderInfo}>
+          <span className={styles.folderTitle}>
+            {folder.title || folder.seriesId}
+          </span>
+          <div className={styles.folderMeta}>
+            <Tag size="small">{folder.providerName}</Tag>
+            <span className={styles.folderSeries}>{folder.date}</span>
           </div>
-          <div className={styles.folderInfo}>
-            <span className={styles.folderTitle}>
-              {folder.title || folder.seriesId}
-            </span>
-            <div className={styles.folderMeta}>
-              <Tag size="small">{folder.providerName}</Tag>
-              <span className={styles.folderSeries}>{folder.seriesId}</span>
+          {displayTags.length ? (
+            <div className={styles.folderTags}>
+              {displayTags.slice(0, MAX_VISIBLE_TAGS).map(({ name, isAi }) => (
+                <Tag
+                  key={name}
+                  size="small"
+                  color={isAi ? getAiTagColor(name) : 'white'}
+                >
+                  {name}
+                </Tag>
+              ))}
+              {hiddenTagCount > 0 ? (
+                <Tag size="small" color="grey">
+                  +{hiddenTagCount}
+                </Tag>
+              ) : null}
             </div>
-          </div>
-        </button>
-        <div className={styles.folderSelect}>
-          <Checkbox
-            checked={selected}
-            aria-label={`选择合集 ${folder.title || folder.seriesId}`}
-            onChange={() => onToggle(folder)}
-          />
+          ) : null}
         </div>
-      </article>
-      {displayTags.length ? (
-        <div className={styles.folderTags} role="tooltip">
-          {displayTags.map(({ name, isAi }) => (
-            <Tag
-              key={name}
-              size="small"
-              color={isAi ? getAiTagColor(name) : 'white'}
-            >
-              {name}
-            </Tag>
-          ))}
-        </div>
-      ) : null}
-    </div>
+      </button>
+      <div className={styles.folderSelect}>
+        <Checkbox
+          checked={selected}
+          aria-label={`选择合集 ${folder.title || folder.seriesId}`}
+          onChange={() => onToggle(folder)}
+        />
+      </div>
+    </article>
   );
 }
