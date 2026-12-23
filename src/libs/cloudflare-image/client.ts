@@ -7,6 +7,7 @@ import { MoveAPI } from './move.js';
 import { RandomAPI } from './random.js';
 import { TokensAPI } from './tokens.js';
 import { UploadAPI } from './upload.js';
+import { UploaderAPI } from './uploader.js';
 import { WebDavAPI } from './webdav.js';
 import type {
   CloudflareImageClientOptions,
@@ -22,6 +23,7 @@ import type {
 export class CloudflareImageClient {
   readonly baseUrl: string;
   readonly upload: UploadAPI;
+  readonly uploader: UploaderAPI;
   readonly files: FilesAPI;
   readonly delete: DeleteAPI;
   readonly move: MoveAPI;
@@ -36,6 +38,7 @@ export class CloudflareImageClient {
     this.http = new HttpClient(options);
     this.baseUrl = this.http.baseUrl;
     this.upload = new UploadAPI(this.http);
+    this.uploader = new UploaderAPI(this.upload, options.upload ?? {});
     this.files = new FilesAPI(this.http);
     this.delete = new DeleteAPI(this.http);
     this.move = new MoveAPI(this.http);

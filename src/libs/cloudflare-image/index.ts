@@ -14,6 +14,11 @@ export { MoveAPI } from './move.js';
 export { RandomAPI } from './random.js';
 export { TokensAPI } from './tokens.js';
 export { UploadAPI } from './upload.js';
+export { UploaderAPI } from './uploader.js';
 export { WebDavAPI } from './webdav.js';
+export {
+  CLOUDFLARE_IMAGE_LARGE_CHANNEL_TYPES,
+  isCloudflareImageLargeFileChannelType,
+} from './types.js';
 export type * from './models.js';
 export type * from './types.js';

@@ -1,5 +1,6 @@
 import type {
   CloudflareImageRequestOptions,
+  CloudflareImageUploadConfig,
   CloudflareImageUploadInput,
 } from './types.js';
 
@@ -46,6 +47,26 @@ export type CloudflareImageUploadOptions = CloudflareImageUploadQuery &
     /** 覆盖上传 MIME 类型；Blob 默认使用自身 `type` */
     contentType?: string;
   };
+
+export type CloudflareImagePutMode = 'standard' | 'chunked' | 'huggingface';
+
+export type CloudflareImagePutOptions = CloudflareImageUploadConfig &
+  CloudflareImageRequestOptions & {
+    authCode?: string;
+    expire?: string;
+    uploadNameType?: CloudflareImageUploadNameType;
+    filename?: string;
+    contentType?: string;
+  };
+
+export type CloudflareImagePutResult = {
+  src: string;
+  path: string;
+  publicUrl?: string;
+  expiresAt?: number;
+  size: number;
+  mode: CloudflareImagePutMode;
+};
 
 export type CloudflareImageChunkSessionInfo = {
   uploadId: string;

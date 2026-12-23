@@ -24,6 +24,11 @@ export enum ConfigKey {
   aiModel = 'aiModel',
   cloudflareImageBaseUrl = 'cloudflareImageBaseUrl',
   cloudflareImageApiToken = 'cloudflareImageApiToken',
+  cloudflareImageUploadFolder = 'cloudflareImageUploadFolder',
+  cloudflareImageSmallChannelName = 'cloudflareImageSmallChannelName',
+  cloudflareImageLargeChannelName = 'cloudflareImageLargeChannelName',
+  cloudflareImageLargeChannelType = 'cloudflareImageLargeChannelType',
+  cloudflareImageUploadThread = 'cloudflareImageUploadThread',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([

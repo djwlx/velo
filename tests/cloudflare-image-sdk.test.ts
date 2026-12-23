@@ -593,6 +593,211 @@ test('supports WebDAV methods with Basic Auth', async () => {
   assert.equal(calls[6]?.init.method, 'DELETE');
 });
 
+test('uploader uses the configured folder and randomly selected small channel for small files', async () => {
+  const calls: FetchCall[] = [];
+  const restore = stubJson(
+    [{ src: '/file/img/test/a.jpg', publicUrl: 'https://cdn.example.com/a.jpg' }],
+    calls,
+  );
+  const originalRandom = Math.random;
+  Math.random = () => 0.75;
+  try {
+    const client = new CloudflareImageClient({
+      baseUrl: 'https://img.example.com',
+      apiToken: 'test-token',
+      upload: {
+        uploadFolder: 'img/test',
+        smallChannelNames: ['small-a', 'small-b'],
+        largeChannelName: 'large-channel',
+        largeChannelType: 'cfr2',
+        uploadThread: 2,
+      },
+    });
+    const result = await client.uploader.put(
+      new File(['abc'], 'a.jpg', { type: 'image/jpeg' }),
+    );
+    assert.equal(result.mode, 'standard');
+    assert.equal(result.path, 'img/test/a.jpg');
+    assert.equal(result.publicUrl, 'https://cdn.example.com/a.jpg');
+    assert.equal(result.size, 3);
+  } finally {
+    Math.random = originalRandom;
+    restore();
+  }
+
+  const url = new URL(calls[0]?.input ?? '');
+  assert.equal(url.pathname, '/upload');
+  assert.equal(url.searchParams.get('channelName'), 'small-b');
+  assert.equal(url.searchParams.get('uploadFolder'), 'img/test');
+  assert.equal(url.searchParams.get('returnFormat'), 'default');
+  assert.equal(url.searchParams.get('responseFormat'), 'array');
+  assert.equal(url.searchParams.get('autoRetry'), 'true');
+});
+
+test('uploader chunks large files for telegram/cfr2/s3/discord channels', async () => {
+  const calls: FetchCall[] = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const value = String(input);
+    calls.push({ input: value, init });
+    const url = new URL(value);
+    if (url.searchParams.get('initChunked') === 'true') {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          uploadId: 'upload_1',
+          sessionInfo: {
+            uploadId: 'upload_1',
+            originalFileName: 'big.bin',
+            totalChunks: 5,
+            uploadChannel: 'cfr2',
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (url.searchParams.get('merge') === 'true') {
+      return new Response(JSON.stringify([{ src: '/file/videos/big.bin' }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (url.searchParams.get('chunked') === 'true') {
+      return new Response(
+        JSON.stringify({ success: true, uploadId: 'upload_1', chunkIndex: 0 }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    throw new Error(`unexpected upload request: ${value}`);
+  }) as typeof fetch;
+
+  try {
+    const client = new CloudflareImageClient({
+      baseUrl: 'https://img.example.com',
+      apiToken: 'test-token',
+      upload: {
+        uploadFolder: '/img/large/',
+        smallChannelNames: ['small-channel'],
+        largeChannelName: 'large-channel',
+        largeChannelType: 'cfr2',
+        uploadThread: 2,
+      },
+    });
+    const result = await client.uploader.put(
+      new Uint8Array(20 * 1024 * 1024 + 1),
+      { filename: 'big.bin', contentType: 'application/octet-stream' },
+    );
+    assert.equal(result.mode, 'chunked');
+    assert.equal(result.path, 'videos/big.bin');
+    assert.equal(result.size, 20 * 1024 * 1024 + 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const urls = calls.map((call) => new URL(call.input));
+  const initUrl = urls.find((url) => url.searchParams.get('initChunked') === 'true');
+  assert.ok(initUrl);
+  assert.equal(initUrl.searchParams.get('uploadChannel'), 'cfr2');
+  assert.equal(initUrl.searchParams.get('channelName'), 'large-channel');
+
+  const chunkUrls = urls.filter(
+    (url) => url.searchParams.get('chunked') === 'true' && url.searchParams.get('merge') !== 'true',
+  );
+  assert.equal(chunkUrls.length, 5);
+  assert.ok(chunkUrls.every((url) => url.searchParams.get('channelName') === 'large-channel'));
+
+  const mergeUrl = urls.find((url) => url.searchParams.get('merge') === 'true');
+  assert.ok(mergeUrl);
+  assert.equal(mergeUrl.searchParams.get('uploadFolder'), 'img/large');
+  assert.equal(mergeUrl.searchParams.get('uploadChannel'), 'cfr2');
+});
+
+test('uploader uses HuggingFace direct upload for large files', async () => {
+  const calls: FetchCall[] = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const value = String(input);
+    calls.push({ input: value, init });
+    const url = new URL(value);
+    if (url.pathname === '/upload/huggingface/getUploadUrl') {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          fullId: 'videos/big.bin',
+          filePath: 'videos/hash_big.bin',
+          channelName: 'large-channel',
+          repo: 'user/repo',
+          needsLfs: true,
+          alreadyExists: false,
+          oid: 'a'.repeat(64),
+          uploadAction: {
+            href: 'https://hf.example.com/upload/big',
+            header: { Authorization: 'Bearer hf-token' },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (url.hostname === 'hf.example.com') {
+      return new Response(null, { status: 200 });
+    }
+    if (url.pathname === '/upload/huggingface/commitUpload') {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          src: '/file/videos/big.bin',
+          publicUrl: 'https://cdn.example.com/big.bin',
+          fullId: 'videos/big.bin',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    throw new Error(`unexpected HuggingFace request: ${value}`);
+  }) as typeof fetch;
+
+  try {
+    const client = new CloudflareImageClient({
+      baseUrl: 'https://img.example.com',
+      apiToken: 'test-token',
+      upload: {
+        uploadFolder: 'videos',
+        smallChannelNames: ['small-channel'],
+        largeChannelName: 'large-channel',
+        largeChannelType: 'huggingface',
+        uploadThread: 2,
+      },
+    });
+    const result = await client.uploader.put(
+      new Uint8Array(20 * 1024 * 1024),
+      { filename: 'big.bin', contentType: 'video/mp4' },
+    );
+    assert.equal(result.mode, 'huggingface');
+    assert.equal(result.path, 'videos/big.bin');
+    assert.equal(result.publicUrl, 'https://cdn.example.com/big.bin');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const getUrlCall = calls.find((call) =>
+    call.input.startsWith('https://img.example.com/upload/huggingface/getUploadUrl'),
+  );
+  assert.ok(getUrlCall);
+  const getUrlBody = JSON.parse(String(getUrlCall.init.body)) as Record<string, unknown>;
+  assert.equal(getUrlBody.fileName, 'big.bin');
+  assert.equal(getUrlBody.fileType, 'video/mp4');
+  assert.equal(getUrlBody.fileSize, 20 * 1024 * 1024);
+  assert.equal(getUrlBody.channelName, 'large-channel');
+  assert.equal(getUrlBody.uploadFolder, 'videos');
+  assert.match(String(getUrlBody.sha256), /^[0-9a-f]{64}$/);
+  assert.equal(typeof getUrlBody.fileSample, 'string');
+  assert.ok(String(getUrlBody.fileSample).length > 0);
+
+  const putCall = calls.find((call) => call.input === 'https://hf.example.com/upload/big');
+  assert.ok(putCall);
+  assert.equal(putCall.init.method, 'PUT');
+  assert.equal(new Headers(putCall.init.headers).get('Authorization'), 'Bearer hf-token');
+});
+
 test('throws request errors with status and server code', async () => {
   const calls: FetchCall[] = [];
   const restore = stubJson({ error: '权限不足', code: 'FORBIDDEN' }, calls, 403);

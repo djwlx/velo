@@ -29,7 +29,12 @@ export type ConfigValueKey =
   | 'aiApiKey'
   | 'aiModel'
   | 'cloudflareImageBaseUrl'
-  | 'cloudflareImageApiToken';
+  | 'cloudflareImageApiToken'
+  | 'cloudflareImageUploadFolder'
+  | 'cloudflareImageSmallChannelName'
+  | 'cloudflareImageLargeChannelName'
+  | 'cloudflareImageLargeChannelType'
+  | 'cloudflareImageUploadThread';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 
