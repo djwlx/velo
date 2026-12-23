@@ -52,7 +52,7 @@ type StoredAutoUpdateState = {
   nextRunAt?: number | null;
 };
 
-const AUTO_UPDATE_SCHEDULE_HOUR = 4;
+const AUTO_UPDATE_SCHEDULE_HOUR = 12;
 const AUTO_UPDATE_CACHE_LIMIT = 100;
 const AUTO_UPDATE_TICK_MS = 3 * 60 * 60 * 1000;
 const VALID_PROVIDER_KEYS = new Set(picProviders.map((provider) => provider.key));
@@ -358,11 +358,18 @@ async function tickAutoUpdate(): Promise<void> {
   }
 }
 
+function scheduleNextTick(): void {
+  if (!schedulerStarted) return;
+  const state = readState();
+  const nextRunAt = state.nextRunAt ?? computeNextRunAt();
+  const delay = Math.max(0, Math.min(nextRunAt - Date.now(), AUTO_UPDATE_TICK_MS));
+  setTimeout(() => {
+    void tickAutoUpdate().finally(scheduleNextTick);
+  }, delay);
+}
+
 export function startAutoUpdateScheduler(): void {
   if (schedulerStarted) return;
   schedulerStarted = true;
-  void tickAutoUpdate();
-  setInterval(() => {
-    void tickAutoUpdate();
-  }, AUTO_UPDATE_TICK_MS);
+  void tickAutoUpdate().finally(scheduleNextTick);
 }

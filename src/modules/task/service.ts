@@ -217,8 +217,8 @@ export function createTaskBatch(input: CreateTaskBatchInput): TaskBatch {
   };
 }
 
-export function hasActiveTask(types: TaskType | TaskType[], scope?: string): boolean {
-  const typeList = Array.isArray(types) ? types : [types];
+export function hasActiveTask(types: TaskType | readonly TaskType[], scope?: string): boolean {
+  const typeList = typeof types === 'string' ? [types] : types;
   return Boolean(findActiveTaskRow(typeList, scope));
 }
 
