@@ -5,67 +5,28 @@ import { rootLogger } from '../../../libs/logger.js';
 import { findPicProvider, picProviders } from '../providers/index.js';
 import {
   getExternalFileCounts,
-  hasExternalFilesForDate,
+  listExistingSeriesIds,
   savePicSeries,
 } from '../repositories/external-files.js';
 import type { PicItem, PicProvider, ProviderPic } from '../types.js';
-import {
-  addDays,
-  addMonths,
-  dateStringToDate,
-  diffDaysInclusive,
-  isValidDateString,
-  todayDateString,
-} from '../utils/cache-dates.js';
-import {
-  addCacheCoveredDay,
-  isCacheDayCovered,
-  listAllCacheRanges,
-} from './cache-ranges.js';
+import { dateStringToDate, todayDateString } from '../utils/cache-dates.js';
 import {
   createTaskBatch,
-  getLatestTaskBatch,
   hasActiveTask,
-  summarizeTaskBatch,
+  waitForTask,
 } from '../../task/service.js';
-import { isTerminalTaskStatus, TASK_TYPE } from '../../task/types.js';
-import type { TaskDto } from '../../task/types.js';
-
-export type CachePreset = 'custom' | 'previousWeek' | 'previousThreeMonths';
-
-export type CacheJobState = 'running' | 'done' | 'failed';
-
-export type CacheJobProgress = {
-  provider: string;
-  state: CacheJobState;
-  startDate: string;
-  endDate: string;
-  currentDate: string | null;
-  processedDays: number;
-  totalDays: number;
-  cachedItems: number;
-  startedAt: number;
-  finishedAt?: number;
-  error?: string;
-};
-
-export type ProviderCacheRange = {
-  startDate: string;
-  endDate: string;
-};
+import { TASK_TYPE } from '../../task/types.js';
 
 export type ProviderCacheStats = {
   provider: string;
-  cachedCount: number;
+  seriesCount: number;
+  itemCount: number;
   localCount: number;
   taggedCount: number;
-  ranges: ProviderCacheRange[];
-  cachedFrom: string | null;
-  cachedTo: string | null;
 };
 
 export type StartProviderCacheResult =
-  | { ok: true; job: CacheJobProgress }
+  | { ok: true; taskId: string }
   | {
       ok: false;
       status: 400 | 404 | 409;
@@ -73,155 +34,39 @@ export type StartProviderCacheResult =
       message: MessageKey;
     };
 
-const CACHE_TASK_TYPES = [
-  TASK_TYPE.picCacheFetchDay,
-  TASK_TYPE.picCacheSaveDay,
-] as const;
+export type ProviderCacheTaskProgress = {
+  state: 'running' | 'done' | 'failed';
+  cachedItems: number;
+  error?: string;
+};
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function taskDate(task: TaskDto): string {
-  return typeof task.extra.date === 'string' ? task.extra.date : '';
-}
-
-function mapCacheJob(tasks: TaskDto[]): CacheJobProgress {
-  const fetchTasks = tasks.filter((task) => task.type === TASK_TYPE.picCacheFetchDay);
-  const saveTasks = tasks.filter((task) => task.type === TASK_TYPE.picCacheSaveDay);
-  const dates = fetchTasks.map(taskDate).filter(Boolean).sort();
-  const provider =
-    typeof tasks[0]?.extra.provider === 'string' ? tasks[0].extra.provider : tasks[0]?.scope ?? '';
-  const processedDays = fetchTasks.filter((task) => isTerminalTaskStatus(task.status)).length;
-  const cachedItems = saveTasks.reduce((sum, task) => {
-    const saved = task.result?.saved;
-    return sum + (typeof saved === 'number' ? saved : 0);
-  }, 0);
-  const runningFetch = fetchTasks.find((task) => task.status === 'running');
-  const pendingFetch = fetchTasks.find((task) => task.status === 'pending');
-  const lastFetch = fetchTasks.at(-1);
-  const currentDate =
-    runningFetch
-      ? taskDate(runningFetch)
-      : pendingFetch
-        ? taskDate(pendingFetch)
-        : lastFetch
-          ? taskDate(lastFetch)
-          : null;
-  const summary = summarizeTaskBatch(tasks);
-
-  return {
-    provider,
-    state: summary.state,
-    startDate: dates[0] ?? '',
-    endDate: dates.at(-1) ?? '',
-    currentDate: currentDate || null,
-    processedDays,
-    totalDays: fetchTasks.length,
-    cachedItems,
-    startedAt: summary.startedAt,
-    ...(summary.finishedAt !== null ? { finishedAt: summary.finishedAt } : {}),
-    ...(summary.error ? { error: summary.error } : {}),
-  };
-}
-
-function getCacheJob(providerKey: string): CacheJobProgress | null {
-  const batch = getLatestTaskBatch(CACHE_TASK_TYPES, providerKey);
-  return batch ? mapCacheJob(batch.tasks) : null;
-}
-
-function providerRanges(providerKey: string): ProviderCacheRange[] {
-  const cachedCount =
-    getExternalFileCounts().find((row) => row.source === providerKey)?.cachedCount ?? 0;
-  if (cachedCount === 0) return [];
-  return listAllCacheRanges()
-    .filter((row) => row.source === providerKey)
-    .map((row) => ({ startDate: row.startDate, endDate: row.endDate }));
-}
+const PROVIDER_CACHE_TASK_TYPES = [TASK_TYPE.picProviderCache] as const;
+const DEFAULT_CACHE_LIMIT = 100;
+const MAX_CACHE_LIMIT = 1000;
 
 export function listProviderCacheStats(): ProviderCacheStats[] {
   const counts = new Map(
     getExternalFileCounts().map((row) => [
       row.source,
       {
-        cachedCount: row.cachedCount,
+        seriesCount: row.seriesCount,
+        itemCount: row.itemCount,
         localCount: row.localCount,
         taggedCount: row.taggedCount,
       },
     ]),
   );
-  const rangesBySource = new Map<string, ProviderCacheRange[]>();
-  for (const row of listAllCacheRanges()) {
-    const ranges = rangesBySource.get(row.source) ?? [];
-    ranges.push({ startDate: row.startDate, endDate: row.endDate });
-    rangesBySource.set(row.source, ranges);
-  }
 
   return picProviders.map((provider) => {
     const count = counts.get(provider.key);
-    const ranges = rangesBySource.get(provider.key) ?? [];
     return {
       provider: provider.key,
-      cachedCount: count?.cachedCount ?? 0,
+      seriesCount: count?.seriesCount ?? 0,
+      itemCount: count?.itemCount ?? 0,
       localCount: count?.localCount ?? 0,
       taggedCount: count?.taggedCount ?? 0,
-      ranges,
-      cachedFrom: ranges.length ? (ranges[0]?.startDate ?? null) : null,
-      cachedTo: ranges.length ? (ranges[ranges.length - 1]?.endDate ?? null) : null,
     };
   });
-}
-
-function resolvePresetRange(
-  providerKey: string,
-  preset: CachePreset,
-): { startDate: string; endDate: string } | null {
-  const ranges = providerRanges(providerKey);
-  const earliestStart = ranges.length
-    ? ranges.reduce(
-        (earliest, range) => (range.startDate < earliest ? range.startDate : earliest),
-        ranges[0]?.startDate ?? '',
-      )
-    : null;
-  const today = todayDateString();
-
-  if (preset === 'previousWeek') {
-    if (earliestStart) {
-      return {
-        startDate: addDays(earliestStart, -7),
-        endDate: addDays(earliestStart, -1),
-      };
-    }
-    return { startDate: addDays(today, -6), endDate: today };
-  }
-
-  if (preset === 'previousThreeMonths') {
-    if (earliestStart) {
-      return {
-        startDate: addMonths(earliestStart, -3),
-        endDate: addDays(earliestStart, -1),
-      };
-    }
-    return { startDate: addMonths(today, -3), endDate: today };
-  }
-
-  return null;
-}
-
-async function fetchProviderDayWithRetry(
-  provider: PicProvider,
-  date: string,
-): Promise<ProviderPic[]> {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    try {
-      return await provider.listByDate(date);
-    } catch (error) {
-      lastError = error;
-      if (attempt < 2) await sleep(1_000);
-    }
-  }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export function cacheProviderPicsForDate(
@@ -236,7 +81,6 @@ export function cacheProviderPicsForDate(
       providerName: provider.name,
       category: provider.category,
       ...pic,
-      // 缓存任务按天遍历，统一使用该缓存日期，避免站点时区导致日期跨天。
       publishedAt: dateStringToDate(date),
     };
     savePicSeries(item);
@@ -245,41 +89,42 @@ export function cacheProviderPicsForDate(
   return saved;
 }
 
-export async function fetchProviderCacheDay(input: {
+export async function cacheProviderLatest(input: {
   provider: string;
-  date: string;
-  force: boolean;
-}): Promise<{ skipped: boolean; pics: ProviderPic[] }> {
+  limit: number;
+}): Promise<{ fetched: number; saved: number; skipped: number }> {
   const provider = findPicProvider(input.provider);
   if (!provider) throw new Error(`未知图源：${input.provider}`);
-  if (
-    !input.force &&
-    isCacheDayCovered(provider.key, input.date) &&
-    hasExternalFilesForDate(provider.key, input.date)
-  ) {
-    return { skipped: true, pics: [] };
+  const pics = await provider.listLatest(input.limit);
+  const uniquePics = new Map<string, ProviderPic>();
+  for (const pic of pics) {
+    if (!uniquePics.has(pic.id)) uniquePics.set(pic.id, pic);
   }
-  return { skipped: false, pics: await fetchProviderDayWithRetry(provider, input.date) };
-}
-
-export function saveProviderCacheDay(input: {
-  provider: string;
-  date: string;
-  pics: ProviderPic[];
-}): number {
-  const provider = findPicProvider(input.provider);
-  if (!provider) throw new Error(`未知图源：${input.provider}`);
-  const saved = cacheProviderPicsForDate(provider, input.date, input.pics);
-  addCacheCoveredDay(provider.key, input.date);
-  return saved;
+  const candidates = [...uniquePics.values()];
+  const existing = new Set(listExistingSeriesIds(provider.key, candidates.map((pic) => pic.id)));
+  let saved = 0;
+  for (const pic of candidates) {
+    if (existing.has(pic.id)) continue;
+    const item: PicItem = {
+      provider: provider.key,
+      providerName: provider.name,
+      category: provider.category,
+      ...pic,
+      publishedAt: pic.publishedAt ?? dateStringToDate(todayDateString()),
+    };
+    savePicSeries(item);
+    saved += 1;
+  }
+  return {
+    fetched: candidates.length,
+    saved,
+    skipped: candidates.length - saved,
+  };
 }
 
 export function startProviderCache(input: {
   provider?: string;
-  preset?: string;
-  startDate?: string;
-  endDate?: string;
-  force?: boolean;
+  limit?: number;
 }): StartProviderCacheResult {
   const rawProvider = input.provider?.trim();
   if (!rawProvider) {
@@ -300,8 +145,13 @@ export function startProviderCache(input: {
     };
   }
 
-  const preset = (input.preset?.trim() || 'custom') as CachePreset;
-  if (!['custom', 'previousWeek', 'previousThreeMonths'].includes(preset)) {
+  const limit = input.limit ?? DEFAULT_CACHE_LIMIT;
+  if (
+    typeof limit !== 'number' ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > MAX_CACHE_LIMIT
+  ) {
     return {
       ok: false,
       status: 400,
@@ -309,33 +159,7 @@ export function startProviderCache(input: {
       message: 'invalidRequest',
     };
   }
-
-  let range: { startDate: string; endDate: string } | null = null;
-  if (preset === 'custom') {
-    const startDate = input.startDate?.trim() ?? '';
-    const endDate = input.endDate?.trim() ?? '';
-    if (!isValidDateString(startDate) || !isValidDateString(endDate) || startDate > endDate) {
-      return {
-        ok: false,
-        status: 400,
-        code: ErrorCode.ValidationFailed,
-        message: 'cacheDateRangeInvalid',
-      };
-    }
-    range = { startDate, endDate };
-  } else {
-    range = resolvePresetRange(provider.key, preset);
-  }
-  if (!range) {
-    return {
-      ok: false,
-      status: 400,
-      code: ErrorCode.ValidationFailed,
-      message: 'cacheDateRangeInvalid',
-    };
-  }
-
-  if (hasActiveTask(CACHE_TASK_TYPES, provider.key)) {
+  if (hasActiveTask(PROVIDER_CACHE_TASK_TYPES, provider.key)) {
     return {
       ok: false,
       status: 409,
@@ -344,52 +168,33 @@ export function startProviderCache(input: {
     };
   }
 
-  const force = Boolean(input.force);
-  const totalDays = diffDaysInclusive(range.startDate, range.endDate);
-  const dates = Array.from({ length: totalDays }, (_, index) =>
-    addDays(range.endDate, -index),
-  );
   const batch = createTaskBatch({
     scope: provider.key,
-    tasks: dates.flatMap((date) => {
-      const fetchKey = `fetch:${date}`;
-      return [
-        {
-          key: fetchKey,
-          type: TASK_TYPE.picCacheFetchDay,
-          title: `获取 ${provider.name} ${date} 的合集`,
-          extra: { provider: provider.key, date, force },
-        },
-        {
-          type: TASK_TYPE.picCacheSaveDay,
-          title: `写入 ${provider.name} ${date} 的合集`,
-          extra: { provider: provider.key, date },
-          dependsOnKey: fetchKey,
-        },
-      ];
-    }),
+    tasks: [
+      {
+        type: TASK_TYPE.picProviderCache,
+        title: `缓存图源 ${provider.name} 最新 ${limit} 个系列`,
+        extra: { provider: provider.key, limit },
+      },
+    ],
   });
 
   rootLogger.info(
-    {
-      batchId: batch.batchId,
-      provider: provider.key,
-      startDate: range.startDate,
-      endDate: range.endDate,
-      totalDays,
-    },
-    'provider cache tasks created',
+    { batchId: batch.batchId, provider: provider.key, limit },
+    'provider cache task created',
   );
-
-  return { ok: true, job: mapCacheJob(batch.tasks) };
+  return { ok: true, taskId: batch.tasks[0]?.id ?? '' };
 }
 
-export async function waitForProviderCacheJob(
-  providerKey: string,
-): Promise<CacheJobProgress | null> {
-  while (true) {
-    const job = getCacheJob(providerKey);
-    if (!job || job.state !== 'running') return job;
-    await sleep(500);
-  }
+export async function waitForProviderCacheTask(
+  taskId: string,
+): Promise<ProviderCacheTaskProgress | null> {
+  const task = await waitForTask(taskId);
+  if (!task) return null;
+  const saved = task.result?.saved;
+  return {
+    state: task.status === 'done' ? 'done' : 'failed',
+    cachedItems: typeof saved === 'number' ? saved : 0,
+    ...(task.error ? { error: task.error } : {}),
+  };
 }

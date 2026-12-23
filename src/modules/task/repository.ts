@@ -93,21 +93,6 @@ export function listRunnableTaskRows(): TaskRow[] {
     .all();
 }
 
-export function findLatestTaskRow(
-  types: readonly TaskType[],
-  scope?: string,
-): TaskRow | undefined {
-  const conditions: SQL[] = [inArray(tasks.type, [...types])];
-  if (scope !== undefined) conditions.push(eq(tasks.scope, scope));
-  return db
-    .select()
-    .from(tasks)
-    .where(and(...conditions))
-    .orderBy(desc(tasks.createdAt), desc(tasks.id))
-    .limit(1)
-    .get();
-}
-
 export function findActiveTaskRow(
   types: readonly TaskType[],
   scope?: string,

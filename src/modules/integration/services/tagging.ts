@@ -8,14 +8,12 @@ import { getAiProviderConfig } from '../../ai/service.js';
 import { findPicProvider } from '../providers/index.js';
 import {
   getExternalFileById,
-  listExternalFileRowsByDateRange,
   listExternalFileRowsBySeries,
   updateExternalFileAiTagsById,
   updateExternalFileAiTagsBySeries,
 } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import { listTagNames } from '../tag-library/index.js';
-import { isValidDateString } from '../utils/cache-dates.js';
 import { shuffled } from '../utils/providers.js';
 import { ensureExternalFileLocal } from './external-file.js';
 import { readLocalImage } from './local-files.js';
@@ -65,13 +63,6 @@ export type TaggingCollection = {
   seriesId: string;
   rowId?: number;
   title: string;
-};
-
-export type TaggingCollectionQuery = {
-  provider: string;
-  startDate: string;
-  endDate: string;
-  folders?: Array<{ provider: string; seriesId: string }>;
 };
 
 type PreparedSeries = {
@@ -133,67 +124,19 @@ function mapTagJob(batchId: string, tasks: TaskDto[], fallbackProvider = ''): Pi
   };
 }
 
-function buildPreparedSeries(
-  providerKey: string,
-  startDate: string,
-  endDate: string,
-): PreparedSeries[] {
-  const rows = listExternalFileRowsByDateRange([providerKey], startDate, endDate);
-  if (!rows.length) return [];
-
-  const groups = new Map<string, { source: string; seriesId: string; rows: CachedPicRow[] }>();
-  for (const row of rows) {
-    const key = row.seriesId
-      ? `${row.source}\u0000${row.seriesId}`
-      : `${row.source}\u0000id:${row.id}`;
-    const existing = groups.get(key);
-    if (existing) existing.rows.push(row);
-    else groups.set(key, { source: row.source, seriesId: row.seriesId, rows: [row] });
+export function collectTaggingCollections(
+  folders: Array<{ provider: string; seriesId: string }>,
+): TaggingCollection[] {
+  const collections: TaggingCollection[] = [];
+  for (const folder of folders) {
+    const provider = findPicProvider(folder.provider);
+    if (!provider) continue;
+    const rows = listExternalFileRowsBySeries(provider.key, folder.seriesId);
+    if (!rows.length) continue;
+    const title = rows.find((row) => row.title.trim())?.title.trim() || folder.seriesId;
+    collections.push({ provider: provider.key, seriesId: folder.seriesId, title });
   }
-
-  return [...groups.values()].map((group) => {
-    const seriesRows = group.seriesId
-      ? (() => {
-          const fullRows = listExternalFileRowsBySeries(group.source, group.seriesId);
-          return fullRows.length ? fullRows : group.rows;
-        })()
-      : group.rows;
-    const title =
-      seriesRows.find((row) => row.title.trim())?.title.trim() ||
-      group.seriesId ||
-      `#${seriesRows[0]?.id ?? ''}`;
-    return {
-      source: group.source,
-      seriesId: group.seriesId,
-      title,
-      rows: seriesRows,
-    };
-  });
-}
-
-export function collectTaggingCollections(query: TaggingCollectionQuery): TaggingCollection[] {
-  if (query.folders?.length) {
-    const collections: TaggingCollection[] = [];
-    for (const folder of query.folders) {
-      const provider = findPicProvider(folder.provider);
-      if (!provider) continue;
-      const rows = listExternalFileRowsBySeries(provider.key, folder.seriesId);
-      if (!rows.length) continue;
-      const title = rows.find((row) => row.title.trim())?.title.trim() || folder.seriesId;
-      collections.push({ provider: provider.key, seriesId: folder.seriesId, title });
-    }
-    return collections;
-  }
-
-  return buildPreparedSeries(query.provider, query.startDate, query.endDate).map((series) => {
-    const firstRow = series.rows[0];
-    return {
-      provider: series.source,
-      seriesId: series.seriesId,
-      ...(series.seriesId || !firstRow ? {} : { rowId: firstRow.id }),
-      title: series.title,
-    };
-  });
+  return collections;
 }
 
 function resolveTaggingSeries(input: TaggingSeriesInput): PreparedSeries {
@@ -361,88 +304,6 @@ export async function tagSeriesFolder(
   return tagPreparedSeries(series, onStep);
 }
 
-export function startPicTagging(input: {
-  provider?: string;
-  startDate?: string;
-  endDate?: string;
-}): StartPicTaggingResult {
-  const rawProvider = input.provider?.trim();
-  if (!rawProvider) {
-    return {
-      ok: false,
-      status: 400,
-      code: ErrorCode.ValidationFailed,
-      message: 'invalidProvider',
-    };
-  }
-  const provider = findPicProvider(rawProvider);
-  if (!provider) {
-    return {
-      ok: false,
-      status: 404,
-      code: ErrorCode.ResourceNotFound,
-      message: 'invalidProvider',
-    };
-  }
-  const startDate = input.startDate?.trim() ?? '';
-  const endDate = input.endDate?.trim() ?? '';
-  if (!isValidDateString(startDate) || !isValidDateString(endDate) || startDate > endDate) {
-    return {
-      ok: false,
-      status: 400,
-      code: ErrorCode.ValidationFailed,
-      message: 'tagDateRangeInvalid',
-    };
-  }
-  const aiConfig = getAiProviderConfig();
-  if (!aiConfig) {
-    return {
-      ok: false,
-      status: 400,
-      code: ErrorCode.ConfigurationMissing,
-      message: 'aiConfigMissing',
-    };
-  }
-  if (hasActiveTask(TAG_TASK_TYPES)) {
-    return {
-      ok: false,
-      status: 409,
-      code: ErrorCode.ResourceConflict,
-      message: 'tagJobRunning',
-    };
-  }
-  const collections = collectTaggingCollections({
-    provider: provider.key,
-    startDate,
-    endDate,
-  });
-  if (!collections.length) {
-    return {
-      ok: false,
-      status: 404,
-      code: ErrorCode.ResourceNotFound,
-      message: 'taggingFoldersNotFound',
-    };
-  }
-
-  const batch = createTaskBatch({
-    scope: provider.key,
-    tasks: collections.map((collection) => ({
-      type: TASK_TYPE.picTagFolder,
-      title: `打标签：${collection.title}`,
-      extra: {
-        provider: collection.provider,
-        seriesId: collection.seriesId,
-        ...(collection.seriesId || !collection.rowId ? {} : { rowId: collection.rowId }),
-        title: collection.title,
-        startDate,
-        endDate,
-      },
-    })),
-  });
-  return { ok: true, job: mapTagJob(batch.batchId, batch.tasks, provider.key) };
-}
-
 export function startPicTaggingFolders(input: {
   folders?: Array<{ provider?: string; seriesId?: string }>;
 }): StartPicTaggingResult {
@@ -517,12 +378,7 @@ export function startPicTaggingFolders(input: {
   const folders = [...unique.values()];
   const providerKeys = new Set(folders.map((folder) => folder.provider));
   const providerKey = providerKeys.size === 1 ? ([...providerKeys][0] as string) : 'multiple';
-  const collections = collectTaggingCollections({
-    provider: providerKey,
-    startDate: '',
-    endDate: '',
-    folders,
-  });
+  const collections = collectTaggingCollections(folders);
   if (!collections.length) {
     return {
       ok: false,

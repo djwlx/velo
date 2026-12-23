@@ -6,8 +6,7 @@ export type TaskStatus =
   | 'cancelled';
 
 export type TaskType =
-  | 'pic.cache.fetchDay'
-  | 'pic.cache.saveDay'
+  | 'pic.provider.cache'
   | 'pic.tag.folder'
   | 'pic.download.folder'
   | 'pan115.cache';

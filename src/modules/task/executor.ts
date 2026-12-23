@@ -6,6 +6,7 @@ import {
   updateTaskRow,
 } from './repository.js';
 import type { TaskUpdate } from './repository.js';
+import { taskEvents } from './events.js';
 import type { TaskRow } from './schema.js';
 import type { TaskHandler, TaskProgressPatch, TaskType } from './types.js';
 import { parseJsonObject } from './utils/index.js';
@@ -67,6 +68,7 @@ export class TaskExecutor {
       finishedAt: new Date(),
       progressMessage: '',
     });
+    taskEvents.emit('taskFinished', { taskId: row.id, status: 'failed' });
   }
 
   private selectRunnableTask(): TaskRow | undefined {
@@ -115,7 +117,10 @@ export class TaskExecutor {
     if (patch.message !== undefined) {
       update.progressMessage = patch.message;
     }
-    if (Object.keys(update).length) updateTaskRow(taskId, update);
+    if (Object.keys(update).length) {
+      updateTaskRow(taskId, update);
+      taskEvents.emit('taskProgress', { taskId });
+    }
   }
 
   private async executeTask(row: TaskRow, handler: TaskHandler): Promise<void> {
@@ -141,6 +146,7 @@ export class TaskExecutor {
         progressMessage: '',
         ...(current.progressTotal > 0 ? { progressCurrent: current.progressTotal } : {}),
       });
+      taskEvents.emit('taskFinished', { taskId: row.id, status: 'done' });
       rootLogger.info(
         { taskId: row.id, type: row.type, title: row.title },
         'background task done',
@@ -153,6 +159,7 @@ export class TaskExecutor {
         finishedAt: new Date(),
         progressMessage: '',
       });
+      taskEvents.emit('taskFinished', { taskId: row.id, status: 'failed' });
       rootLogger.error(
         { err: error, taskId: row.id, type: row.type, title: row.title },
         'background task failed',
@@ -175,6 +182,7 @@ export class TaskExecutor {
       error: '',
       progressMessage: '',
     });
+    taskEvents.emit('taskStarted', { taskId: row.id });
     const runningRow = getTaskRow(row.id) ?? row;
     void this.executeTask(runningRow, handler);
   }

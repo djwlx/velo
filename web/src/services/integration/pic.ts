@@ -5,7 +5,6 @@ import type {
   PicCacheCleanupResult,
   PicAutoUpdateRunResult,
   PicAutoUpdateStatus,
-  PicCachePreset,
   PicProviderCacheStats,
   PicProviderStatus,
   PicProviderSummary,
@@ -31,9 +30,7 @@ export const getPicCacheStats = (options: { signal?: AbortSignal } = {}) =>
 
 export const startPicProviderCache = (payload: {
   provider: string;
-  preset: PicCachePreset;
-  startDate?: string;
-  endDate?: string;
+  limit: number;
 }) =>
   request<unknown>('/integration/pic/cache', {
     method: 'POST',
@@ -77,13 +74,4 @@ export const runPicAutoUpdate = () =>
     method: 'POST',
   });
 
-export const startPicTagging = (payload: {
-  provider: string;
-  startDate: string;
-  endDate: string;
-}) =>
-  request<unknown>('/integration/pic/tag', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+

@@ -6,12 +6,11 @@ import { getConfigValue, setConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
 import { sendAutoUpdateSuccessMail } from '../../mail/services/notifications.js';
 import { findPicProvider, picProviders } from '../providers/index.js';
-import { addDays, todayDateString } from '../utils/cache-dates.js';
 import {
   sendAutoUpdateFailureMessage,
   sendAutoUpdateMessageNotification,
 } from './auto-update-message.js';
-import { startProviderCache, waitForProviderCacheJob } from './cache.js';
+import { startProviderCache, waitForProviderCacheTask } from './cache.js';
 
 export type AutoUpdateStatus = {
   enabled: boolean;
@@ -37,8 +36,6 @@ export type AutoUpdateRunResult =
       ok: true;
       data: {
         providers: string[];
-        startDate: string;
-        endDate: string;
         lastRunAt: number;
         nextRunAt: number | null;
       };
@@ -56,8 +53,8 @@ type StoredAutoUpdateState = {
 };
 
 const AUTO_UPDATE_SCHEDULE_HOUR = 4;
-const AUTO_UPDATE_COVER_DAYS = 2;
-const AUTO_UPDATE_TICK_MS = 60_000;
+const AUTO_UPDATE_CACHE_LIMIT = 100;
+const AUTO_UPDATE_TICK_MS = 3 * 60 * 60 * 1000;
 const VALID_PROVIDER_KEYS = new Set(picProviders.map((provider) => provider.key));
 
 let autoUpdateRunning = false;
@@ -138,11 +135,7 @@ export function getAutoUpdateStatus(): AutoUpdateStatus {
   };
 }
 
-function startAutoUpdateRun(options: {
-  providers?: string[];
-  startDate: string;
-  endDate: string;
-}): AutoUpdateRunResult {
+function startAutoUpdateRun(options: { providers?: string[] }): AutoUpdateRunResult {
   if (autoUpdateRunning) {
     return {
       ok: false,
@@ -182,17 +175,14 @@ function startAutoUpdateRun(options: {
     }> = [];
     try {
       try {
-        const startedProviders: string[] = [];
+        const startedTasks: Array<{ provider: string; taskId: string }> = [];
         for (const providerKey of providers) {
           const result = startProviderCache({
             provider: providerKey,
-            preset: 'custom',
-            startDate: options.startDate,
-            endDate: options.endDate,
-            force: true,
+            limit: AUTO_UPDATE_CACHE_LIMIT,
           });
-          if (result.ok) {
-            startedProviders.push(providerKey);
+          if (result.ok && result.taskId) {
+            startedTasks.push({ provider: providerKey, taskId: result.taskId });
           } else {
             rootLogger.warn(
               { provider: providerKey, result },
@@ -201,8 +191,8 @@ function startAutoUpdateRun(options: {
           }
         }
         results = await Promise.all(
-          startedProviders.map(async (provider) => {
-            const job = await waitForProviderCacheJob(provider);
+          startedTasks.map(async ({ provider, taskId }) => {
+            const job = await waitForProviderCacheTask(taskId);
             return {
               provider,
               state: job?.state ?? 'unknown',
@@ -211,13 +201,9 @@ function startAutoUpdateRun(options: {
             };
           }),
         );
-        succeeded = true;
+        succeeded = results.some((item) => item.state === 'done');
         rootLogger.info(
-          {
-            providers: startedProviders,
-            startDate: options.startDate,
-            endDate: options.endDate,
-          },
+          { providers: startedTasks.map((item) => item.provider) },
           'auto update run done',
         );
       } catch (error) {
@@ -233,8 +219,7 @@ function startAutoUpdateRun(options: {
       }
       const notification = {
         providers,
-        startDate: options.startDate,
-        endDate: options.endDate,
+        since: startedAt,
         results,
       };
       if (succeeded && isMailNotifyEnabled()) {
@@ -262,24 +247,14 @@ function startAutoUpdateRun(options: {
     ok: true,
     data: {
       providers,
-      startDate: options.startDate,
-      endDate: options.endDate,
       lastRunAt: startedAt,
       nextRunAt,
     },
   };
 }
 
-function autoUpdateRange(): { startDate: string; endDate: string } {
-  const today = todayDateString();
-  return {
-    startDate: addDays(today, -AUTO_UPDATE_COVER_DAYS),
-    endDate: today,
-  };
-}
-
 export function runAutoUpdateNow(): AutoUpdateRunResult {
-  return startAutoUpdateRun(autoUpdateRange());
+  return startAutoUpdateRun({});
 }
 
 export function updateAutoUpdateConfig(input: {
@@ -346,12 +321,7 @@ export function updateAutoUpdateConfig(input: {
   if (!wasEnabled && enabled) {
     const providers = readSelectedProviders();
     if (providers.length) {
-      const today = todayDateString();
-      const runResult = startAutoUpdateRun({
-        providers,
-        startDate: today,
-        endDate: today,
-      });
+      const runResult = startAutoUpdateRun({ providers });
       if (!runResult.ok) {
         writeState({
           ...state,
@@ -382,8 +352,7 @@ async function tickAutoUpdate(): Promise<void> {
     writeState({ ...state, nextRunAt: computeNextRunAt(new Date(now)) });
     return;
   }
-  const range = autoUpdateRange();
-  const result = startAutoUpdateRun({ providers, ...range });
+  const result = startAutoUpdateRun({ providers });
   if (!result.ok) {
     rootLogger.warn({ result }, 'auto update scheduled trigger skipped');
   }

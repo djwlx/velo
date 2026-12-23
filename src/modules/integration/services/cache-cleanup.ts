@@ -8,7 +8,6 @@ import { rootLogger } from '../../../libs/logger.js';
 import { findPicProvider } from '../providers/index.js';
 import { deleteExternalFilesForCleanup } from '../repositories/external-files.js';
 import { addDays, todayDateString } from '../utils/cache-dates.js';
-import { clearCacheRanges, trimCacheRanges } from './cache-ranges.js';
 import { DOWNLOADS_DIRECTORY, resolveLocalDownloadPath } from './local-files.js';
 
 export type CacheCleanupMode = 'all' | 'keepRecentDays';
@@ -92,7 +91,6 @@ export async function cleanupPicCache(input: {
   if (mode === 'all') {
     const result = deleteExternalFilesForCleanup({ mode: 'all' }, providerKey);
     const deletedFiles = await removeLocalFiles(result.localPaths);
-    clearCacheRanges(providerKey);
     rootLogger.info(
       { provider: providerKey, deletedCount: result.deletedCount, deletedFiles },
       'pic cache cleanup all done',
@@ -126,7 +124,6 @@ export async function cleanupPicCache(input: {
     providerKey,
   );
   const deletedFiles = await removeLocalFiles(result.localPaths);
-  trimCacheRanges(cutoffDate, providerKey);
   rootLogger.info(
     {
       provider: providerKey,

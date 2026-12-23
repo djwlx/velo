@@ -15,8 +15,7 @@ export function isTerminalTaskStatus(status: TaskStatus): boolean {
 }
 
 export const TASK_TYPE = {
-  picCacheFetchDay: 'pic.cache.fetchDay',
-  picCacheSaveDay: 'pic.cache.saveDay',
+  picProviderCache: 'pic.provider.cache',
   picTagFolder: 'pic.tag.folder',
   picDownloadFolder: 'pic.download.folder',
   pan115Cache: 'pan115.cache',
@@ -29,15 +28,9 @@ export const TASK_TYPE_VALUES = Object.values(TASK_TYPE) as readonly TaskType[];
 export type TaskExtra = Record<string, unknown>;
 export type TaskResult = Record<string, unknown>;
 
-export type PicCacheFetchDayExtra = {
+export type PicProviderCacheExtra = {
   provider: string;
-  date: string;
-  force: boolean;
-};
-
-export type PicCacheSaveDayExtra = {
-  provider: string;
-  date: string;
+  limit: number;
 };
 
 export type PicTagFolderExtra = {
@@ -88,6 +81,20 @@ export type TaskDto = {
   finishedAt: number | null;
   updatedAt: number;
 };
+
+export type TaskEventMap = {
+  tasksCreated: { taskIds: string[] };
+  taskStarted: { taskId: string };
+  taskProgress: { taskId: string };
+  taskFinished: { taskId: string; status: TaskStatus };
+  tasksDeleted: { taskIds: string[] };
+};
+
+export type TaskEventType = keyof TaskEventMap;
+
+export type TaskEventListener<K extends TaskEventType = TaskEventType> = (
+  payload: TaskEventMap[K],
+) => void;
 
 export type TaskListPage = {
   items: TaskDto[];

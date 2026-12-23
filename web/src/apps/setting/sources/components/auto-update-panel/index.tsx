@@ -36,6 +36,7 @@ export function AutoUpdatePanel({
   onToggleEnabled,
   onToggleMailNotify,
   onToggleMessageNotify,
+  onRefresh,
   onRunNow,
 }: {
   status: PicAutoUpdateStatus | null;
@@ -46,6 +47,7 @@ export function AutoUpdatePanel({
   onToggleEnabled: (enabled: boolean) => void;
   onToggleMailNotify: (enabled: boolean) => void;
   onToggleMessageNotify: (enabled: boolean) => void;
+  onRefresh: () => void;
   onRunNow: () => void;
 }) {
   const enabled = status?.enabled ?? false;
@@ -97,14 +99,17 @@ export function AutoUpdatePanel({
         <Card
           title="运行状态"
           headerExtraContent={
-            <Button
-              type="primary"
-              loading={starting}
-              disabled={providerCount === 0 || running}
-              onClick={onRunNow}
-            >
-              立即执行
-            </Button>
+            <Space>
+              <Button onClick={onRefresh}>刷新状态</Button>
+              <Button
+                type="primary"
+                loading={starting}
+                disabled={providerCount === 0 || running}
+                onClick={onRunNow}
+              >
+                立即执行
+              </Button>
+            </Space>
           }
         >
           <Descriptions

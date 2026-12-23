@@ -6,7 +6,7 @@ import type {
   ProviderPic,
   ProviderPicImage,
 } from '../types.js';
-import { dateStringToDate } from '../utils/cache-dates.js';
+import { dateStringToDate, todayDateString } from '../utils/cache-dates.js';
 import {
   decodeHtmlEntities,
   positiveNumber,
@@ -434,6 +434,41 @@ export const pixibbProvider: PicProvider = {
       ...(post.publishedAt ? { publishedAt: post.publishedAt } : {}),
       images: post.images,
     };
+  },
+  async listLatest(limit, options = {}) {
+    const first = await fetchAlbumPage(1, options.signal);
+    if (!first) return [];
+    const maxPage = Math.max(1, first.maxPage);
+    const items: ProviderPic[] = [];
+    const seenSlugs = new Set<string>();
+
+    for (let page = 1; page <= maxPage && items.length < limit; page += 1) {
+      const result = page === 1 ? first : await fetchAlbumPage(page, options.signal);
+      if (!result) continue;
+      for (const entry of result.entries) {
+        if (items.length >= limit) break;
+        if (seenSlugs.has(entry.slug)) continue;
+        seenSlugs.add(entry.slug);
+        const post = await loadPost(entry.slug, options.signal);
+        if (!post || !post.images.length) continue;
+        const selected = post.images[0];
+        if (!selected) continue;
+        const publishedAt =
+          post.publishedAt ?? dateStringToDate(entry.date ?? todayDateString());
+        items.push({
+          id: post.seriesId,
+          title: post.title,
+          url: selected.url,
+          pageUrl: post.pageUrl,
+          tags: post.tags,
+          ...(selected.width ? { width: selected.width } : {}),
+          ...(selected.height ? { height: selected.height } : {}),
+          publishedAt,
+          images: post.images,
+        });
+      }
+    }
+    return items.slice(0, limit);
   },
   async listByDate(date, options = {}) {
     const first = await fetchAlbumPage(1, options.signal);

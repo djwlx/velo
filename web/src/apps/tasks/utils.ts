@@ -21,8 +21,7 @@ export const TASK_STATUS_OPTIONS = [
 ];
 
 export const TASK_TYPE_LABELS: Record<string, string> = {
-  'pic.cache.fetchDay': '获取单日合集',
-  'pic.cache.saveDay': '写入单日合集',
+  'pic.provider.cache': '图源缓存',
   'pic.tag.folder': '合集打标签',
   'pic.download.folder': '下载合集',
   'pan115.cache': '115 目录缓存',
@@ -43,8 +42,9 @@ const RESULT_LABELS: Record<string, string> = {
   cancelled: '已取消',
   running: '运行中',
   pending: '等待中',
-  saved: '已写入',
-  skipped: '已跳过',
+  fetched: '已获取系列',
+  saved: '已写入系列',
+  skipped: '已跳过系列',
   tags: '标签',
   totalFiles: '文件数',
   processedFiles: '已处理',
@@ -57,6 +57,7 @@ const RESULT_LABELS: Record<string, string> = {
 
 const EXTRA_LABELS: Record<string, string> = {
   provider: '图源',
+  limit: '缓存系列数',
   date: '日期',
   force: '强制刷新',
   seriesId: '合集 ID',

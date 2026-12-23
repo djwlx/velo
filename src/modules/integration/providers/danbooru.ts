@@ -137,4 +137,30 @@ export const danbooruProvider: PicProvider = {
     }
     return items;
   },
+  async listLatest(limit, options = {}) {
+    const items: ProviderPic[] = [];
+    const seen = new Set<string>();
+    const headers = {
+      Accept: 'application/json',
+      'User-Agent': DANBOORU_UA,
+    };
+    const pageSize = Math.max(1, Math.min(100, limit));
+    for (let page = 1; page <= 100 && items.length < limit; page += 1) {
+      const { data } = await fetchJson<unknown>(`${DANBOORU_API}/posts.json`, {
+        params: { limit: pageSize, page, tags: 'order:id_desc' },
+        headers,
+        signal: options.signal,
+      });
+      if (!Array.isArray(data) || !data.length) break;
+      for (const post of data as DanbooruPost[]) {
+        const item = toItem(post);
+        if (!item || seen.has(item.id)) continue;
+        seen.add(item.id);
+        items.push(item);
+        if (items.length >= limit) break;
+      }
+      if (data.length < pageSize) break;
+    }
+    return items.slice(0, limit);
+  },
 };

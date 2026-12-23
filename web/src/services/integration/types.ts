@@ -15,21 +15,12 @@ export type PicProviderRow = PicProviderSummary & {
   available: boolean | null;
 };
 
-export interface PicCacheRange {
-  startDate: string;
-  endDate: string;
-}
-
-export type PicCachePreset = 'custom' | 'previousWeek' | 'previousThreeMonths';
-
 export interface PicProviderCacheStats {
   provider: string;
-  cachedCount: number;
+  seriesCount: number;
+  itemCount: number;
   localCount: number;
   taggedCount: number;
-  ranges: PicCacheRange[];
-  cachedFrom: string | null;
-  cachedTo: string | null;
 }
 
 export interface ExternalGalleryImage {
@@ -123,8 +114,6 @@ export interface PicAutoUpdateStatus {
 
 export interface PicAutoUpdateRunResult {
   providers: string[];
-  startDate: string;
-  endDate: string;
   lastRunAt: number;
   nextRunAt: number | null;
 }

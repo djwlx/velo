@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
-  DatePicker,
   Descriptions,
+  InputNumber,
   Modal,
-  RadioGroup,
   Space,
   Typography,
 } from '@douyinfe/semi-ui';
@@ -11,26 +10,14 @@ import {
 import { toast } from '@/lib/toast';
 import { startPicProviderCache } from '@/services/integration';
 import type {
-  PicCachePreset,
   PicProviderCacheStats,
   PicProviderRow,
 } from '@/services/integration';
 
-import {
-  addDays,
-  computePresetRange,
-  diffDaysInclusive,
-  formatDateInput,
-  formatRanges,
-  parseDateParts,
-} from '../utils';
 import { Stack } from '@/components/stack';
 
-const PRESET_OPTIONS = [
-  { label: '指定日期', value: 'custom' },
-  { label: '往前一周', value: 'previousWeek' },
-  { label: '往前三个月', value: 'previousThreeMonths' },
-];
+const DEFAULT_CACHE_LIMIT = 100;
+const MAX_CACHE_LIMIT = 1000;
 
 export function ProviderCacheDialog({
   provider,
@@ -41,43 +28,20 @@ export function ProviderCacheDialog({
   stats?: PicProviderCacheStats;
   onClose: () => void;
 }) {
-  const [cachePreset, setCachePreset] = useState<PicCachePreset>('custom');
-  const [cacheStartDate, setCacheStartDate] = useState(() =>
-    addDays(formatDateInput(new Date()), -6)
-  );
-  const [cacheEndDate, setCacheEndDate] = useState(() =>
-    formatDateInput(new Date())
-  );
+  const [limit, setLimit] = useState(DEFAULT_CACHE_LIMIT);
   const [startingCache, setStartingCache] = useState(false);
-
-  const previewRange = useMemo(() => {
-    const today = formatDateInput(new Date());
-    if (cachePreset === 'custom') {
-      return { startDate: cacheStartDate, endDate: cacheEndDate };
-    }
-    return computePresetRange(stats, cachePreset, today);
-  }, [cachePreset, cacheStartDate, cacheEndDate, stats]);
-  const previewDays = useMemo(
-    () =>
-      previewRange.startDate &&
-      previewRange.endDate &&
-      previewRange.startDate <= previewRange.endDate
-        ? diffDaysInclusive(previewRange.startDate, previewRange.endDate)
-        : 0,
-    [previewRange]
-  );
 
   const handleStartCache = async () => {
     if (startingCache) return;
     if (
-      cachePreset === 'custom' &&
-      (!cacheStartDate ||
-        !cacheEndDate ||
-        !parseDateParts(cacheStartDate) ||
-        !parseDateParts(cacheEndDate) ||
-        cacheStartDate > cacheEndDate)
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > MAX_CACHE_LIMIT
     ) {
-      toast.add({ type: 'warning', title: '请选择正确的缓存日期范围' });
+      toast.add({
+        type: 'warning',
+        title: `缓存系列数需为 1 到 ${MAX_CACHE_LIMIT} 的整数`,
+      });
       return;
     }
 
@@ -85,10 +49,7 @@ export function ProviderCacheDialog({
     try {
       await startPicProviderCache({
         provider: provider.provider,
-        preset: cachePreset,
-        ...(cachePreset === 'custom'
-          ? { startDate: cacheStartDate, endDate: cacheEndDate }
-          : {}),
+        limit,
       });
       toast.add({
         type: 'success',
@@ -119,62 +80,37 @@ export function ProviderCacheDialog({
           column={1}
           data={[
             {
-              key: '已缓存',
-              value: `${stats?.cachedCount ?? 0} 条`,
+              key: '已缓存系列',
+              value: `${stats?.seriesCount ?? 0} 个`,
             },
             {
-              key: '本地缓存',
+              key: '图片条数',
+              value: `${stats?.itemCount ?? 0} 条`,
+            },
+            {
+              key: '本地缓存图片',
               value: `${stats?.localCount ?? 0} 条`,
-            },
-            {
-              key: '已覆盖日期',
-              value: formatRanges(stats?.ranges ?? []),
             },
           ]}
         />
 
-        <RadioGroup
-          type="button"
-          value={cachePreset}
-          options={PRESET_OPTIONS}
-          onChange={(event) =>
-            setCachePreset(String(event.target.value) as PicCachePreset)
-          }
-        />
-
-        {cachePreset === 'custom' ? (
-          <Space wrap>
-            <Space vertical align="start" spacing={4}>
-              <Typography.Text>开始日期</Typography.Text>
-              <DatePicker
-                type="date"
-                format="yyyy-MM-dd"
-                value={cacheStartDate}
-                placeholder="选择开始日期"
-                onChange={(_date, dateStr) =>
-                  setCacheStartDate(typeof dateStr === 'string' ? dateStr : '')
-                }
-              />
-            </Space>
-            <Space vertical align="start" spacing={4}>
-              <Typography.Text>结束日期</Typography.Text>
-              <DatePicker
-                type="date"
-                format="yyyy-MM-dd"
-                value={cacheEndDate}
-                placeholder="选择结束日期"
-                onChange={(_date, dateStr) =>
-                  setCacheEndDate(typeof dateStr === 'string' ? dateStr : '')
-                }
-              />
-            </Space>
-          </Space>
-        ) : null}
+        <Space vertical align="start" spacing={4}>
+          <Typography.Text>向后缓存系列数</Typography.Text>
+          <InputNumber
+            min={1}
+            max={MAX_CACHE_LIMIT}
+            precision={0}
+            value={limit}
+            onChange={(value) => {
+              const parsed =
+                typeof value === 'number' ? value : Number(value);
+              if (Number.isSafeInteger(parsed)) setLimit(parsed);
+            }}
+          />
+        </Space>
 
         <Typography.Text type="tertiary" size="small">
-          {previewDays > 0
-            ? `将缓存 ${previewRange.startDate} ~ ${previewRange.endDate}，共 ${previewDays} 天`
-            : '日期范围无效'}
+          按系列缓存：从该图源的最新内容开始依次向后获取，每个系列会写入其中全部图片。
         </Typography.Text>
       </Stack>
     </Modal>

@@ -18,49 +18,38 @@ export function useTaskList(
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    let timer: number | undefined;
 
-    const load = async (initial: boolean) => {
-      if (initial) {
-        setLoading(true);
-        setError(null);
-      }
-      try {
-        const [taskResponse, statsResponse] = await Promise.all([
-          getTasks({
-            ...(status ? { status } : {}),
-            ...(type ? { type } : {}),
-            page,
-            pageSize,
-            signal: controller.signal,
-          }),
-          getTaskStats({ signal: controller.signal }),
-        ]);
+    setLoading(true);
+    setError(null);
+
+    Promise.all([
+      getTasks({
+        ...(status ? { status } : {}),
+        ...(type ? { type } : {}),
+        page,
+        pageSize,
+        signal: controller.signal,
+      }),
+      getTaskStats({ signal: controller.signal }),
+    ])
+      .then(([taskResponse, statsResponse]) => {
         if (cancelled) return;
         setData(taskResponse.data);
         setStats(statsResponse.data);
         setError(null);
-        const hasActive =
-          statsResponse.data.pending > 0 || statsResponse.data.running > 0;
-        timer = window.setTimeout(
-          () => void load(false),
-          hasActive ? 1_500 : 5_000
-        );
-      } catch (loadError: unknown) {
+      })
+      .catch((loadError: unknown) => {
         if (cancelled) return;
         setError(
           loadError instanceof Error ? loadError.message : '加载任务失败'
         );
-        timer = window.setTimeout(() => void load(false), 5_000);
-      } finally {
-        if (!cancelled && initial) setLoading(false);
-      }
-    };
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-    void load(true);
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
       controller.abort();
     };
   }, [status, type, page, pageSize, refreshKey]);

@@ -294,6 +294,43 @@ async function listWordPressPicsByDate(
   return items;
 }
 
+async function listWordPressLatest(
+  config: WordPressProviderConfig,
+  limit: number,
+  options: PicRequestOptions = {},
+): Promise<ProviderPic[]> {
+  const headers = requestHeaders(config);
+  const items: ProviderPic[] = [];
+  const seen = new Set<string>();
+  const perPage = Math.max(1, Math.min(100, limit));
+
+  for (let page = 1; page <= 100 && items.length < limit; page += 1) {
+    const { data, response } = await fetchJson<unknown>(`${config.apiUrl}/posts`, {
+      params: {
+        ...postParams(config, page, undefined, perPage),
+        orderby: 'date',
+        order: 'desc',
+      },
+      headers,
+      signal: options.signal,
+    });
+    if (!Array.isArray(data)) break;
+    const posts = data as WpPost[];
+    for (const post of posts) {
+      const item = itemFromPost(post, config);
+      if (!item || seen.has(item.id)) continue;
+      seen.add(item.id);
+      items.push(item);
+      if (items.length >= limit) break;
+    }
+    const reportedPages = positiveNumber(response.headers.get('x-wp-totalpages'));
+    if (posts.length < perPage) break;
+    if (reportedPages && page >= Math.min(Math.floor(reportedPages), 100)) break;
+  }
+
+  return items.slice(0, limit);
+}
+
 export function createWordPressProvider(config: WordPressProviderConfig): PicProvider {
   return {
     key: config.key,
@@ -305,6 +342,9 @@ export function createWordPressProvider(config: WordPressProviderConfig): PicPro
     },
     listByDate(date, options = {}) {
       return listWordPressPicsByDate(config, date, options);
+    },
+    listLatest(limit, options = {}) {
+      return listWordPressLatest(config, limit, options);
     },
     isAvailable(options: PicRequestOptions = {}) {
       return probeUrl(`${config.apiUrl}/posts`, {

@@ -9,27 +9,25 @@ import type { PicAutoUpdateStatus } from '@/services/integration';
 
 export function usePicAutoUpdate() {
   const [status, setStatus] = useState<PicAutoUpdateStatus | null>(null);
-  const [pollKey, setPollKey] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
-    let timer: number | undefined;
-    const poll = async () => {
-      try {
-        const result = await getPicAutoUpdateStatus();
-        if (cancelled) return;
-        setStatus(result.data);
-        timer = window.setTimeout(poll, result.data.running ? 1_000 : 5_000);
-      } catch {
-        if (!cancelled) timer = window.setTimeout(poll, 5_000);
-      }
-    };
-    void poll();
+    getPicAutoUpdateStatus({ signal: controller.signal })
+      .then((result) => {
+        if (!cancelled) setStatus(result.data);
+      })
+      .catch(() => {
+        // 请求层已经提示错误。
+      });
     return () => {
       cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
+      controller.abort();
     };
-  }, [pollKey]);
+  }, [reloadKey]);
+
+  const refresh = useCallback(() => setReloadKey((value) => value + 1), []);
 
   const updateConfig = useCallback(
     async (payload: {
@@ -40,7 +38,6 @@ export function usePicAutoUpdate() {
     }) => {
       const result = await updatePicAutoUpdateConfig(payload);
       setStatus(result.data);
-      setPollKey((value) => value + 1);
       return result.data;
     },
     []
@@ -48,14 +45,8 @@ export function usePicAutoUpdate() {
 
   const runNow = useCallback(async () => {
     await runPicAutoUpdate();
-    setPollKey((value) => value + 1);
-    try {
-      const result = await getPicAutoUpdateStatus();
-      setStatus(result.data);
-    } catch {
-      // 状态轮询会继续刷新。
-    }
-  }, []);
+    refresh();
+  }, [refresh]);
 
-  return { status, updateConfig, runNow };
+  return { status, refresh, updateConfig, runNow };
 }

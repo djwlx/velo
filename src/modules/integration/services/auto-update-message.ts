@@ -8,7 +8,7 @@ import {
 import type { AstrBotNotificationImage } from '../../astrbot/services/notifications.js';
 import { getConfigValue, setConfigValue } from '../../config/service.js';
 import { ConfigKey } from '../../config/types.js';
-import { listExternalFileRowsByDateRange } from '../repositories/external-files.js';
+import { listExternalFileRowsCreatedSince } from '../repositories/external-files.js';
 import type { CachedPicRow } from '../repositories/external-files.js';
 import type { AutoUpdateNotificationData } from '../utils/auto-update-notification.js';
 import { formatAutoUpdateNotificationText } from '../utils/auto-update-notification.js';
@@ -118,7 +118,7 @@ export async function sendAutoUpdateMessageNotification(
   let rows: CachedPicRow[] = [];
   if (providerKeys.length) {
     try {
-      rows = listExternalFileRowsByDateRange(providerKeys, input.startDate, input.endDate);
+      rows = listExternalFileRowsCreatedSince(providerKeys, new Date(input.since));
     } catch (error) {
       selectionError = error;
       rootLogger.error({ err: error }, 'auto update image selection failed');

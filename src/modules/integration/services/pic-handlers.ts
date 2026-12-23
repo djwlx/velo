@@ -13,7 +13,6 @@ import { getGalleryFileById } from './gallery.js';
 import { handleRandomPicRequest } from './pic.js';
 import { getProviderAvailability, listPicProviders } from './providers.js';
 import { searchCachedPics } from './search.js';
-import { startPicTagging } from './tagging.js';
 
 export const listProvidersHandler: Handler = async (c) => {
   c.header('Cache-Control', 'no-store');
@@ -111,33 +110,21 @@ export const startProviderCacheHandler: Handler = async (c) => {
   if (!record) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
+  const rawLimit = record.limit;
+  const limit =
+    typeof rawLimit === 'number'
+      ? rawLimit
+      : typeof rawLimit === 'string' && rawLimit.trim()
+        ? Number(rawLimit)
+        : undefined;
   const result = startProviderCache({
     provider: getStringField(record, 'provider'),
-    preset: getStringField(record, 'preset'),
-    startDate: getStringField(record, 'startDate'),
-    endDate: getStringField(record, 'endDate'),
+    limit,
   });
   if (!result.ok) {
     return c.json(fail(result.message, result.code), result.status);
   }
-  return c.json(success(result.job));
-};
-
-export const startPicTaggingHandler: Handler = async (c) => {
-  c.header('Cache-Control', 'no-store');
-  const record = await readJsonRecord(c.req);
-  if (!record) {
-    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
-  const result = startPicTagging({
-    provider: getStringField(record, 'provider'),
-    startDate: getStringField(record, 'startDate'),
-    endDate: getStringField(record, 'endDate'),
-  });
-  if (!result.ok) {
-    return c.json(fail(result.message, result.code), result.status);
-  }
-  return c.json(success(result.job));
+  return c.json(success({ started: true, taskId: result.taskId }));
 };
 
 export const searchCachedPicsHandler: Handler = (c) => {

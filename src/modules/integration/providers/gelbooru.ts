@@ -252,6 +252,48 @@ export const gelbooruProvider: PicProvider = {
     }
     return null;
   },
+  async listLatest(limit, options = {}) {
+    const headers = {
+      Accept: 'text/html,application/xhtml+xml',
+      Referer: GELBOORU_REFERER,
+    };
+    const items: ProviderPic[] = [];
+    const seen = new Set<string>();
+    for (let page = 0; page < GELBOORU_MAX_PAGES && items.length < limit; page += 1) {
+      const ids = await fetchListIds(
+        headers,
+        'sort:id:desc',
+        page * GELBOORU_PAGE_SIZE,
+        options.signal,
+      );
+      if (!ids.length) break;
+      const freshIds = ids.filter((id) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      if (freshIds.length) {
+        const loaded = await mapWithConcurrency(
+          freshIds,
+          GELBOORU_DETAIL_CONCURRENCY,
+          async (id) => {
+            try {
+              return await loadPostById(id, headers, options.signal);
+            } catch (error) {
+              if (options.signal?.aborted) throw error;
+              return null;
+            }
+          },
+        );
+        for (const item of loaded) {
+          if (item) items.push(item);
+          if (items.length >= limit) break;
+        }
+      }
+      if (ids.length < GELBOORU_PAGE_SIZE) break;
+    }
+    return items.slice(0, limit);
+  },
   async listByDate(date, options = {}) {
     const headers = {
       Accept: 'text/html,application/xhtml+xml',

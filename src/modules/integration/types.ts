@@ -44,6 +44,9 @@ export type PicProvider = {
   referer?: string;
   random(options?: PicSearchOptions): Promise<ProviderPic | null>;
   isAvailable(options?: PicRequestOptions): Promise<boolean>;
-  /** 获取某一天（YYYY-MM-DD）的全部内容，用于按日期缓存。 */
+  /** 获取某一天（YYYY-MM-DD）的全部内容，用于按日期查询。 */
   listByDate(date: string, options?: PicRequestOptions): Promise<ProviderPic[]>;
+
+  /** 从最新内容开始向后获取指定数量的系列。 */
+  listLatest(limit: number, options?: PicRequestOptions): Promise<ProviderPic[]>;
 };

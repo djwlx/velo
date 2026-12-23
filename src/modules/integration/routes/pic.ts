@@ -11,7 +11,6 @@ import {
   randomPicHandler,
   runAutoUpdateHandler,
   searchCachedPicsHandler,
-  startPicTaggingHandler,
   startProviderCacheHandler,
   updateAutoUpdateConfigHandler,
 } from '../services/pic-handlers.js';
@@ -26,7 +25,6 @@ picRoute.put('/auto-update', updateAutoUpdateConfigHandler);
 picRoute.post('/auto-update/run', runAutoUpdateHandler);
 picRoute.post('/cache/cleanup', cleanupPicCacheHandler);
 picRoute.post('/cache', startProviderCacheHandler);
-picRoute.post('/tag', requirePermission('admin'), startPicTaggingHandler);
 picRoute.get('/search', searchCachedPicsHandler);
 picRoute.get('/file/:id/image', requirePermission('admin'), getGalleryFileImageHandler);
 picRoute.get('/random', randomPicHandler);

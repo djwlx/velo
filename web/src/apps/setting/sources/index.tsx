@@ -19,7 +19,6 @@ import { CacheCleanupModal } from './components/cache-cleanup-modal';
 import { CachePanel } from './components/cache-panel';
 import { ProviderCacheDialog } from './components/provider-cache-dialog';
 import { ProviderTable } from './components/provider-table';
-import { ProviderTagDialog } from './components/provider-tag-dialog';
 import { StatCard } from './components/stat-card';
 import { usePicAutoUpdate } from './hooks/usePicAutoUpdate';
 import { usePicCacheStats } from './hooks/usePicCacheStats';
@@ -33,7 +32,6 @@ function AdminSourcesPage() {
   const [activeTab, setActiveTab] = useState<SourceTab>('providers');
   const [cacheTarget, setCacheTarget] = useState<PicProviderRow | null>(null);
   const [cacheDialogKey, setCacheDialogKey] = useState(0);
-  const [tagTarget, setTagTarget] = useState<PicProviderRow | null>(null);
   const [cleanupProvider, setCleanupProvider] = useState<PicProviderRow | null>(
     null
   );
@@ -55,6 +53,7 @@ function AdminSourcesPage() {
   const { cacheStats, refreshCacheStats } = usePicCacheStats();
   const {
     status: autoUpdateStatus,
+    refresh: refreshAutoUpdate,
     updateConfig: updateAutoUpdateConfig,
     runNow: runAutoUpdateNow,
   } = usePicAutoUpdate();
@@ -155,7 +154,7 @@ function AdminSourcesPage() {
   };
 
   const totalCached = Object.values(cacheStats).reduce(
-    (sum, item) => sum + item.cachedCount,
+    (sum, item) => sum + item.itemCount,
     0
   );
   const availableCount = providers.filter(
@@ -226,7 +225,6 @@ function AdminSourcesPage() {
                 }
                 onPreview={previewProvider}
                 onCache={openCacheModal}
-                onTag={setTagTarget}
                 onCleanup={setCleanupProvider}
               />
             </Stack>
@@ -255,6 +253,7 @@ function AdminSourcesPage() {
               onToggleMessageNotify={(enabled) =>
                 void handleToggleMessageNotify(enabled)
               }
+              onRefresh={refreshAutoUpdate}
               onRunNow={() => void handleRunAutoUpdate()}
             />
           </TabPane>
@@ -282,16 +281,6 @@ function AdminSourcesPage() {
         />
       ) : null}
 
-      {tagTarget ? (
-        <ProviderTagDialog
-          key={tagTarget.provider}
-          provider={tagTarget}
-          onClose={() => {
-            setTagTarget(null);
-            refreshCacheStats();
-          }}
-        />
-      ) : null}
     </>
   );
 }

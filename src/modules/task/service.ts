@@ -6,11 +6,11 @@ import type { Handler } from 'hono';
 import type { MessageKey } from '../../i18n/index.js';
 import { readJsonRecord } from '../../utils/request.js';
 import { fail, success } from '../../utils/response.js';
+import { taskEvents } from './events.js';
 import { taskExecutor } from './executor.js';
 import {
   deleteTaskRows,
   findActiveTaskRow,
-  findLatestTaskRow,
   getTaskRow,
   getTaskStatusCounts,
   insertTaskRows,
@@ -27,6 +27,8 @@ import type {
   CreateTaskBatchInput,
   TaskBatch,
   TaskDto,
+  TaskEventListener,
+  TaskEventType,
   TaskExtra,
   TaskListPage,
   TaskStats,
@@ -159,7 +161,9 @@ export function getTaskStats(): TaskStats {
 }
 
 export function deleteTasks(ids: string[]): number {
-  return deleteTaskRows(ids);
+  const deleted = deleteTaskRows(ids);
+  if (deleted > 0) taskEvents.emit('tasksDeleted', { taskIds: ids });
+  return deleted;
 }
 
 export function createTaskBatch(input: CreateTaskBatchInput): TaskBatch {
@@ -205,6 +209,7 @@ export function createTaskBatch(input: CreateTaskBatchInput): TaskBatch {
   });
 
   insertTaskRows(rows);
+  taskEvents.emit('tasksCreated', { taskIds: rows.map((row) => row.id as string) });
   taskExecutor.wake();
   return {
     batchId,
@@ -222,18 +227,36 @@ export function getTaskById(id: string): TaskDto | null {
   return row ? toTaskDto(row) : null;
 }
 
-function getTaskBatch(batchId: string): TaskDto[] {
-  return listTaskRowsByBatchId(batchId).map(toTaskDto);
+export function onTaskEvent<K extends TaskEventType>(
+  type: K,
+  listener: TaskEventListener<K>,
+): () => void {
+  return taskEvents.on(type, listener);
 }
 
-export function getLatestTaskBatch(
-  types: TaskType | TaskType[],
-  scope?: string,
-): TaskBatch | null {
-  const typeList = Array.isArray(types) ? types : [types];
-  const row = findLatestTaskRow(typeList, scope);
-  if (!row) return null;
-  return { batchId: row.batchId, tasks: getTaskBatch(row.batchId) };
+export function waitForTask(taskId: string): Promise<TaskDto | null> {
+  const initial = getTaskRow(taskId);
+  if (!initial) return Promise.resolve(null);
+  if (isTerminalTaskStatus(initial.status as TaskStatus)) {
+    return Promise.resolve(toTaskDto(initial));
+  }
+  return new Promise((resolve) => {
+    const cleanup = () => {
+      unsubscribeFinished();
+      unsubscribeDeleted();
+    };
+    const unsubscribeFinished = taskEvents.on('taskFinished', (event) => {
+      if (event.taskId !== taskId) return;
+      cleanup();
+      const row = getTaskRow(taskId);
+      resolve(row ? toTaskDto(row) : null);
+    });
+    const unsubscribeDeleted = taskEvents.on('tasksDeleted', (event) => {
+      if (!event.taskIds.includes(taskId)) return;
+      cleanup();
+      resolve(null);
+    });
+  });
 }
 
 export function resolveTaskBatchState(tasks: Array<Pick<TaskDto, 'status'>>): TaskBatchState {

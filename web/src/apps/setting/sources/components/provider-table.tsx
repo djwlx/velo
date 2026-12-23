@@ -13,7 +13,6 @@ import type {
   PicProviderRow,
 } from '@/services/integration';
 
-import { formatRanges } from '../utils';
 import { Stack } from '@/components/stack';
 
 const CATEGORY_LABELS: Record<PicProviderRow['category'], string> = {
@@ -32,7 +31,6 @@ export function ProviderTable({
   onToggleAutoUpdate,
   onPreview,
   onCache,
-  onTag,
   onCleanup,
 }: {
   providers: PicProviderRow[];
@@ -45,7 +43,6 @@ export function ProviderTable({
   onToggleAutoUpdate: (provider: PicProviderRow, enabled: boolean) => void;
   onPreview: (provider: PicProviderRow) => void;
   onCache: (provider: PicProviderRow) => void;
-  onTag: (provider: PicProviderRow) => void;
   onCleanup: (provider: PicProviderRow) => void;
 }) {
   const columns: ColumnProps<PicProviderRow>[] = [
@@ -130,14 +127,14 @@ export function ProviderTable({
     {
       key: 'cacheStats',
       title: '缓存数据',
-      width: 170,
+      width: 190,
       render: (_value, item) => {
         const stats = cacheStats[item.provider];
         if (!stats) return '-';
         return (
           <Stack spacing={0}>
             <Typography.Text size="small">
-              已缓存 {stats.cachedCount}
+              系列 {stats.seriesCount} · 图片 {stats.itemCount}
             </Typography.Text>
             <Typography.Text type="tertiary" size="small">
               本地 {stats.localCount} · 已打标签 {stats.taggedCount}
@@ -145,13 +142,6 @@ export function ProviderTable({
           </Stack>
         );
       },
-    },
-    {
-      key: 'cacheRange',
-      title: '缓存日期',
-      width: 200,
-      render: (_value, item) =>
-        formatRanges(cacheStats[item.provider]?.ranges ?? []),
     },
     {
       key: 'actions',
@@ -181,16 +171,6 @@ export function ProviderTable({
           </Button>
           <Button
             theme="borderless"
-            type="primary"
-            size="small"
-            disabled={loading}
-            aria-label={`为 ${item.providerName} 合集打标签`}
-            onClick={() => onTag(item)}
-          >
-            打标签
-          </Button>
-          <Button
-            theme="borderless"
             type="danger"
             size="small"
             disabled={loading}
@@ -212,7 +192,6 @@ export function ProviderTable({
       rowKey="provider"
       loading={loading && providers.length === 0}
       pagination={false}
-      scroll={{ x: 1180 }}
     />
   );
 }

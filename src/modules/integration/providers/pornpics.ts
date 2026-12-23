@@ -190,6 +190,65 @@ function extractGalleryTags(html: string): string[] {
   return [...tags];
 }
 
+async function listLatestGalleries(
+  limit: number,
+  signal?: AbortSignal,
+): Promise<Gallery[]> {
+  const headers = {
+    Accept: 'text/html,application/xhtml+xml',
+    Referer: PORN_PICS_REFERER,
+  };
+  const { text: firstHtml } = await fetchText(`${PORN_PICS_BASE}/rating/`, {
+    headers,
+    signal,
+  });
+  const galleries: Gallery[] = [];
+  const seen = new Set<string>();
+  const add = (list: Gallery[]) => {
+    for (const gallery of list) {
+      if (seen.has(gallery.id)) continue;
+      seen.add(gallery.id);
+      galleries.push(gallery);
+    }
+  };
+  add(parseHtmlGalleries(firstHtml));
+
+  const categoryId = /var\s+P_CID\s*=\s*["'](\d+)["']/i.exec(firstHtml)?.[1];
+  const period = /var\s+PP_PERIOD\s*=\s*["'](\d+)["']/i.exec(firstHtml)?.[1];
+  if (categoryId && period) {
+    const pageSize = 20;
+    for (
+      let offset = 0;
+      galleries.length < limit && offset < Math.max(limit * 2, 20);
+      offset += pageSize
+    ) {
+      const { data } = await fetchJson<unknown>(`${PORN_PICS_BASE}/popular/api/galleries/list/`, {
+        params: {
+          category_id: categoryId,
+          period,
+          lang: 'en',
+          orientation: '3',
+          offset,
+          limit: pageSize,
+        },
+        headers,
+        signal,
+      });
+      if (!Array.isArray(data) || !data.length) break;
+      const parsed = data
+        .map(parseGalleryItem)
+        .filter((gallery): gallery is Gallery => Boolean(gallery));
+      add(parsed);
+      if (data.length < pageSize) break;
+    }
+  }
+
+  if (!galleries.length) {
+    add(await listGalleries(undefined, signal));
+  }
+  return galleries.slice(0, limit);
+}
+
 export const pornpicsProvider: PicProvider = {
   key: 'pornpics',
   name: 'PornPics',
@@ -234,6 +293,37 @@ export const pornpicsProvider: PicProvider = {
       }
     }
     return null;
+  },
+  async listLatest(limit, options = {}) {
+    const galleries = await listLatestGalleries(limit, options.signal);
+    const items: ProviderPic[] = [];
+    const publishedAt = dateStringToDate(todayDateString());
+    for (const gallery of galleries) {
+      if (items.length >= limit) break;
+      try {
+        const { text: html } = await fetchText(gallery.url, {
+          headers: {
+            Accept: 'text/html,application/xhtml+xml',
+            Referer: PORN_PICS_REFERER,
+          },
+          signal: options.signal,
+        });
+        const urls = parseGalleryImages(html);
+        if (!urls.length) continue;
+        items.push({
+          id: gallery.id,
+          title: extractGalleryTitle(html) || gallery.title,
+          url: urls[0] as string,
+          pageUrl: gallery.url,
+          tags: extractGalleryTags(html),
+          publishedAt,
+          images: urls.map((imageUrl) => ({ url: imageUrl })),
+        });
+      } catch (error) {
+        if (options.signal?.aborted) throw error;
+      }
+    }
+    return items;
   },
   async listByDate(date, options = {}) {
     // PornPics 页面未提供发布日期，只能按最新评分页缓存当天数据。

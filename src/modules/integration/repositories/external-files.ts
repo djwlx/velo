@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
 import { db, getRunChanges } from '../../../libs/db/index.js';
@@ -146,12 +146,22 @@ export function listCachedPics(options: {
 
 export function getExternalFileCounts(): Array<{
   source: string;
-  cachedCount: number;
+  seriesCount: number;
+  itemCount: number;
   localCount: number;
   taggedCount: number;
 }> {
-  const totalRows = db
+  const itemRows = db
     .select({ source: externalFiles.source, value: count() })
+    .from(externalFiles)
+    .where(isNull(externalFiles.deletedAt))
+    .groupBy(externalFiles.source)
+    .all();
+  const seriesRows = db
+    .select({
+      source: externalFiles.source,
+      value: sql<number>`count(distinct case when ${externalFiles.seriesId} != '' then ${externalFiles.seriesId} else 'id:' || ${externalFiles.id} end)`,
+    })
     .from(externalFiles)
     .where(isNull(externalFiles.deletedAt))
     .groupBy(externalFiles.source)
@@ -174,11 +184,13 @@ export function getExternalFileCounts(): Array<{
     .where(and(isNull(externalFiles.deletedAt), ne(externalFiles.aiTags, '[]')))
     .groupBy(externalFiles.source)
     .all();
+  const seriesMap = new Map(seriesRows.map((row) => [row.source, row.value]));
   const localMap = new Map(localRows.map((row) => [row.source, row.value]));
   const taggedMap = new Map(taggedRows.map((row) => [row.source, row.value]));
-  return totalRows.map((row) => ({
+  return itemRows.map((row) => ({
     source: row.source,
-    cachedCount: row.value,
+    seriesCount: seriesMap.get(row.source) ?? 0,
+    itemCount: row.value,
     localCount: localMap.get(row.source) ?? 0,
     taggedCount: taggedMap.get(row.source) ?? 0,
   }));
@@ -283,10 +295,23 @@ export function trashExternalFileFolders(folders: Array<{ provider: string; seri
   return { trashedImages, trashedFolders };
 }
 
-export function listExternalFileRowsByDateRange(
+export function listExistingSeriesIds(source: string, seriesIds: string[]): string[] {
+  const uniqueIds = [...new Set(seriesIds.filter(Boolean))];
+  if (!uniqueIds.length) return [];
+  return db
+    .select({ seriesId: externalFiles.seriesId })
+    .from(externalFiles)
+    .where(
+      and(eq(externalFiles.source, source), inArray(externalFiles.seriesId, uniqueIds)),
+    )
+    .groupBy(externalFiles.seriesId)
+    .all()
+    .map((row) => row.seriesId);
+}
+
+export function listExternalFileRowsCreatedSince(
   providerKeys: readonly string[],
-  startDate: string,
-  endDate: string,
+  since: Date,
 ): CachedPicRow[] {
   if (!providerKeys.length) return [];
   return db
@@ -296,28 +321,11 @@ export function listExternalFileRowsByDateRange(
       and(
         isNull(externalFiles.deletedAt),
         inArray(externalFiles.source, [...providerKeys]),
-        sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') >= ${startDate}`,
-        sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') <= ${endDate}`,
+        gte(externalFiles.createdAt, since),
       ),
     )
-    .orderBy(externalFiles.source, externalFiles.seriesId, externalFiles.position, externalFiles.id)
+    .orderBy(externalFiles.id)
     .all();
-}
-
-export function hasExternalFilesForDate(source: string, date: string): boolean {
-  return Boolean(
-    db
-      .select({ id: externalFiles.id })
-      .from(externalFiles)
-      .where(
-        and(
-          eq(externalFiles.source, source),
-          sql`date(coalesce(${externalFiles.publishedAt}, ${externalFiles.createdAt}) / 1000, 'unixepoch') = ${date}`,
-        ),
-      )
-      .limit(1)
-      .get(),
-  );
 }
 
 export function deleteExternalFilesForCleanup(
