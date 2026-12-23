@@ -60,6 +60,7 @@ export const zhCN = {
   fetchExternalFileFailed: '获取外部文件失败',
   noRandomPic: '暂无符合条件的图片',
   fetchRandomPicFailed: '获取随机图片失败',
+  taskNotFound: '任务不存在',
 
   picCacheRunning: '图片缓存任务正在运行',
   noCachedVideo: '暂无缓存的视频',

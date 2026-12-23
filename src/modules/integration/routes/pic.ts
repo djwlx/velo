@@ -6,7 +6,6 @@ import {
   getAutoUpdateStatusHandler,
   getGalleryFileImageHandler,
   getProviderCacheStatsHandler,
-  getTagStatusHandler,
   listProviderOptionsHandler,
   listProvidersHandler,
   randomPicHandler,
@@ -27,7 +26,6 @@ picRoute.put('/auto-update', updateAutoUpdateConfigHandler);
 picRoute.post('/auto-update/run', runAutoUpdateHandler);
 picRoute.post('/cache/cleanup', cleanupPicCacheHandler);
 picRoute.post('/cache', startProviderCacheHandler);
-picRoute.get('/tag/status', requirePermission('admin'), getTagStatusHandler);
 picRoute.post('/tag', requirePermission('admin'), startPicTaggingHandler);
 picRoute.get('/search', searchCachedPicsHandler);
 picRoute.get('/file/:id/image', requirePermission('admin'), getGalleryFileImageHandler);

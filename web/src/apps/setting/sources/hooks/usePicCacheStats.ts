@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { getPicCacheStats } from '@/services/integration';
-import type {
-  PicCacheJob,
-  PicProviderCacheStats,
-} from '@/services/integration';
+import type { PicProviderCacheStats } from '@/services/integration';
 
 export function usePicCacheStats() {
   const [cacheStats, setCacheStats] = useState<
@@ -13,28 +10,18 @@ export function usePicCacheStats() {
   const [pollKey, setPollKey] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: number | undefined;
-    const poll = async () => {
-      try {
-        const result = await getPicCacheStats();
-        if (cancelled) return;
+    const controller = new AbortController();
+    getPicCacheStats({ signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
         setCacheStats(
           Object.fromEntries(result.data.map((item) => [item.provider, item]))
         );
-        const hasRunning = result.data.some(
-          (item) => item.job?.state === 'running'
-        );
-        timer = window.setTimeout(poll, hasRunning ? 1_000 : 5_000);
-      } catch {
-        if (!cancelled) timer = window.setTimeout(poll, 5_000);
-      }
-    };
-    void poll();
-    return () => {
-      cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
+      })
+      .catch(() => {
+        // 请求层已经提示错误。
+      });
+    return () => controller.abort();
   }, [pollKey]);
 
   const refreshCacheStats = useCallback(
@@ -42,17 +29,5 @@ export function usePicCacheStats() {
     []
   );
 
-  const updateProviderJob = useCallback(
-    (provider: string, job: PicCacheJob) => {
-      setCacheStats((current) => {
-        const previous = current[provider];
-        if (!previous) return current;
-        return { ...current, [provider]: { ...previous, job } };
-      });
-      setPollKey((value) => value + 1);
-    },
-    []
-  );
-
-  return { cacheStats, refreshCacheStats, updateProviderJob };
+  return { cacheStats, refreshCacheStats };
 }

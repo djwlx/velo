@@ -64,6 +64,20 @@
       "when": 1797776413891,
       "tag": "0008_rename_upload_relative_path",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797900000000,
+      "tag": "0009_add_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798018274455,
+      "tag": "0010_tasks_batch_extra",
+      "breakpoints": true
     }
   ]
 }

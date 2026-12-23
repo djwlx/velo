@@ -1,0 +1,30 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.value {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--semi-color-text-0);
+}
+
+.running {
+  color: var(--semi-color-primary);
+}
+
+.done {
+  color: var(--semi-color-success);
+}
+
+.failed {
+  color: var(--semi-color-danger);
+}

@@ -16,7 +16,6 @@ import type { Pan115Env } from '../types.js';
 import { createCacheHandler, createClearHandler } from './cache.js';
 import { is115LocalProxyEnabled, redirectTo115 } from './download.js';
 
-const VIDEO_CACHE_LOCK_KEY = 'pan115-video-cache';
 const VIDEO_STREAM_PATH = '/api/115/random/video';
 const MAX_EXCLUDED_PICK_CODES = 500;
 const PICK_CODE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -248,14 +247,6 @@ export const getVideoStream: Handler<Pan115Env> = async (c) => {
   }
 };
 
-export const cacheVideoFileIdInDB = createCacheHandler(
-  'AVI',
-  VIDEO_CACHE_LOCK_KEY,
-  'videoCacheRunning',
-);
+export const cacheVideoFileIdInDB = createCacheHandler('AVI', 'videoCacheRunning');
 
-export const clearVideosHandler = createClearHandler(
-  'AVI',
-  VIDEO_CACHE_LOCK_KEY,
-  'videoCacheRunning',
-);
+export const clearVideosHandler = createClearHandler('AVI', 'videoCacheRunning');

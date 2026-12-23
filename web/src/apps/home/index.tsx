@@ -2,6 +2,7 @@ import {
   IconFolderOpen,
   IconGallery,
   IconImage,
+  IconListView,
   IconTerminal,
   IconVideo,
 } from '@douyinfe/semi-icons';
@@ -47,6 +48,13 @@ export function Home() {
           description="查看系统运行日志，按等级筛选"
           icon={<IconTerminal />}
           tone="green"
+        />
+        <AppCard
+          href="/tasks"
+          title="任务管理"
+          description="查看缓存、打标签与下载任务进度"
+          icon={<IconListView />}
+          tone="purple"
         />
       </div>
     </main>

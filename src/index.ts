@@ -1,6 +1,8 @@
 import { app } from './app.js';
 import { startAutoUpdateScheduler } from './modules/integration/services/auto-update.js';
+import { initializeTaskSystem } from './server/task-system.js';
 
+initializeTaskSystem();
 startAutoUpdateScheduler();
 
 const server = Bun.serve({

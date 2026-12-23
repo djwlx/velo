@@ -35,14 +35,21 @@ export function SelectionActions({
   const allFolders = selectedItems.every(
     (item) => item.isDir && item.cid && /^\d+$/.test(item.cid)
   );
-  const cids = allFolders ? selectedItems.map((item) => item.cid ?? '') : [];
+  const directories = allFolders
+    ? selectedItems.map((item) => ({
+        cid: item.cid ?? '',
+        name: item.name,
+      }))
+    : [];
 
   const runCache = async (target: CacheTarget) => {
-    if (!cids.length) return;
+    if (!directories.length) return;
 
     setCacheStatus((current) => ({ ...current, [target]: 'loading' }));
     try {
-      await (target === 'pics' ? cachePics(cids) : cacheVideos(cids));
+      await (target === 'pics'
+        ? cachePics(directories)
+        : cacheVideos(directories));
       setCacheStatus((current) => ({ ...current, [target]: 'done' }));
     } catch {
       setCacheStatus((current) => ({ ...current, [target]: 'error' }));
@@ -87,7 +94,8 @@ export function SelectionActions({
     return {
       value: target,
       icon: cacheIcon(target, Icon),
-      disabled: cids.length === 0 || status === 'loading' || status === 'done',
+      disabled:
+        directories.length === 0 || status === 'loading' || status === 'done',
     };
   };
 

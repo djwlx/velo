@@ -1,6 +1,5 @@
 import {
   Button,
-  Progress,
   Space,
   Switch,
   Table,
@@ -153,48 +152,6 @@ export function ProviderTable({
       width: 200,
       render: (_value, item) =>
         formatRanges(cacheStats[item.provider]?.ranges ?? []),
-    },
-    {
-      key: 'cacheProgress',
-      title: '缓存进度',
-      width: 180,
-      render: (_value, item) => {
-        const job = cacheStats[item.provider]?.job;
-        if (!job) return '-';
-        if (job.state === 'running') {
-          const percent =
-            job.totalDays > 0
-              ? Math.min(
-                  100,
-                  Math.round((job.processedDays / job.totalDays) * 100)
-                )
-              : 0;
-          return (
-            <Stack spacing={4}>
-              <Typography.Text size="small">
-                缓存中 {job.processedDays}/{job.totalDays} 天
-              </Typography.Text>
-              <Progress
-                percent={percent}
-                showInfo={false}
-                size="small"
-                aria-label="缓存进度"
-              />
-              <Typography.Text type="tertiary" size="small">
-                {job.currentDate ?? ''}
-              </Typography.Text>
-            </Stack>
-          );
-        }
-        if (job.state === 'done') {
-          return (
-            <Tag color="green">
-              已完成 {job.processedDays}/{job.totalDays} 天
-            </Tag>
-          );
-        }
-        return <Tag color="red">缓存失败</Tag>;
-      },
     },
     {
       key: 'actions',

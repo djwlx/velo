@@ -11,6 +11,10 @@ export type TraverseOptions = {
 
 const PAGE_SIZE = 50;
 
+export function getPan115FileClassLabel(fileClass: string): string {
+  return fileClass === 'AVI' ? '视频' : '图片';
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

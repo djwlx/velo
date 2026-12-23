@@ -9,6 +9,7 @@ import RandomVideo from './apps/random-video';
 import RandomPic from './apps/random-pic';
 import ExternalGalleryPage from './apps/external-gallery';
 import SystemLogsPage from './apps/system-logs';
+import TasksPage from './apps/tasks';
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
         <Route path="/random-pic" component={RandomPic} />
         <Route path="/external-gallery" component={ExternalGalleryPage} />
         <Route path="/system-logs" component={SystemLogsPage} />
+        <Route path="/tasks" component={TasksPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

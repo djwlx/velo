@@ -1,15 +1,13 @@
-import { randomUUID } from 'node:crypto';
-
 import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
-import { isRunning, runExclusive } from '../../../libs/async-lock.js';
 import { rootLogger } from '../../../libs/logger.js';
 import { createAiChatCompletion } from '../../ai/provider.js';
 import type { AiChatContentPart, AiProviderConfig } from '../../ai/provider.js';
 import { getAiProviderConfig } from '../../ai/service.js';
 import { findPicProvider } from '../providers/index.js';
 import {
+  getExternalFileById,
   listExternalFileRowsByDateRange,
   listExternalFileRowsBySeries,
   updateExternalFileAiTagsById,
@@ -21,6 +19,13 @@ import { isValidDateString } from '../utils/cache-dates.js';
 import { shuffled } from '../utils/providers.js';
 import { ensureExternalFileLocal } from './external-file.js';
 import { readLocalImage } from './local-files.js';
+import {
+  createTaskBatch,
+  hasActiveTask,
+  summarizeTaskBatch,
+} from '../../task/service.js';
+import { isTerminalTaskStatus, TASK_TYPE } from '../../task/types.js';
+import type { PicTagFolderExtra, TaskDto } from '../../task/types.js';
 
 export type PicTagJob = {
   id: string;
@@ -48,6 +53,27 @@ export type StartPicTaggingResult =
       message: MessageKey;
     };
 
+export type TaggingSeriesInput = {
+  provider: string;
+  seriesId: string;
+  rowId?: number;
+  title?: string;
+};
+
+export type TaggingCollection = {
+  provider: string;
+  seriesId: string;
+  rowId?: number;
+  title: string;
+};
+
+export type TaggingCollectionQuery = {
+  provider: string;
+  startDate: string;
+  endDate: string;
+  folders?: Array<{ provider: string; seriesId: string }>;
+};
+
 type PreparedSeries = {
   source: string;
   seriesId: string;
@@ -59,7 +85,7 @@ const TAG_SAMPLE_IMAGES = 4;
 const TAG_MAX_COUNT = 8;
 const TAG_AI_TIMEOUT_MS = 90_000;
 const TAG_AI_MAX_TOKENS = 2048;
-const TAG_JOB_LOCK_KEY = 'integration-pic-tag';
+const TAG_TASK_TYPES = [TASK_TYPE.picTagFolder] as const;
 
 const TAG_SYSTEM_PROMPT = `你是一个成人向图片合集的标签整理助手。你会看到同一合集中随机抽取的若干张图片，请根据这些图片为整个合集生成标签。
 
@@ -76,17 +102,35 @@ const TAG_SYSTEM_PROMPT = `你是一个成人向图片合集的标签整理助�
 
 参考词表：${listTagNames().join('、')}`;
 
-const tagJobs = new Map<string, PicTagJob>();
-const tagJobsById = new Map<string, PicTagJob>();
+function mapTagJob(batchId: string, tasks: TaskDto[], fallbackProvider = ''): PicTagJob {
+  const firstExtra = tasks[0]?.extra as Partial<PicTagFolderExtra> | undefined;
+  const running = tasks.find((task) => task.status === 'running');
+  const runningTitle = running?.extra.title;
+  const currentFolder = running
+    ? typeof runningTitle === 'string'
+      ? runningTitle
+      : running.title
+    : null;
+  const summary = summarizeTaskBatch(tasks);
 
-export function getTagJob(providerKey: string): PicTagJob | null {
-  const job = tagJobs.get(providerKey);
-  return job ? { ...job } : null;
-}
-
-export function getTagJobById(jobId: string): PicTagJob | null {
-  const job = tagJobsById.get(jobId);
-  return job ? { ...job } : null;
+  return {
+    id: batchId,
+    provider: fallbackProvider || firstExtra?.provider || 'multiple',
+    state: summary.state,
+    startDate: firstExtra?.startDate ?? '',
+    endDate: firstExtra?.endDate ?? '',
+    totalFolders: tasks.length,
+    processedFolders: tasks.filter((task) => isTerminalTaskStatus(task.status)).length,
+    taggedFolders: tasks.filter((task) => task.status === 'done').length,
+    failedFolders: tasks.filter((task) => task.status === 'failed').length,
+    currentFolder,
+    currentStep:
+      running?.progress.message ||
+      (tasks.some((task) => task.status === 'pending') ? '准备中' : null),
+    startedAt: summary.startedAt,
+    ...(summary.finishedAt !== null ? { finishedAt: summary.finishedAt } : {}),
+    ...(summary.error ? { error: summary.error } : {}),
+  };
 }
 
 function buildPreparedSeries(
@@ -125,6 +169,57 @@ function buildPreparedSeries(
       rows: seriesRows,
     };
   });
+}
+
+export function collectTaggingCollections(query: TaggingCollectionQuery): TaggingCollection[] {
+  if (query.folders?.length) {
+    const collections: TaggingCollection[] = [];
+    for (const folder of query.folders) {
+      const provider = findPicProvider(folder.provider);
+      if (!provider) continue;
+      const rows = listExternalFileRowsBySeries(provider.key, folder.seriesId);
+      if (!rows.length) continue;
+      const title = rows.find((row) => row.title.trim())?.title.trim() || folder.seriesId;
+      collections.push({ provider: provider.key, seriesId: folder.seriesId, title });
+    }
+    return collections;
+  }
+
+  return buildPreparedSeries(query.provider, query.startDate, query.endDate).map((series) => {
+    const firstRow = series.rows[0];
+    return {
+      provider: series.source,
+      seriesId: series.seriesId,
+      ...(series.seriesId || !firstRow ? {} : { rowId: firstRow.id }),
+      title: series.title,
+    };
+  });
+}
+
+function resolveTaggingSeries(input: TaggingSeriesInput): PreparedSeries {
+  let rows: CachedPicRow[] = [];
+  if (input.seriesId) {
+    rows = listExternalFileRowsBySeries(input.provider, input.seriesId);
+  } else if (
+    typeof input.rowId === 'number' &&
+    Number.isSafeInteger(input.rowId) &&
+    input.rowId > 0
+  ) {
+    const row = getExternalFileById(input.rowId);
+    if (row && row.source === input.provider) rows = [row];
+  }
+  if (!rows.length) throw new Error('合集不存在或已被删除');
+  const title =
+    input.title?.trim() ||
+    rows.find((row) => row.title.trim())?.title.trim() ||
+    input.seriesId ||
+    `#${rows[0]?.id ?? ''}`;
+  return {
+    source: input.provider,
+    seriesId: input.seriesId,
+    title,
+    rows,
+  };
 }
 
 function parseAiTags(text: string): string[] | null {
@@ -220,85 +315,50 @@ async function tagSeriesWithAi(
   return null;
 }
 
-async function runTaggingJob(
-  seriesList: PreparedSeries[],
-  job: PicTagJob,
-  aiConfig: AiProviderConfig,
-): Promise<void> {
-  for (const series of seriesList) {
-    job.currentFolder = series.title;
+async function tagPreparedSeries(
+  series: PreparedSeries,
+  onStep?: (step: string) => void,
+): Promise<string[]> {
+  const aiConfig = getAiProviderConfig();
+  if (!aiConfig) throw new Error('请先配置 AI 提供商');
+
+  onStep?.('缓存图片到本地');
+  const localRows: CachedPicRow[] = [];
+  for (const row of series.rows) {
     try {
-      job.currentStep = '缓存图片到本地';
-      const localRows: CachedPicRow[] = [];
-      for (const row of series.rows) {
-        try {
-          localRows.push(await ensureExternalFileLocal(row));
-        } catch (error) {
-          rootLogger.warn(
-            { err: error, fileId: row.id, title: series.title },
-            'tagging cache image failed',
-          );
-        }
-      }
-      if (!localRows.length) throw new Error('没有可用的本地图片');
-
-      job.currentStep = 'AI 分析图片';
-      const tags = await tagSeriesWithAi(series.title, localRows, aiConfig);
-      if (!tags) throw new Error('AI 未返回有效标签');
-
-      job.currentStep = '更新合集标签';
-      const updated = series.seriesId
-        ? updateExternalFileAiTagsBySeries(series.source, series.seriesId, tags)
-        : updateExternalFileAiTagsById(series.rows[0]?.id ?? 0, tags);
-      if (!updated) throw new Error('没有更新到合集记录');
-      job.taggedFolders += 1;
-      rootLogger.info(
-        { provider: series.source, seriesId: series.seriesId, tags },
-        'tagging series done',
-      );
+      localRows.push(await ensureExternalFileLocal(row));
     } catch (error) {
-      job.failedFolders += 1;
       rootLogger.warn(
-        { err: error, provider: series.source, seriesId: series.seriesId, title: series.title },
-        'tagging series failed',
+        { err: error, fileId: row.id, title: series.title },
+        'tagging cache image failed',
       );
-    } finally {
-      job.processedFolders += 1;
     }
   }
+  if (!localRows.length) throw new Error('没有可用的本地图片');
+
+  onStep?.('AI 分析图片');
+  const tags = await tagSeriesWithAi(series.title, localRows, aiConfig);
+  if (!tags) throw new Error('AI 未返回有效标签');
+
+  onStep?.('更新合集标签');
+  const updated = series.seriesId
+    ? updateExternalFileAiTagsBySeries(series.source, series.seriesId, tags)
+    : updateExternalFileAiTagsById(series.rows[0]?.id ?? 0, tags);
+  if (!updated) throw new Error('没有更新到合集记录');
+
+  rootLogger.info(
+    { provider: series.source, seriesId: series.seriesId, tags },
+    'tagging series done',
+  );
+  return tags;
 }
 
-function launchTaggingJob(
-  job: PicTagJob,
-  seriesList: PreparedSeries[],
-  aiConfig: AiProviderConfig,
-): void {
-  tagJobsById.set(job.id, job);
-  void runExclusive(async () => {
-    try {
-      await runTaggingJob(seriesList, job, aiConfig);
-      job.state = 'done';
-      job.currentFolder = null;
-      job.currentStep = null;
-      job.finishedAt = Date.now();
-      rootLogger.info(
-        {
-          provider: job.provider,
-          totalFolders: job.totalFolders,
-          taggedFolders: job.taggedFolders,
-          failedFolders: job.failedFolders,
-        },
-        'pic tagging job done',
-      );
-    } catch (error) {
-      job.state = 'failed';
-      job.error = error instanceof Error ? error.message : String(error);
-      job.currentFolder = null;
-      job.currentStep = null;
-      job.finishedAt = Date.now();
-      rootLogger.error({ err: error, provider: job.provider }, 'pic tagging job failed');
-    }
-  }, TAG_JOB_LOCK_KEY);
+export async function tagSeriesFolder(
+  input: TaggingSeriesInput,
+  onStep?: (step: string) => void,
+): Promise<string[]> {
+  const series = resolveTaggingSeries(input);
+  return tagPreparedSeries(series, onStep);
 }
 
 export function startPicTagging(input: {
@@ -343,16 +403,7 @@ export function startPicTagging(input: {
       message: 'aiConfigMissing',
     };
   }
-  const seriesList = buildPreparedSeries(provider.key, startDate, endDate);
-  if (!seriesList.length) {
-    return {
-      ok: false,
-      status: 404,
-      code: ErrorCode.ResourceNotFound,
-      message: 'taggingFoldersNotFound',
-    };
-  }
-  if (isRunning(TAG_JOB_LOCK_KEY)) {
+  if (hasActiveTask(TAG_TASK_TYPES)) {
     return {
       ok: false,
       status: 409,
@@ -360,24 +411,36 @@ export function startPicTagging(input: {
       message: 'tagJobRunning',
     };
   }
-
-  const job: PicTagJob = {
-    id: randomUUID(),
+  const collections = collectTaggingCollections({
     provider: provider.key,
-    state: 'running',
     startDate,
     endDate,
-    totalFolders: seriesList.length,
-    processedFolders: 0,
-    taggedFolders: 0,
-    failedFolders: 0,
-    currentFolder: null,
-    currentStep: '准备中',
-    startedAt: Date.now(),
-  };
-  tagJobs.set(provider.key, job);
-  launchTaggingJob(job, seriesList, aiConfig);
-  return { ok: true, job: { ...job } };
+  });
+  if (!collections.length) {
+    return {
+      ok: false,
+      status: 404,
+      code: ErrorCode.ResourceNotFound,
+      message: 'taggingFoldersNotFound',
+    };
+  }
+
+  const batch = createTaskBatch({
+    scope: provider.key,
+    tasks: collections.map((collection) => ({
+      type: TASK_TYPE.picTagFolder,
+      title: `打标签：${collection.title}`,
+      extra: {
+        provider: collection.provider,
+        seriesId: collection.seriesId,
+        ...(collection.seriesId || !collection.rowId ? {} : { rowId: collection.rowId }),
+        title: collection.title,
+        startDate,
+        endDate,
+      },
+    })),
+  });
+  return { ok: true, job: mapTagJob(batch.batchId, batch.tasks, provider.key) };
 }
 
 export function startPicTaggingFolders(input: {
@@ -392,7 +455,7 @@ export function startPicTaggingFolders(input: {
       message: 'invalidRequest',
     };
   }
-  const unique = new Map<string, { providerKey: string; seriesId: string }>();
+  const unique = new Map<string, { provider: string; seriesId: string }>();
   for (const item of rawFolders) {
     if (!item || typeof item !== 'object') {
       return {
@@ -421,7 +484,7 @@ export function startPicTaggingFolders(input: {
       };
     }
     unique.set(`${provider.key}\u0000${seriesId}`, {
-      providerKey: provider.key,
+      provider: provider.key,
       seriesId,
     });
   }
@@ -442,29 +505,7 @@ export function startPicTaggingFolders(input: {
       message: 'aiConfigMissing',
     };
   }
-  const seriesList: PreparedSeries[] = [];
-  const providerKeys = new Set<string>();
-  for (const folder of unique.values()) {
-    const rows = listExternalFileRowsBySeries(folder.providerKey, folder.seriesId);
-    if (!rows.length) continue;
-    const title = rows.find((row) => row.title.trim())?.title.trim() || folder.seriesId;
-    seriesList.push({
-      source: folder.providerKey,
-      seriesId: folder.seriesId,
-      title,
-      rows,
-    });
-    providerKeys.add(folder.providerKey);
-  }
-  if (!seriesList.length) {
-    return {
-      ok: false,
-      status: 404,
-      code: ErrorCode.ResourceNotFound,
-      message: 'taggingFoldersNotFound',
-    };
-  }
-  if (isRunning(TAG_JOB_LOCK_KEY)) {
+  if (hasActiveTask(TAG_TASK_TYPES)) {
     return {
       ok: false,
       status: 409,
@@ -473,20 +514,38 @@ export function startPicTaggingFolders(input: {
     };
   }
 
-  const job: PicTagJob = {
-    id: randomUUID(),
-    provider: providerKeys.size === 1 ? ([...providerKeys][0] as string) : 'multiple',
-    state: 'running',
+  const folders = [...unique.values()];
+  const providerKeys = new Set(folders.map((folder) => folder.provider));
+  const providerKey = providerKeys.size === 1 ? ([...providerKeys][0] as string) : 'multiple';
+  const collections = collectTaggingCollections({
+    provider: providerKey,
     startDate: '',
     endDate: '',
-    totalFolders: seriesList.length,
-    processedFolders: 0,
-    taggedFolders: 0,
-    failedFolders: 0,
-    currentFolder: null,
-    currentStep: '准备中',
-    startedAt: Date.now(),
-  };
-  launchTaggingJob(job, seriesList, aiConfig);
-  return { ok: true, job: { ...job } };
+    folders,
+  });
+  if (!collections.length) {
+    return {
+      ok: false,
+      status: 404,
+      code: ErrorCode.ResourceNotFound,
+      message: 'taggingFoldersNotFound',
+    };
+  }
+
+  const batch = createTaskBatch({
+    scope: providerKey,
+    tasks: collections.map((collection) => ({
+      type: TASK_TYPE.picTagFolder,
+      title: `打标签：${collection.title}`,
+      extra: {
+        provider: collection.provider,
+        seriesId: collection.seriesId,
+        ...(collection.seriesId || !collection.rowId ? {} : { rowId: collection.rowId }),
+        title: collection.title,
+        startDate: '',
+        endDate: '',
+      },
+    })),
+  });
+  return { ok: true, job: mapTagJob(batch.batchId, batch.tasks, providerKey) };
 }

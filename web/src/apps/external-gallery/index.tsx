@@ -26,11 +26,9 @@ import type {
   ExternalGalleryImage,
 } from '@/services/integration';
 
-import { DownloadProgress } from './components/download-progress';
 import { FolderModal } from './components/folder-modal';
 import { GalleryTimeline } from './components/timeline';
 import { GalleryDateSection } from './components/date-section';
-import { TagProgress } from './components/tag-progress';
 import { useExternalGallery } from './hooks/useExternalGallery';
 import { useFolderTagging } from './hooks/useFolderTagging';
 import { useGalleryProviders } from './hooks/useGalleryProviders';
@@ -52,7 +50,6 @@ export function ExternalGalleryPage() {
   const [trashOpen, setTrashOpen] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const lastTagFinishedAtRef = useRef<number | null>(null);
 
   const {
     groups,
@@ -68,16 +65,8 @@ export function ExternalGalleryPage() {
     expandFolders,
   } = useExternalGallery(providerFilter);
   const providers = useGalleryProviders();
-  const {
-    job: downloadJob,
-    starting: startingDownload,
-    startDownload,
-  } = useLocalDownload();
-  const {
-    job: tagJob,
-    starting: startingTag,
-    startTagging,
-  } = useFolderTagging();
+  const { starting: startingDownload, startDownload } = useLocalDownload();
+  const { starting: startingTag, startTagging } = useFolderTagging();
   const providerOptions = [
     { label: '全部提供方', value: '' },
     ...providers.map((provider) => ({
@@ -196,16 +185,6 @@ export function ExternalGalleryPage() {
   };
 
   useEffect(() => {
-    if (!tagJob || tagJob.state === 'running') return;
-    const finishedAt = tagJob.finishedAt ?? null;
-    if (finishedAt === null || finishedAt === lastTagFinishedAtRef.current) {
-      return;
-    }
-    lastTagFinishedAtRef.current = finishedAt;
-    void refresh();
-  }, [refresh, tagJob]);
-
-  useEffect(() => {
     if (!hasMoreDates || loading || loadingMore) return;
     const target = loadMoreRef.current;
     if (!target || typeof IntersectionObserver === 'undefined') return;
@@ -261,9 +240,7 @@ export function ExternalGalleryPage() {
                 type="primary"
                 icon={<IconDownload />}
                 loading={startingDownload}
-                disabled={
-                  selectedCount === 0 || downloadJob?.state === 'running'
-                }
+                disabled={selectedCount === 0}
                 onClick={() => void handleDownloadSelected()}
               >
                 缓存到本地{selectedCount ? ` (${selectedCount})` : ''}
@@ -272,7 +249,7 @@ export function ExternalGalleryPage() {
                 theme="outline"
                 type="primary"
                 loading={startingTag}
-                disabled={selectedCount === 0 || tagJob?.state === 'running'}
+                disabled={selectedCount === 0}
                 onClick={() => void handleTagSelected()}
               >
                 打标签{selectedCount ? ` (${selectedCount})` : ''}
@@ -296,9 +273,6 @@ export function ExternalGalleryPage() {
           </Button>
         </Space>
       </header>
-
-      {downloadJob ? <DownloadProgress job={downloadJob} /> : null}
-      {tagJob ? <TagProgress job={tagJob} /> : null}
 
       {error ? (
         <div className={styles.errorState} role="alert">

@@ -138,38 +138,51 @@ export interface Pan115CacheStats {
 
 export const get115CacheStats = () => request<Pan115CacheStats>('/115/stats');
 
-const normalizeCacheCids = (cids: string[]): string[] => {
-  if (!Array.isArray(cids)) {
-    throw new TypeError('cids must be an array');
+export interface CacheDirectoryInput {
+  cid: string;
+  name: string;
+}
+
+const normalizeCacheDirectories = (
+  directories: CacheDirectoryInput[]
+): CacheDirectoryInput[] => {
+  if (!Array.isArray(directories)) {
+    throw new TypeError('directories must be an array');
   }
-  if (cids.some((cid) => typeof cid !== 'string')) {
-    throw new TypeError('cids must contain only strings');
+  if (directories.some((directory) => typeof directory?.cid !== 'string')) {
+    throw new TypeError('directories must contain cid strings');
   }
 
-  const normalizedCids = [...new Set(cids.map((cid) => cid.trim()))];
-  if (
-    normalizedCids.length === 0 ||
-    normalizedCids.length > 100 ||
-    normalizedCids.some((cid) => !/^\d{1,64}$/.test(cid))
-  ) {
-    throw new TypeError('cids must contain 1 to 100 numeric ids');
+  const normalized = new Map<string, string>();
+  for (const directory of directories) {
+    const cid = directory.cid.trim();
+    if (!/^\d{1,64}$/.test(cid)) {
+      throw new TypeError('directories must contain numeric ids');
+    }
+    const name = (directory.name ?? '').trim().slice(0, 255);
+    if (!normalized.has(cid) || (!normalized.get(cid) && name)) {
+      normalized.set(cid, name);
+    }
+  }
+  if (normalized.size === 0 || normalized.size > 100) {
+    throw new TypeError('directories must contain 1 to 100 items');
   }
 
-  return normalizedCids;
+  return [...normalized.entries()].map(([cid, name]) => ({ cid, name }));
 };
 
-const postCacheRequest = (path: string, cids: string[]) =>
+const postCacheRequest = (path: string, directories: CacheDirectoryInput[]) =>
   request<{ cids: string[]; started: boolean }>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cid: normalizeCacheCids(cids) }),
+    body: JSON.stringify({ directories: normalizeCacheDirectories(directories) }),
   });
 
-export const cachePics = (cids: string[]) =>
-  postCacheRequest('/115/cache/pic', cids);
+export const cachePics = (directories: CacheDirectoryInput[]) =>
+  postCacheRequest('/115/cache/pic', directories);
 
-export const cacheVideos = (cids: string[]) =>
-  postCacheRequest('/115/cache/video', cids);
+export const cacheVideos = (directories: CacheDirectoryInput[]) =>
+  postCacheRequest('/115/cache/video', directories);
 
 export const clearPics = () =>
   request<{ cleared: true }>('/115/cache/pic', { method: 'DELETE' });

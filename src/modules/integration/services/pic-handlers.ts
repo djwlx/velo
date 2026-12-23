@@ -4,7 +4,6 @@ import type { Handler } from 'hono';
 import { rootLogger } from '../../../libs/logger.js';
 import { readJsonRecord } from '../../../utils/request.js';
 import { fail, success } from '../../../utils/response.js';
-import { findPicProvider } from '../providers/index.js';
 import { getStringField, parsePositiveInt } from '../utils/request.js';
 import { getAutoUpdateStatus, runAutoUpdateNow, updateAutoUpdateConfig } from './auto-update.js';
 import { cleanupPicCache } from './cache-cleanup.js';
@@ -14,7 +13,7 @@ import { getGalleryFileById } from './gallery.js';
 import { handleRandomPicRequest } from './pic.js';
 import { getProviderAvailability, listPicProviders } from './providers.js';
 import { searchCachedPics } from './search.js';
-import { getTagJob, startPicTagging } from './tagging.js';
+import { startPicTagging } from './tagging.js';
 
 export const listProvidersHandler: Handler = async (c) => {
   c.header('Cache-Control', 'no-store');
@@ -122,15 +121,6 @@ export const startProviderCacheHandler: Handler = async (c) => {
     return c.json(fail(result.message, result.code), result.status);
   }
   return c.json(success(result.job));
-};
-
-export const getTagStatusHandler: Handler = (c) => {
-  c.header('Cache-Control', 'no-store');
-  const provider = findPicProvider(c.req.query('provider') ?? '');
-  if (!provider) {
-    return c.json(fail('invalidProvider', ErrorCode.ValidationFailed), 400);
-  }
-  return c.json(success(getTagJob(provider.key)));
 };
 
 export const startPicTaggingHandler: Handler = async (c) => {

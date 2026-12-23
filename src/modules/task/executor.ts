@@ -1,0 +1,192 @@
+import { rootLogger } from '../../libs/logger.js';
+import {
+  getTaskRow,
+  listRunnableTaskRows,
+  listRunningTaskRows,
+  updateTaskRow,
+} from './repository.js';
+import type { TaskUpdate } from './repository.js';
+import type { TaskRow } from './schema.js';
+import type { TaskHandler, TaskProgressPatch, TaskType } from './types.js';
+import { parseJsonObject } from './utils/index.js';
+
+const MAX_CONCURRENT_TASKS = 3;
+
+export class TaskExecutor {
+  private static instance: TaskExecutor | null = null;
+
+  static getInstance(): TaskExecutor {
+    TaskExecutor.instance ??= new TaskExecutor();
+    return TaskExecutor.instance;
+  }
+
+  private readonly handlers = new Map<TaskType, TaskHandler>();
+  private readonly runningTaskIds = new Set<string>();
+  private started = false;
+  private wakeScheduled = false;
+
+  private constructor() {}
+
+  register(type: TaskType, handler: TaskHandler): void {
+    if (this.handlers.has(type)) {
+      throw new Error(`Task handler already registered: ${type}`);
+    }
+    this.handlers.set(type, handler);
+  }
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.recoverInterruptedTasks();
+    this.wake();
+  }
+
+  wake(): void {
+    if (!this.started || this.wakeScheduled) return;
+    this.wakeScheduled = true;
+    setTimeout(() => {
+      this.wakeScheduled = false;
+      void this.tick();
+    }, 0);
+  }
+
+  private recoverInterruptedTasks(): void {
+    for (const row of listRunningTaskRows()) {
+      updateTaskRow(row.id, {
+        status: 'failed',
+        error: '服务重启，任务已中断',
+        finishedAt: new Date(),
+      });
+    }
+  }
+
+  private failTask(row: TaskRow, message: string): void {
+    updateTaskRow(row.id, {
+      status: 'failed',
+      error: message,
+      finishedAt: new Date(),
+      progressMessage: '',
+    });
+  }
+
+  private selectRunnableTask(): TaskRow | undefined {
+    while (true) {
+      const rows = listRunnableTaskRows();
+      let changed = false;
+
+      for (const row of rows) {
+        if (row.dependsOnId) {
+          const dependency = getTaskRow(row.dependsOnId);
+          if (
+            !dependency ||
+            dependency.status === 'failed' ||
+            dependency.status === 'cancelled'
+          ) {
+            this.failTask(row, '依赖任务失败或不存在');
+            changed = true;
+            break;
+          }
+          if (dependency.status !== 'done') continue;
+        }
+
+        if (!this.handlers.has(row.type as TaskType)) {
+          this.failTask(row, '未注册任务处理器');
+          changed = true;
+          break;
+        }
+
+        return row;
+      }
+
+      if (!changed) return undefined;
+    }
+  }
+
+  private updateProgress(taskId: string, patch: TaskProgressPatch): void {
+    const current = getTaskRow(taskId);
+    if (!current || current.status !== 'running') return;
+    const update: TaskUpdate = {};
+    if (patch.current !== undefined) {
+      update.progressCurrent = Math.max(0, Math.floor(patch.current));
+    }
+    if (patch.total !== undefined) {
+      update.progressTotal = Math.max(0, Math.floor(patch.total));
+    }
+    if (patch.message !== undefined) {
+      update.progressMessage = patch.message;
+    }
+    if (Object.keys(update).length) updateTaskRow(taskId, update);
+  }
+
+  private async executeTask(row: TaskRow, handler: TaskHandler): Promise<void> {
+    try {
+      const result = await handler({
+        task: {
+          id: row.id,
+          type: row.type as TaskType,
+          batchId: row.batchId,
+          scope: row.scope,
+          dependsOnId: row.dependsOnId,
+          extra: parseJsonObject(row.extra),
+        },
+        updateProgress: (patch) => this.updateProgress(row.id, patch),
+      });
+
+      const current = getTaskRow(row.id);
+      if (!current || current.status !== 'running') return;
+      updateTaskRow(row.id, {
+        status: 'done',
+        finishedAt: new Date(),
+        ...(result ? { result: JSON.stringify(result) } : {}),
+        progressMessage: '',
+        ...(current.progressTotal > 0 ? { progressCurrent: current.progressTotal } : {}),
+      });
+      rootLogger.info(
+        { taskId: row.id, type: row.type, title: row.title },
+        'background task done',
+      );
+    } catch (error) {
+      const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
+      updateTaskRow(row.id, {
+        status: 'failed',
+        error: message,
+        finishedAt: new Date(),
+        progressMessage: '',
+      });
+      rootLogger.error(
+        { err: error, taskId: row.id, type: row.type, title: row.title },
+        'background task failed',
+      );
+    } finally {
+      this.runningTaskIds.delete(row.id);
+      this.wake();
+    }
+  }
+
+  private launchTask(row: TaskRow): void {
+    const handler = this.handlers.get(row.type as TaskType);
+    if (!handler) return;
+
+    this.runningTaskIds.add(row.id);
+    updateTaskRow(row.id, {
+      status: 'running',
+      startedAt: new Date(),
+      finishedAt: null,
+      error: '',
+      progressMessage: '',
+    });
+    const runningRow = getTaskRow(row.id) ?? row;
+    void this.executeTask(runningRow, handler);
+  }
+
+  private async tick(): Promise<void> {
+    if (!this.started) return;
+    while (this.runningTaskIds.size < MAX_CONCURRENT_TASKS) {
+      const row = this.selectRunnableTask();
+      if (!row) break;
+      this.launchTask(row);
+    }
+  }
+}
+
+export const taskExecutor = TaskExecutor.getInstance();

@@ -5,12 +5,10 @@ import type {
   PicCacheCleanupResult,
   PicAutoUpdateRunResult,
   PicAutoUpdateStatus,
-  PicCacheJob,
   PicCachePreset,
   PicProviderCacheStats,
   PicProviderStatus,
   PicProviderSummary,
-  PicTagJob,
 } from './types';
 
 export const getPicProviderList = () =>
@@ -37,7 +35,7 @@ export const startPicProviderCache = (payload: {
   startDate?: string;
   endDate?: string;
 }) =>
-  request<PicCacheJob>('/integration/pic/cache', {
+  request<unknown>('/integration/pic/cache', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -84,17 +82,8 @@ export const startPicTagging = (payload: {
   startDate: string;
   endDate: string;
 }) =>
-  request<PicTagJob>('/integration/pic/tag', {
+  request<unknown>('/integration/pic/tag', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-
-export const getPicTaggingStatus = (
-  provider: string,
-  options: { signal?: AbortSignal } = {}
-) =>
-  request<PicTagJob | null>(
-    `/integration/pic/tag/status?provider=${encodeURIComponent(provider)}`,
-    { toast: false, signal: options.signal }
-  );

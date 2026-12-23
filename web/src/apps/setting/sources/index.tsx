@@ -52,8 +52,7 @@ function AdminSourcesPage() {
     refreshProviders,
     toggleProvider,
   } = usePicProviders();
-  const { cacheStats, refreshCacheStats, updateProviderJob } =
-    usePicCacheStats();
+  const { cacheStats, refreshCacheStats } = usePicCacheStats();
   const {
     status: autoUpdateStatus,
     updateConfig: updateAutoUpdateConfig,
@@ -276,8 +275,10 @@ function AdminSourcesPage() {
           key={`${cacheTarget.provider}-${cacheDialogKey}`}
           provider={cacheTarget}
           stats={cacheStats[cacheTarget.provider]}
-          onClose={() => setCacheTarget(null)}
-          onStarted={updateProviderJob}
+          onClose={() => {
+            setCacheTarget(null);
+            refreshCacheStats();
+          }}
         />
       ) : null}
 

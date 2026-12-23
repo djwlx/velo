@@ -6,8 +6,6 @@ import type {
   ExternalGalleryFolderDetail,
   ExternalGalleryFoldersPage,
   ExternalGalleryTrashResult,
-  ExternalLocalDownloadJob,
-  PicTagJob,
 } from './types';
 
 export const getExternalGallery = (
@@ -88,22 +86,11 @@ export const getExternalGalleryImageUrl = (fileId: number): string => {
 export const startExternalGalleryDownload = (
   folders: Array<{ provider: string; seriesId: string }>
 ) =>
-  request<ExternalLocalDownloadJob>('/integration/gallery/download', {
+  request<unknown>('/integration/gallery/download', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ folders }),
   });
-
-export const getExternalGalleryDownloadStatus = (
-  options: { signal?: AbortSignal } = {}
-) =>
-  request<ExternalLocalDownloadJob | null>(
-    '/integration/gallery/download/status',
-    {
-      toast: false,
-      signal: options.signal,
-    }
-  );
 
 export const trashExternalGalleryFolders = (
   folders: Array<{ provider: string; seriesId: string }>
@@ -117,17 +104,8 @@ export const trashExternalGalleryFolders = (
 export const startExternalGalleryTagging = (
   folders: Array<{ provider: string; seriesId: string }>
 ) =>
-  request<PicTagJob>('/integration/gallery/tag', {
+  request<unknown>('/integration/gallery/tag', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ folders }),
   });
-
-export const getExternalGalleryTaggingStatus = (
-  id: string,
-  options: { signal?: AbortSignal } = {}
-) =>
-  request<PicTagJob | null>(
-    `/integration/gallery/tag/status?id=${encodeURIComponent(id)}`,
-    { toast: false, signal: options.signal }
-  );

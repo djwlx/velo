@@ -6,7 +6,7 @@ import { fail, success } from '../../../utils/response.js';
 import { findPicProvider } from '../providers/index.js';
 import { isValidDateString } from '../utils/cache-dates.js';
 import { parsePositiveInt } from '../utils/request.js';
-import { getLocalDownloadJob, startLocalDownload } from './download.js';
+import { startLocalDownload } from './download.js';
 import {
   getGalleryFolder,
   listGalleryDates,
@@ -14,7 +14,7 @@ import {
   listGalleryImagesByDate,
   trashGalleryFolders,
 } from './gallery.js';
-import { getTagJobById, startPicTaggingFolders } from './tagging.js';
+import { startPicTaggingFolders } from './tagging.js';
 
 function parseGalleryProvider(
   raw: string | undefined,
@@ -125,15 +125,6 @@ export const getGalleryFolderHandler: Handler = (c) => {
   return c.json(success(result));
 };
 
-export const getGalleryTagStatusHandler: Handler = (c) => {
-  c.header('Cache-Control', 'no-store');
-  const id = c.req.query('id')?.trim() ?? '';
-  if (!id) {
-    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
-  return c.json(success(getTagJobById(id)));
-};
-
 export const startGalleryTaggingHandler: Handler = async (c) => {
   c.header('Cache-Control', 'no-store');
   const record = await readJsonRecord(c.req);
@@ -150,11 +141,6 @@ export const startGalleryTaggingHandler: Handler = async (c) => {
     return c.json(fail(result.message, result.code), result.status);
   }
   return c.json(success(result.job));
-};
-
-export const getGalleryDownloadStatusHandler: Handler = (c) => {
-  c.header('Cache-Control', 'no-store');
-  return c.json(success(getLocalDownloadJob()));
 };
 
 export const startGalleryDownloadHandler: Handler = async (c) => {

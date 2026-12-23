@@ -20,22 +20,6 @@ export interface PicCacheRange {
   endDate: string;
 }
 
-export type PicCacheJobState = 'running' | 'done' | 'failed';
-
-export interface PicCacheJob {
-  provider: string;
-  state: PicCacheJobState;
-  startDate: string;
-  endDate: string;
-  currentDate: string | null;
-  processedDays: number;
-  totalDays: number;
-  cachedItems: number;
-  startedAt: number;
-  finishedAt?: number;
-  error?: string;
-}
-
 export type PicCachePreset = 'custom' | 'previousWeek' | 'previousThreeMonths';
 
 export interface PicProviderCacheStats {
@@ -46,7 +30,6 @@ export interface PicProviderCacheStats {
   ranges: PicCacheRange[];
   cachedFrom: string | null;
   cachedTo: string | null;
-  job: PicCacheJob | null;
 }
 
 export interface ExternalGalleryImage {
@@ -111,39 +94,6 @@ export interface ExternalGalleryFoldersPage {
 export interface ExternalGalleryFolderDetail {
   folder: ExternalGalleryFolder;
   images: ExternalGalleryImage[];
-}
-
-export interface PicTagJob {
-  id: string;
-  provider: string;
-  state: 'running' | 'done' | 'failed';
-  startDate: string;
-  endDate: string;
-  totalFolders: number;
-  processedFolders: number;
-  taggedFolders: number;
-  failedFolders: number;
-  currentFolder: string | null;
-  currentStep: string | null;
-  startedAt: number;
-  finishedAt?: number;
-  error?: string;
-}
-
-export interface ExternalLocalDownloadJob {
-  state: 'running' | 'done' | 'failed';
-  totalFolders: number;
-  processedFolders: number;
-  totalFiles: number;
-  processedFiles: number;
-  downloadedFiles: number;
-  skippedFiles: number;
-  failedFiles: number;
-  currentFolder: string | null;
-  currentFile: string | null;
-  startedAt: number;
-  finishedAt?: number;
-  error?: string;
 }
 
 export type PicCacheCleanupMode = 'all' | 'keepRecentDays';
