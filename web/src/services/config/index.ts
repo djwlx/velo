@@ -27,7 +27,9 @@ export type ConfigValueKey =
   | 'astrbotRecipient'
   | 'aiBaseUrl'
   | 'aiApiKey'
-  | 'aiModel';
+  | 'aiModel'
+  | 'cloudflareImageBaseUrl'
+  | 'cloudflareImageApiToken';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

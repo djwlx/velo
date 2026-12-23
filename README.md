@@ -197,4 +197,14 @@ recorded in `autoUpdateMessageSentImages` (latest 35 IDs retained) so later dail
 duplicates. Download, upload,
 send, and auto-update failures also send failure messages to the recipient when possible.
 
+CloudFlare ImgBed is exposed as a standalone SDK in `src/libs/cloudflare-image`
+(`CloudflareImageClient`, `HttpClient`, and per-domain API classes such as `UploadAPI`,
+`FilesAPI`, `DeleteAPI`, `MoveAPI`, `ListAPI`, `RandomAPI`, `TokensAPI`, `ChannelsAPI`,
+and `WebDavAPI`). It covers upload (normal, chunked, and HuggingFace direct upload), file
+reading, delete, move, list, random image, API Token management, channel list, and WebDAV
+operations. The Velo provider integration lives in `src/modules/cloudflare-image`. It can be
+configured under Settings → 提供商 → Cloudflare Image with `cloudflareImageBaseUrl` and the
+encrypted `cloudflareImageApiToken`; `GET /api/cloudflare-image/status` reports connection
+status, and `POST /api/cloudflare-image/test` tests a site address and API Token without saving.
+
 Mail is sent with `nodemailer`; mail configuration can be read via `getMailConfig()` in `src/modules/mail/config.ts`.

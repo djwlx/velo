@@ -30,6 +30,7 @@ export const zhCN = {
   invalidMailConfig: '邮箱配置格式无效',
   invalidAstrbotConfig: 'AstrBot 配置格式无效',
   invalidAiConfig: 'AI 配置格式无效',
+  invalidCloudflareImageConfig: 'Cloudflare Image 配置格式无效',
   aiConfigMissing: '请先配置 AI 提供商',
   tagDateRangeInvalid: '打标签日期范围无效',
   tagJobRunning: '打标签任务正在运行',

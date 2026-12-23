@@ -22,6 +22,8 @@ export enum ConfigKey {
   aiBaseUrl = 'aiBaseUrl',
   aiApiKey = 'aiApiKey',
   aiModel = 'aiModel',
+  cloudflareImageBaseUrl = 'cloudflareImageBaseUrl',
+  cloudflareImageApiToken = 'cloudflareImageApiToken',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([
@@ -29,4 +31,5 @@ export const sensitiveConfigKeys = new Set<ConfigKey>([
   ConfigKey.mailPassword,
   ConfigKey.astrbotApiKey,
   ConfigKey.aiApiKey,
+  ConfigKey.cloudflareImageApiToken,
 ]);

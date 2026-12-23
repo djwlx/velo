@@ -4,11 +4,13 @@ import { Card, CardGroup } from '@douyinfe/semi-ui';
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { getAiStatus } from '@/services/ai';
 import { getAstrBotStatus } from '@/services/astrbot';
+import { getCloudflareImageStatus } from '@/services/cloudflare-image';
 import { get115AccountStatus } from '@/services/pan115';
 import { ProviderItem } from './components/provider-item';
 import { ConfigModal115 } from './components/115-config-modal';
 import { AiConfigModal } from './components/ai-config-modal';
 import { AstrBotConfigModal } from './components/astrbot-config-modal';
+import { CloudflareImageConfigModal } from './components/cloudflare-image-config-modal';
 import { EmailConfigModal } from './components/email-config-modal';
 import { loadMailConfig } from './mail-config';
 
@@ -23,6 +25,12 @@ function Providers() {
     refetch: refetchAstrBot,
   } = useRequestQuery(getAstrBotStatus);
   const {
+    data: cloudflareImageData,
+    loading: cloudflareImageLoading,
+    error: cloudflareImageError,
+    refetch: refetchCloudflareImage,
+  } = useRequestQuery(getCloudflareImageStatus);
+  const {
     data: aiData,
     loading: aiLoading,
     error: aiError,
@@ -31,6 +39,8 @@ function Providers() {
   const [configOpen, setConfigOpen] = useState(false);
   const [emailConfigOpen, setEmailConfigOpen] = useState(false);
   const [astrbotConfigOpen, setAstrbotConfigOpen] = useState(false);
+  const [cloudflareImageConfigOpen, setCloudflareImageConfigOpen] =
+    useState(false);
   const [aiConfigOpen, setAiConfigOpen] = useState(false);
   const astrbotStatus = astrbotData?.data;
   const astrbotInfo = astrbotError
@@ -42,6 +52,16 @@ function Providers() {
         : astrbotStatus.connected
           ? astrbotStatus.baseUrl
           : `${astrbotStatus.baseUrl}（连接失败）`;
+  const cloudflareImageStatus = cloudflareImageData?.data;
+  const cloudflareImageInfo = cloudflareImageError
+    ? '连接失败'
+    : cloudflareImageLoading || !cloudflareImageStatus
+      ? '检查中'
+      : !cloudflareImageStatus.configured
+        ? '未配置'
+        : cloudflareImageStatus.connected
+          ? cloudflareImageStatus.baseUrl
+          : `${cloudflareImageStatus.baseUrl}（连接失败）`;
   const aiStatus = aiData?.data;
   const aiInfo = aiError
     ? '连接失败'
@@ -71,6 +91,11 @@ function Providers() {
           onConfigClick={() => setAstrbotConfigOpen(true)}
         />
         <ProviderItem
+          name="Cloudflare Image"
+          info={cloudflareImageInfo}
+          onConfigClick={() => setCloudflareImageConfigOpen(true)}
+        />
+        <ProviderItem
           name="AI 管理"
           info={aiInfo}
           onConfigClick={() => setAiConfigOpen(true)}
@@ -90,6 +115,11 @@ function Providers() {
         open={astrbotConfigOpen}
         onOpenChange={setAstrbotConfigOpen}
         onSaved={() => void refetchAstrBot()}
+      />
+      <CloudflareImageConfigModal
+        open={cloudflareImageConfigOpen}
+        onOpenChange={setCloudflareImageConfigOpen}
+        onSaved={() => void refetchCloudflareImage()}
       />
       <AiConfigModal
         open={aiConfigOpen}

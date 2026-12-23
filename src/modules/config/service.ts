@@ -9,6 +9,7 @@ import { deleteConfig, getConfig, setConfig } from './repository.js';
 import { ConfigKey } from './types.js';
 import { validateAiConfigValue } from './utils/ai.js';
 import { validateAstrBotConfigValue } from './utils/astrbot.js';
+import { validateCloudflareImageConfigValue } from './utils/cloudflare-image.js';
 import { isConfigKey, isSensitive } from './utils/index.js';
 import { validateMailConfigValue } from './utils/mail.js';
 
@@ -81,7 +82,8 @@ export const setConfigHandler: Handler = async (c) => {
     const validationError =
       validateMailConfigValue(key, value) ??
       validateAstrBotConfigValue(key, value) ??
-      validateAiConfigValue(key, value);
+      validateAiConfigValue(key, value) ??
+      validateCloudflareImageConfigValue(key, value);
     if (validationError) {
       return c.json(fail(validationError, ErrorCode.ValidationFailed), 400);
     }
