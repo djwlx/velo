@@ -15,6 +15,7 @@ export function useGalleryAlbums(provider?: string, enabled = true) {
   const pageRef = useRef(1);
   const loadingMoreRef = useRef(false);
   const requestIdRef = useRef(0);
+  const loadedSignatureRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) {
@@ -24,6 +25,9 @@ export function useGalleryAlbums(provider?: string, enabled = true) {
       setLoadingMore(false);
       return;
     }
+
+    const requestSignature = `${provider ?? ''}:${reloadKey}`;
+    if (loadedSignatureRef.current === requestSignature) return;
 
     const controller = new AbortController();
     const requestId = ++requestIdRef.current;
@@ -45,6 +49,7 @@ export function useGalleryAlbums(provider?: string, enabled = true) {
         });
         if (controller.signal.aborted || requestId !== requestIdRef.current)
           return;
+        loadedSignatureRef.current = requestSignature;
         pageRef.current = result.data.page;
         setFolders(result.data.items);
         setTotal(result.data.total);

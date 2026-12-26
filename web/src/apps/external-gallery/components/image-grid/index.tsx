@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import { Dropdown, Image } from '@douyinfe/semi-ui';
-import { IconCopy, IconImage, IconLikeHeart } from '@douyinfe/semi-icons';
+import {
+  IconCopy,
+  IconImage,
+  IconLikeHeart,
+  IconLink,
+} from '@douyinfe/semi-icons';
 
 import { ResponsiveImagePreview } from '@/components/image-preview';
 import { useInView } from '@/hooks/useInView';
 import { toast } from '@/lib/toast';
 import { getExternalGalleryImageUrl } from '@/services/integration';
 import type { ExternalGalleryImage } from '@/services/integration';
-import { copyText } from '@/utils/clipboard';
+import { copyImage, copyText } from '@/utils/clipboard';
 
 import { getGalleryImageRemoteUrl } from '../../utils';
 import { useMasonryColumns } from './useMasonry';
@@ -222,6 +227,9 @@ export function GalleryImageGrid({
   const contextMenuCopyUrl = contextMenuImage
     ? getGalleryImageRemoteUrl(contextMenuImage)
     : undefined;
+  const contextMenuImageUrl = contextMenuImage
+    ? getExternalGalleryImageUrl(contextMenuImage.id)
+    : undefined;
   const anchorStyle = contextMenu
     ? ({
         '--menu-x': `${contextMenu.x}px`,
@@ -234,6 +242,14 @@ export function GalleryImageGrid({
     toast.add({
       type: copied ? 'success' : 'error',
       title: copied ? '链接已复制' : '复制链接失败',
+    });
+  };
+
+  const handleCopyImage = async (url: string) => {
+    const copied = await copyImage(url);
+    toast.add({
+      type: copied ? 'success' : 'error',
+      title: copied ? '图片已复制' : '复制图片失败',
     });
   };
 
@@ -292,9 +308,20 @@ export function GalleryImageGrid({
                   {contextMenuImage.favorite ? '取消喜欢' : '添加到我喜欢'}
                 </Dropdown.Item>
               ) : null}
-              {contextMenuCopyUrl ? (
+              {contextMenuImageUrl ? (
                 <Dropdown.Item
                   icon={<IconCopy />}
+                  onClick={() => {
+                    void handleCopyImage(contextMenuImageUrl);
+                    setContextMenu(null);
+                  }}
+                >
+                  复制图片
+                </Dropdown.Item>
+              ) : null}
+              {contextMenuCopyUrl ? (
+                <Dropdown.Item
+                  icon={<IconLink />}
                   onClick={() => {
                     void handleCopyLink(contextMenuCopyUrl);
                     setContextMenu(null);

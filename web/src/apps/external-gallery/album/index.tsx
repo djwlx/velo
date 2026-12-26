@@ -18,6 +18,7 @@ import {
 import type { ExternalGalleryImage } from '@/services/integration';
 
 import { GalleryImageGrid } from '../components/image-grid';
+import { notifyGalleryFavoriteChange, requestGalleryRefresh } from '../events';
 import { useAlbumImages } from '../hooks/useAlbumImages';
 import { useFolderTagging } from '../hooks/useFolderTagging';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
@@ -74,6 +75,7 @@ export function ExternalGalleryAlbumPage() {
         type: 'success',
         title: `已将 ${result.data.trashedFolders} 个合集放入废纸篓`,
       });
+      requestGalleryRefresh();
       setTrashOpen(false);
       navigate('/external-gallery');
     } catch {
@@ -93,6 +95,13 @@ export function ExternalGalleryAlbumPage() {
       if (result.data.cloudflareUrl) {
         updateFavorite(image.id, nextFavorite, result.data.cloudflareUrl);
       }
+      notifyGalleryFavoriteChange({
+        id: image.id,
+        favorite: nextFavorite,
+        ...(result.data.cloudflareUrl
+          ? { cloudflareUrl: result.data.cloudflareUrl }
+          : {}),
+      });
       toast.add({
         type: 'success',
         title: nextFavorite ? '已添加到我喜欢' : '已取消喜欢',

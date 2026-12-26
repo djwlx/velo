@@ -29,6 +29,7 @@ export function useGalleryImages({
   const seedRef = useRef<number | undefined>(undefined);
   const loadingMoreRef = useRef(false);
   const requestIdRef = useRef(0);
+  const loadedSignatureRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!enabled) {
@@ -38,6 +39,9 @@ export function useGalleryImages({
       setLoadingMore(false);
       return;
     }
+
+    const requestSignature = `${source}:${provider ?? ''}:${reloadKey}`;
+    if (loadedSignatureRef.current === requestSignature) return;
 
     const controller = new AbortController();
     const requestId = ++requestIdRef.current;
@@ -67,6 +71,7 @@ export function useGalleryImages({
               });
         if (controller.signal.aborted || requestId !== requestIdRef.current)
           return;
+        loadedSignatureRef.current = requestSignature;
         if ('seed' in result.data && typeof result.data.seed === 'number') {
           seedRef.current = result.data.seed;
         }

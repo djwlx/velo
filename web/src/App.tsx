@@ -7,8 +7,7 @@ import { FileList115 } from './apps/115-files';
 import { SettingRoutes } from './apps/setting';
 import RandomVideo from './apps/random-video';
 import RandomPic from './apps/random-pic';
-import ExternalGalleryPage from './apps/external-gallery';
-import ExternalGalleryAlbumPage from './apps/external-gallery/album';
+import { ExternalGalleryRoutes } from './apps/external-gallery/routes';
 import SystemLogsPage from './apps/system-logs';
 import TasksPage from './apps/tasks';
 
@@ -25,11 +24,7 @@ function App() {
         <Route path="/setting/*?" component={SettingRoutes} />
         <Route path="/random-video" component={RandomVideo} />
         <Route path="/random-pic" component={RandomPic} />
-        <Route path="/external-gallery" component={ExternalGalleryPage} />
-        <Route
-          path="/external-gallery/album"
-          component={ExternalGalleryAlbumPage}
-        />
+        <Route path="/external-gallery/*?" component={ExternalGalleryRoutes} />
         <Route path="/system-logs" component={SystemLogsPage} />
         <Route path="/tasks" component={TasksPage} />
         <Route component={NotFound} />

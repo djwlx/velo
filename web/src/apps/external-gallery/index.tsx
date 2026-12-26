@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Ref } from 'react';
 import {
   IconCloudUploadStroked,
@@ -30,6 +30,12 @@ import { useGalleryImages } from './hooks/useGalleryImages';
 import { useGalleryProviders } from './hooks/useGalleryProviders';
 import { useInfiniteScroll } from './hooks/useInfiniteScroll';
 import { useLocalDownload } from './hooks/useLocalDownload';
+import {
+  consumeGalleryRefreshRequest,
+  GALLERY_FAVORITE_CHANGED_EVENT,
+  GALLERY_REFRESH_EVENT,
+} from './events';
+import type { GalleryFavoriteChange } from './events';
 import { folderKey, groupFoldersByDate, VIEW_OPTIONS } from './utils';
 import type { ViewMode } from './utils';
 import styles from './index.module.scss';
@@ -93,6 +99,54 @@ export function ExternalGalleryPage() {
   const activeItemCount = isImageFeed
     ? activeImagesFeed.images.length
     : albumsFeed.folders.length;
+
+  const refreshImages = imagesFeed.refresh;
+  const refreshFavorites = favoritesFeed.refresh;
+  const refreshAlbums = albumsFeed.refresh;
+  const updateImagesFavorite = imagesFeed.updateFavorite;
+  const updateFavoritesFavorite = favoritesFeed.updateFavorite;
+  const removeFavoriteImage = favoritesFeed.removeImage;
+
+  useEffect(() => {
+    const refreshAllFeeds = () => {
+      refreshImages();
+      refreshFavorites();
+      refreshAlbums();
+    };
+    const handleRefresh = () => {
+      if (!consumeGalleryRefreshRequest()) return;
+      refreshAllFeeds();
+    };
+    const handleFavoriteChanged = (event: Event) => {
+      const detail = (event as CustomEvent<GalleryFavoriteChange>).detail;
+      if (!detail) return;
+      updateImagesFavorite(detail.id, detail.favorite, detail.cloudflareUrl);
+      updateFavoritesFavorite(detail.id, detail.favorite, detail.cloudflareUrl);
+      if (!detail.favorite) removeFavoriteImage(detail.id);
+    };
+
+    window.addEventListener(GALLERY_REFRESH_EVENT, handleRefresh);
+    window.addEventListener(
+      GALLERY_FAVORITE_CHANGED_EVENT,
+      handleFavoriteChanged
+    );
+    if (consumeGalleryRefreshRequest()) refreshAllFeeds();
+
+    return () => {
+      window.removeEventListener(GALLERY_REFRESH_EVENT, handleRefresh);
+      window.removeEventListener(
+        GALLERY_FAVORITE_CHANGED_EVENT,
+        handleFavoriteChanged
+      );
+    };
+  }, [
+    refreshAlbums,
+    refreshFavorites,
+    refreshImages,
+    removeFavoriteImage,
+    updateFavoritesFavorite,
+    updateImagesFavorite,
+  ]);
 
   const imageSentinelRef = useInfiniteScroll<HTMLDivElement>({
     enabled: isImages && imagesFeed.hasMore && !imagesFeed.error,
