@@ -96,6 +96,7 @@ export type MangaLibrarySeries = {
   tags: string[];
   sources: MangaLibrarySource[];
   chapterCount: number;
+  localChapterCount: number;
   downloadedCount: number;
   failedCount: number;
   lastError: string;
@@ -115,6 +116,7 @@ export type MangaLibraryChapter = {
   localCoverPath?: string;
   downloadStatus: string;
   downloadError: string;
+  origin: 'managed' | 'local';
   fileSize?: number;
   downloadedAt?: number;
 };
@@ -536,3 +538,62 @@ export const getMangaLocalCoverUrl = (localSeriesId: string): string => {
   if (token) params.set('token', token);
   return `${API_BASE_URL}/manga/library/cover?${params.toString()}`;
 };
+
+export type MangaLibraryScanResult = {
+  roots: number;
+  seriesCount: number;
+  chapterCount: number;
+  addedChapters: number;
+  updatedChapters: number;
+  removedChapters: number;
+  errors: Array<{ path: string; message: string }>;
+};
+
+export const getMangaLibraryRoots = () =>
+  request<{ roots: string[] }>('/manga/library/roots', { toast: false });
+
+export const saveMangaLibraryRoots = (roots: string[]) =>
+  request<{ roots: string[] }>('/manga/library/roots', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ roots }),
+  });
+
+export const scanMangaLibrary = () =>
+  request<MangaLibraryScanResult>('/manga/library/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+export const linkMangaLibrarySeries = (input: {
+  localSeriesId: string;
+  provider: MangaProviderKey;
+  seriesId: string;
+}) =>
+  request<MangaLibrarySeriesDetail>('/manga/library/series/link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+
+export const scrapeMangaLibrarySeries = (input: {
+  localSeriesId: string;
+  provider?: MangaProviderKey;
+  seriesId?: string;
+}) =>
+  request<MangaLibrarySeriesDetail>('/manga/library/series/scrape', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+
+export const unlinkMangaLibrarySeries = (input: {
+  localSeriesId: string;
+  provider: MangaProviderKey;
+  seriesId: string;
+}) =>
+  request<{ deleted: number }>('/manga/library/series/association', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });

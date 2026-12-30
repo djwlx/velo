@@ -180,6 +180,17 @@ Admin endpoints under `/api/manga`:
 
 Each provider can enable `picacgLocalProxy`, `ehentaiLocalProxy`, or `jmcomicLocalProxy` (default enabled) to proxy returned cover and page images through `GET /api/manga/image`. Downloaded manga is stored per chapter in `velo_manga` and packed as Komga-compatible CBZ files directly inside `downloads/manga/YYYY/MM/DD/<series title>/<chapter index>-<chapter title>.cbz` (non-numeric chapter titles are preserved; numeric-only titles use `<index>.cbz`) with `series.json` and `cover.jpg`. Downloads run as background tasks (`manga.download.series`). E-Hentai uses `nw=1` thumbnails and supports ExHentai via Cookie; JMComic automatically refreshes available API domains and decrypts image segments during download.
 
+### Local manga library
+
+The local-only library scans configured absolute directories stored in config key `mangaLibraryRoots` (JSON array, max 50). Each root contains series directories with chapter CBZ/ZIP archives or image folders; `series.json` and `ComicInfo.xml` metadata is read during scanning, and generated covers are cached under `downloads/manga/.covers`. Scanning indexes files in place without renaming or deleting source files and removes stale index rows for missing files under available roots.
+
+- `GET /api/manga/library/roots`, `PUT /api/manga/library/roots`: list or replace root directories (`{ "roots": ["/absolute/path"] }`).
+- `POST /api/manga/library/scan`: scan configured roots and update `velo_manga` (`origin = 'local'`), returning scan counts and per-path errors.
+- `POST /api/manga/library/series/link`: link a local series to a provider series (`{ localSeriesId, provider, seriesId }`) and scrape metadata/cover back into DB, `series.json`, and chapter `ComicInfo.xml` files.
+- `POST /api/manga/library/series/scrape`: re-scrape metadata for an already linked series.
+- `DELETE /api/manga/library/series/association`: unlink a provider source; linked sources are stored in `velo_manga_source` and only linked series participate in update checks and automatic downloads.
+- Local chapter pages are served from both CBZ archives and image folders via the existing `/library/chapter/:id/pages` endpoints; updating metadata writes back to CBZ `ComicInfo.xml`, folder `ComicInfo.xml`, and `series.json`.
+
 ## Permissions
 
 Roles can grant `file:read` and `file:write`. The built-in `admin` role has

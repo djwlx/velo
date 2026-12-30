@@ -1,0 +1,85 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.searchBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  > :first-child {
+    inline-size: 160px;
+  }
+}
+
+.statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 160px;
+  color: var(--semi-color-text-2);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-block-size: 52vh;
+  overflow-y: auto;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+}
+
+.cover {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 78px;
+  overflow: hidden;
+  border-radius: var(--semi-border-radius-small);
+  background-color: var(--semi-color-fill-0);
+}
+
+.coverImage {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.coverFallback {
+  color: var(--semi-color-text-3);
+}
+
+.resultInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

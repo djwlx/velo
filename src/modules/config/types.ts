@@ -45,6 +45,7 @@ export enum ConfigKey {
   jmcomicDisplayName = 'jmcomicDisplayName',
   jmcomicAvatar = 'jmcomicAvatar',
   jmcomicLocalProxy = 'jmcomicLocalProxy',
+  mangaLibraryRoots = 'mangaLibraryRoots',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([

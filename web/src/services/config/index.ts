@@ -51,7 +51,8 @@ export type ConfigValueKey =
   | 'jmcomicUid'
   | 'jmcomicDisplayName'
   | 'jmcomicAvatar'
-  | 'jmcomicLocalProxy';
+  | 'jmcomicLocalProxy'
+  | 'mangaLibraryRoots';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

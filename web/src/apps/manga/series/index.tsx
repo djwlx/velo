@@ -4,6 +4,7 @@ import {
   IconDelete,
   IconDownload,
   IconEdit,
+  IconLink,
   IconLoading,
   IconSync,
 } from '@douyinfe/semi-icons';
@@ -27,7 +28,9 @@ import {
   deleteMangaLibrarySeries,
   getMangaLibrarySeries,
   reorderMangaLibraryChapters,
+  scrapeMangaLibrarySeries,
   startMangaLibraryUpdates,
+  unlinkMangaLibrarySeries,
   updateMangaLibraryChapter,
   updateMangaLibraryMetadata,
 } from '@/services/manga';
@@ -38,6 +41,7 @@ import type {
 } from '@/services/manga';
 
 import { LocalChapterList } from '../components/local-chapter-list';
+import { ScrapeModal } from '../components/scrape-modal';
 import { notifyMangaLibraryChanged } from '../events';
 import styles from './index.module.scss';
 
@@ -59,6 +63,9 @@ function LocalSeriesPageContent() {
   const [updateCheck, setUpdateCheck] =
     useState<MangaLibraryUpdateCheckResult | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [scrapeOpen, setScrapeOpen] = useState(false);
+  const [scrapingSource, setScrapingSource] = useState<string | null>(null);
+  const [unlinkingSource, setUnlinkingSource] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<
     | { type: 'series' }
     | { type: 'chapter'; chapter: MangaLibraryChapter }
@@ -109,6 +116,53 @@ function LocalSeriesPageContent() {
 
   const closeDeleteConfirm = () => {
     if (!deleting) setDeleteTarget(null);
+  };
+
+  const handleScrapeSource = async (
+    source: MangaLibrarySeriesDetail['series']['sources'][number]
+  ) => {
+    if (!localSeriesId || source.provider === 'local' || scrapingSource) return;
+    const key = `${source.provider}:${source.seriesId}`;
+    setScrapingSource(key);
+    try {
+      const response = await scrapeMangaLibrarySeries({
+        localSeriesId,
+        provider: source.provider,
+        seriesId: source.seriesId,
+      });
+      setDetail(response.data);
+      setUpdateCheck(null);
+      toast.add({ type: 'success', title: '已重新刮削并同步到本地文件' });
+      notifyMangaLibraryChanged();
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setScrapingSource(null);
+    }
+  };
+
+  const handleUnlinkSource = async (
+    source: MangaLibrarySeriesDetail['series']['sources'][number]
+  ) => {
+    if (!localSeriesId || source.provider === 'local' || unlinkingSource)
+      return;
+    const key = `${source.provider}:${source.seriesId}`;
+    setUnlinkingSource(key);
+    try {
+      await unlinkMangaLibrarySeries({
+        localSeriesId,
+        provider: source.provider,
+        seriesId: source.seriesId,
+      });
+      toast.add({ type: 'success', title: '已取消关联，不再自动检查更新' });
+      setUpdateCheck(null);
+      setReloadKey((value) => value + 1);
+      notifyMangaLibraryChanged();
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setUnlinkingSource(null);
+    }
   };
 
   const handleCheckUpdates = async () => {
@@ -316,13 +370,16 @@ function LocalSeriesPageContent() {
             {detail ? (
               <div className={styles.meta}>
                 <Tag color="blue">{detail.series.providerName}</Tag>
+                {detail.series.localChapterCount > 0 ? (
+                  <Tag color="green">
+                    本地文件 {detail.series.localChapterCount}/
+                    {detail.series.chapterCount}
+                  </Tag>
+                ) : null}
                 {detail.series.sources.length > 1 ? (
                   <Tag color="cyan">{detail.series.sources.length} 个来源</Tag>
                 ) : null}
-                <Tag>
-                  {detail.series.downloadedCount}/{detail.series.chapterCount}{' '}
-                  话已保存
-                </Tag>
+                <Tag>共 {detail.series.chapterCount} 话</Tag>
                 {detail.series.failedCount > 0 ? (
                   <Tag color="red">{detail.series.failedCount} 话失败</Tag>
                 ) : null}
@@ -333,6 +390,20 @@ function LocalSeriesPageContent() {
         {detail ? (
           <Space wrap>
             <Button
+              icon={<IconLink />}
+              disabled={
+                busy ||
+                editing ||
+                checking ||
+                updating ||
+                Boolean(scrapingSource) ||
+                Boolean(unlinkingSource)
+              }
+              onClick={() => setScrapeOpen(true)}
+            >
+              刮削 / 关联来源
+            </Button>
+            <Button
               icon={<IconEdit />}
               disabled={busy || editing || checking || updating}
               onClick={startEditing}
@@ -342,7 +413,12 @@ function LocalSeriesPageContent() {
             <Button
               icon={<IconSync />}
               loading={checking}
-              disabled={busy || editing || updating}
+              disabled={
+                busy ||
+                editing ||
+                updating ||
+                detail.series.sources.length === 0
+              }
               onClick={() => void handleCheckUpdates()}
             >
               检查更新
@@ -448,22 +524,73 @@ function LocalSeriesPageContent() {
                   ))}
                 </div>
               ) : null}
-              {detail.series.sources.length > 1 ? (
-                <div className={styles.sources}>
+              <div className={styles.sources}>
+                <Typography.Text type="tertiary" size="small">
+                  在线来源
+                </Typography.Text>
+                {detail.series.sources.length > 0 ? (
+                  detail.series.sources.map((source) => {
+                    const key = `${source.provider}:${source.seriesId}`;
+                    if (source.provider === 'local') {
+                      return (
+                        <Tag key={key} size="small" color="green">
+                          {source.providerName || '本地'}
+                        </Tag>
+                      );
+                    }
+                    return (
+                      <div key={key} className={styles.sourceItem}>
+                        <Tag size="small" color="blue">
+                          {source.providerName}
+                        </Tag>
+                        <Typography.Text
+                          type="tertiary"
+                          size="small"
+                          ellipsis={{ showTooltip: true }}
+                          className={styles.sourceTitle}
+                        >
+                          {source.title}
+                        </Typography.Text>
+                        <Button
+                          size="small"
+                          theme="borderless"
+                          loading={scrapingSource === key}
+                          disabled={
+                            Boolean(scrapingSource) ||
+                            Boolean(unlinkingSource) ||
+                            checking ||
+                            updating ||
+                            editing
+                          }
+                          onClick={() => void handleScrapeSource(source)}
+                        >
+                          重新刮削
+                        </Button>
+                        <Button
+                          size="small"
+                          theme="borderless"
+                          type="danger"
+                          loading={unlinkingSource === key}
+                          disabled={
+                            Boolean(scrapingSource) ||
+                            Boolean(unlinkingSource) ||
+                            checking ||
+                            updating ||
+                            editing
+                          }
+                          onClick={() => void handleUnlinkSource(source)}
+                        >
+                          取消关联
+                        </Button>
+                      </div>
+                    );
+                  })
+                ) : (
                   <Typography.Text type="tertiary" size="small">
-                    包含来源
+                    尚未关联在线来源，关联并刮削后才会检查更新与自动追更
                   </Typography.Text>
-                  {detail.series.sources.map((source) => (
-                    <Tag
-                      key={`${source.provider}:${source.seriesId}`}
-                      size="small"
-                      color="blue"
-                    >
-                      {source.providerName}
-                    </Tag>
-                  ))}
-                </div>
-              ) : null}
+                )}
+              </div>
             </section>
           )}
 
@@ -584,16 +711,32 @@ function LocalSeriesPageContent() {
       >
         {deleteTarget?.type === 'series' ? (
           <Typography.Paragraph>
-            确定删除《{detail?.series.title ?? ''}
-            》的本地记录和已下载文件吗？删除后不可恢复。
+            {detail && detail.series.localChapterCount > 0
+              ? `确定从本地库移除《${detail.series.title}》吗？只移除库中记录与来源关联，不会删除磁盘上的本地文件。`
+              : `确定删除《${detail?.series.title ?? ''}》的本地记录和已下载文件吗？删除后不可恢复。`}
           </Typography.Paragraph>
         ) : deleteTarget?.type === 'chapter' ? (
           <Typography.Paragraph>
-            确定删除“{deleteTarget.chapter.title}
-            ”的本地记录和文件吗？删除后不可恢复。
+            {deleteTarget.chapter.origin === 'local'
+              ? `确定从本地库移除“${deleteTarget.chapter.title}”吗？不会删除磁盘上的本地文件。`
+              : `确定删除“${deleteTarget.chapter.title}”的本地记录和文件吗？删除后不可恢复。`}
           </Typography.Paragraph>
         ) : null}
       </Modal>
+
+      {scrapeOpen && detail ? (
+        <ScrapeModal
+          localSeriesId={detail.series.localSeriesId}
+          defaultTitle={detail.series.title}
+          onClose={() => setScrapeOpen(false)}
+          onLinked={(nextDetail) => {
+            setDetail(nextDetail);
+            setScrapeOpen(false);
+            setUpdateCheck(null);
+            notifyMangaLibraryChanged();
+          }}
+        />
+      ) : null}
     </main>
   );
 }

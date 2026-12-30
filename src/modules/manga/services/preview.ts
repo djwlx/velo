@@ -3,8 +3,8 @@ import path from 'node:path';
 import { lookup } from 'mime-types';
 
 import { getMangaRowById } from '../repositories/library.js';
-import { listCbzImageEntries, readCbzImageEntry } from '../utils/cbz.js';
-import { mangaLocalFileExists, resolveMangaLocalFilePath } from '../utils/storage.js';
+import { listChapterImageNames, readChapterImage } from '../utils/chapter-content.js';
+import { mangaLocalEntryExists } from '../utils/storage.js';
 
 export type MangaLibraryChapterPages = {
   chapterId: number;
@@ -13,12 +13,10 @@ export type MangaLibraryChapterPages = {
   pages: Array<{ index: number; name: string }>;
 };
 
-function resolveChapterPath(chapterId: number): { localPath: string; absolutePath: string } | null {
+function resolveChapterPath(chapterId: number): { localPath: string } | null {
   const row = getMangaRowById(chapterId);
-  if (!row?.localPath || !mangaLocalFileExists(row.localPath)) return null;
-  const absolutePath = resolveMangaLocalFilePath(row.localPath);
-  if (!absolutePath) return null;
-  return { localPath: row.localPath, absolutePath };
+  if (!row?.localPath || !mangaLocalEntryExists(row.localPath)) return null;
+  return { localPath: row.localPath };
 }
 
 export async function getMangaLibraryChapterPages(
@@ -27,7 +25,7 @@ export async function getMangaLibraryChapterPages(
   const row = getMangaRowById(chapterId);
   const resolved = resolveChapterPath(chapterId);
   if (!row || !resolved) return null;
-  const images = await listCbzImageEntries(resolved.absolutePath);
+  const images = await listChapterImageNames(resolved.localPath);
   if (!images.length) return null;
   return {
     chapterId: row.id,
@@ -46,11 +44,11 @@ export async function readMangaLibraryChapterPage(
 ): Promise<{ data: Buffer; contentType: string; name: string } | null> {
   const resolved = resolveChapterPath(chapterId);
   if (!resolved) return null;
-  const entry = await readCbzImageEntry(resolved.absolutePath, pageIndex - 1);
+  const entry = await readChapterImage(resolved.localPath, pageIndex - 1);
   if (!entry) return null;
   return {
     data: entry.data,
-    contentType: lookup(entry.name) || 'image/jpeg',
-    name: path.posix.basename(entry.name.replaceAll('\\', '/')),
+    contentType: entry.contentType || lookup(entry.name) || 'image/jpeg',
+    name: entry.name,
   };
 }

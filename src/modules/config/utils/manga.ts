@@ -45,6 +45,24 @@ export function validateMangaConfigValue(key: ConfigKey, value: string): Message
   if (key === ConfigKey.ehentaiBaseUrl || key === ConfigKey.jmcomicBaseUrl) {
     return validHttpUrl(trimmed) ? undefined : 'invalidMangaProviderConfig';
   }
+  if (key === ConfigKey.mangaLibraryRoots) {
+    if (trimmed === '') return undefined;
+    if (trimmed.length > 20000 || /[\r\n]/.test(value)) return 'invalidMangaProviderConfig';
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (!Array.isArray(parsed) || parsed.length > 50) return 'invalidMangaProviderConfig';
+      for (const item of parsed) {
+        if (typeof item !== 'string') return 'invalidMangaProviderConfig';
+        const normalized = item.trim();
+        if (!normalized || !normalized.startsWith('/') || normalized.includes('\u0000')) {
+          return 'invalidMangaProviderConfig';
+        }
+      }
+      return undefined;
+    } catch {
+      return 'invalidMangaProviderConfig';
+    }
+  }
   if (
     key === ConfigKey.picacgLocalProxy ||
     key === ConfigKey.ehentaiLocalProxy ||

@@ -11,7 +11,7 @@ import styles from './index.module.scss';
 type MangaTab = 'search' | 'local';
 
 function MangaManagementPage() {
-  const [activeTab, setActiveTab] = useState<MangaTab>('search');
+  const [activeTab, setActiveTab] = useState<MangaTab>('local');
 
   return (
     <main className={styles.page}>
@@ -20,7 +20,9 @@ function MangaManagementPage() {
           <IconBook size="large" aria-hidden="true" />
           <div>
             <h1>漫画管理</h1>
-            <p>搜索在线漫画并下载到本地，或查看已保存的本地漫画</p>
+            <p>
+              以本地漫画库为主，可配置目录扫描、刮削元信息并关联在线来源追更
+            </p>
           </div>
         </div>
       </header>
@@ -29,11 +31,11 @@ function MangaManagementPage() {
         activeKey={activeTab}
         onChange={(key) => setActiveTab(key as MangaTab)}
       >
-        <TabPane itemKey="search" tab="搜索">
-          <SearchPanel />
-        </TabPane>
         <TabPane itemKey="local" tab="本地漫画">
           <LocalPanel />
+        </TabPane>
+        <TabPane itemKey="search" tab="搜索在线">
+          <SearchPanel />
         </TabPane>
       </Tabs>
     </main>

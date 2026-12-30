@@ -2,12 +2,14 @@ import { t } from '../../../i18n/index.js';
 import { hasActiveTask } from '../../task/service.js';
 import { TASK_TYPE } from '../../task/types.js';
 import {
+  listMangaAssociations,
   listMangaLibraryUpdateSources,
   listMangaRowsByLocalSeries,
   listMangaRowsByLocalSeriesSource,
 } from '../repositories/library.js';
 import type { MangaRow } from '../schema.js';
 import type { MangaProviderKey } from '../types.js';
+import { buildChapterMatchKeys, matchesChapterKeys } from '../utils/chapter-match.js';
 import { selectCanonicalMangaRow } from '../utils/series.js';
 import {
   createMangaDownloadTask,
@@ -144,12 +146,24 @@ export async function checkMangaLibraryUpdates(
     }
     try {
       const rows = listMangaRowsByLocalSeriesSource(item.localSeriesId, provider, item.seriesId);
+      const allRows = listMangaRowsByLocalSeries(item.localSeriesId);
       const existingChapterIds = new Set(rows.map((row) => row.chapterId));
+      const localRows = allRows.filter((row) => row.origin === 'local' || row.provider === 'local');
+      const localMatchKeys = buildChapterMatchKeys(
+        localRows.flatMap((row) => [
+          row.chapterTitle,
+          row.localPath ? (row.localPath.replaceAll('\\', '/').split('/').at(-1) ?? '') : '',
+        ]),
+      );
       const chapters = await getMangaProviderChapters(provider, item.seriesId, {
         ...(signal ? { signal } : {}),
       });
       const newChapters = chapters
-        .filter((chapter) => !existingChapterIds.has(chapter.id))
+        .filter(
+          (chapter) =>
+            !existingChapterIds.has(chapter.id) &&
+            !(localMatchKeys.size > 0 && matchesChapterKeys(localMatchKeys, [chapter.title])),
+        )
         .sort((a, b) => a.index - b.index || a.id.localeCompare(b.id));
       if (!newChapters.length) return {};
       const providerName = rows[0]?.providerName || getMangaProviderName(provider);
@@ -257,11 +271,14 @@ export async function startMangaLibraryUpdates(
       };
     }
     const sourceMap = new Map<string, { provider: MangaProviderKey; seriesId: string }>();
-    for (const row of rows) {
-      if (!isMangaProviderKey(row.provider)) continue;
-      const key = `${row.provider}:${row.seriesId}`;
+    for (const association of listMangaAssociations(target.localSeriesId)) {
+      if (!isMangaProviderKey(association.provider)) continue;
+      const key = `${association.provider}:${association.providerSeriesId}`;
       if (!sourceMap.has(key)) {
-        sourceMap.set(key, { provider: row.provider, seriesId: row.seriesId });
+        sourceMap.set(key, {
+          provider: association.provider,
+          seriesId: association.providerSeriesId,
+        });
       }
     }
     if (!sourceMap.size) {
@@ -271,7 +288,7 @@ export async function startMangaLibraryUpdates(
           provider: providerKey,
           seriesId: canonical.seriesId,
           title,
-          message: t('mangaProviderNotFound'),
+          message: t('mangaSourceNotLinked'),
         },
       };
     }

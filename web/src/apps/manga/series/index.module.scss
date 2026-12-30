@@ -46,6 +46,20 @@
   gap: 6px;
 }
 
+.sourceItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--semi-border-radius-small);
+  background-color: var(--semi-color-fill-0);
+}
+
+.sourceTitle {
+  max-inline-size: 240px;
+}
+
 .summaryCard,
 .editorCard,
 .updatePanel,

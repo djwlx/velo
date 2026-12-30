@@ -393,3 +393,23 @@ export async function readCbzImageEntry(
     await handle?.close();
   }
 }
+
+export async function readCbzComicInfo(absolutePath: string): Promise<string | null> {
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(absolutePath, 'r');
+    const { size } = await handle.stat();
+    const entries = await readFileCentralDirectory(handle, size);
+    if (!entries) return null;
+    const entry = entries.find(
+      (candidate) => candidate.name.split('/').at(-1)?.toLowerCase() === 'comicinfo.xml',
+    );
+    if (!entry) return null;
+    const data = await readFileEntryData(handle, entry);
+    return data ? data.toString('utf8') : null;
+  } catch {
+    return null;
+  } finally {
+    await handle?.close();
+  }
+}

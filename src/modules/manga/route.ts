@@ -1,6 +1,14 @@
 import { Hono } from 'hono';
 
 import {
+  getMangaLibraryRootsHandler,
+  linkMangaLibrarySeriesHandler,
+  putMangaLibraryRootsHandler,
+  scanMangaLibraryHandler,
+  scrapeMangaLibrarySeriesHandler,
+  unlinkMangaLibrarySeriesHandler,
+} from './services/local-library-handlers.js';
+import {
   checkMangaLibrarySeriesUpdatesHandler,
   checkMangaLibraryUpdatesHandler,
   deleteMangaLibraryChapterHandler,
@@ -31,7 +39,13 @@ export const mangaRoute = new Hono();
 mangaRoute.get('/qualities', getMangaQualitiesHandler);
 mangaRoute.get('/download-info', getMangaDownloadInfoHandler);
 mangaRoute.get('/library', listMangaLibraryHandler);
+mangaRoute.get('/library/roots', getMangaLibraryRootsHandler);
+mangaRoute.put('/library/roots', putMangaLibraryRootsHandler);
+mangaRoute.post('/library/scan', scanMangaLibraryHandler);
 mangaRoute.get('/library/series', getMangaLibrarySeriesHandler);
+mangaRoute.post('/library/series/link', linkMangaLibrarySeriesHandler);
+mangaRoute.post('/library/series/scrape', scrapeMangaLibrarySeriesHandler);
+mangaRoute.delete('/library/series/association', unlinkMangaLibrarySeriesHandler);
 mangaRoute.put('/library/series/metadata', updateMangaLibraryMetadataHandler);
 mangaRoute.put('/library/series/order', reorderMangaLibraryChaptersHandler);
 mangaRoute.delete('/library/series', deleteMangaLibrarySeriesHandler);

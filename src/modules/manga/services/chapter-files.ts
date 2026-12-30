@@ -33,6 +33,8 @@ export async function normalizeMangaLibraryChapterOrder(localSeriesId: string): 
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index]!;
     if (!row.localPath) continue;
+    // 本地导入的章节保持原文件名，不因排序自动重命名。
+    if (row.origin === 'local' || row.provider === 'local') continue;
     const nextIndex = index + 1;
     const directory = path.posix.dirname(row.localPath);
     const nextLocalPath = buildMangaChapterPath(

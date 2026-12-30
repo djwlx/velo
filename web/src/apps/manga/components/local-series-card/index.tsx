@@ -82,9 +82,16 @@ export function LocalSeriesCard({
           {series.title}
         </Typography.Text>
         <div className={styles.meta}>
-          <Tag size="small" color="blue">
-            {series.providerName}
-          </Tag>
+          {series.localChapterCount > 0 ? (
+            <Tag size="small" color="green">
+              本地
+            </Tag>
+          ) : null}
+          {series.sources.length > 0 || series.localChapterCount === 0 ? (
+            <Tag size="small" color="blue">
+              {series.sources[0]?.providerName ?? series.providerName}
+            </Tag>
+          ) : null}
           {series.sources.length > 1 ? (
             <Tag size="small" color="cyan">
               {series.sources.length} 个来源

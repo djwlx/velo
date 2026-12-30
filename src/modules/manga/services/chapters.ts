@@ -13,9 +13,14 @@ import {
   updateMangaChapterState,
 } from '../repositories/library.js';
 import { updateCbzComicInfo } from '../utils/cbz.js';
-import { mangaLocalFileExists, readMangaLocalFile, writeMangaLocalFile } from '../utils/storage.js';
+import {
+  mangaLocalFileExists,
+  readMangaLocalFile,
+  statMangaLocalEntry,
+  writeMangaLocalFile,
+} from '../utils/storage.js';
 import { normalizeMangaLibraryChapterOrder } from './chapter-files.js';
-import { mangaSeriesTaskScope } from './library.js';
+import { composeComicInfo, mangaSeriesTaskScope } from './library.js';
 
 export type UpdateMangaLibraryChapterResult =
   | { ok: true; id: number; title: string; index: number }
@@ -87,7 +92,20 @@ export async function updateMangaLibraryChapter(
   }
   await normalizeMangaLibraryChapterOrder(row.localSeriesId);
   const updatedRow = getMangaRowById(chapterId) ?? row;
-  if (updatedRow.localPath && mangaLocalFileExists(updatedRow.localPath)) {
+  const entry = updatedRow.localPath ? statMangaLocalEntry(updatedRow.localPath) : null;
+  if (updatedRow.localPath && entry?.isDirectory) {
+    try {
+      await writeMangaLocalFile(
+        `${updatedRow.localPath}/ComicInfo.xml`,
+        Buffer.from(composeComicInfo(updatedRow, updatedRow.pageCount ?? 0), 'utf8'),
+      );
+    } catch (error) {
+      rootLogger.warn(
+        { err: error, chapterId, localPath: updatedRow.localPath },
+        'sync updated manga chapter metadata to folder failed',
+      );
+    }
+  } else if (updatedRow.localPath && mangaLocalFileExists(updatedRow.localPath)) {
     try {
       const data = await readMangaLocalFile(updatedRow.localPath);
       if (data) {
@@ -101,6 +119,7 @@ export async function updateMangaLibraryChapter(
         await writeMangaLocalFile(updatedRow.localPath, updatedBuffer);
         updateMangaChapterState(chapterId, {
           fileSize: updatedBuffer.length,
+          fileMtime: Date.now(),
           sha256: createHash('sha256').update(updatedBuffer).digest('hex'),
         });
       }

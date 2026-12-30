@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   IconBook,
   IconDownload,
+  IconFolderOpen,
   IconLoading,
   IconRefresh,
+  IconScan,
   IconSearch,
   IconSync,
 } from '@douyinfe/semi-icons';
@@ -13,11 +15,17 @@ import { useLocation } from 'wouter';
 import { toast } from '@/lib/toast';
 import {
   checkMangaLibraryUpdates,
+  getMangaLibraryRoots,
+  scanMangaLibrary,
   startMangaLibraryUpdates,
 } from '@/services/manga';
 import type { MangaLibraryUpdateCheckResult } from '@/services/manga';
-import { MANGA_LIBRARY_CHANGED_EVENT } from '../../events';
+import {
+  MANGA_LIBRARY_CHANGED_EVENT,
+  notifyMangaLibraryChanged,
+} from '../../events';
 import { useMangaLibrary } from '../../hooks/useMangaLibrary';
+import { LibraryRootsModal } from '../library-roots-modal';
 import { LocalSeriesCard } from '../local-series-card';
 import styles from './index.module.scss';
 
@@ -28,6 +36,9 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const [localVersion, setLocalVersion] = useState(0);
   const [checking, setChecking] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [roots, setRoots] = useState<string[]>([]);
+  const [rootsModalOpen, setRootsModalOpen] = useState(false);
   const [updateCheck, setUpdateCheck] =
     useState<MangaLibraryUpdateCheckResult | null>(null);
   const { items, total, loading, loadingMore, error, hasMore, loadMore } =
@@ -42,6 +53,83 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
     return () =>
       window.removeEventListener(MANGA_LIBRARY_CHANGED_EVENT, handleChanged);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getMangaLibraryRoots()
+      .then((response) => {
+        if (!cancelled) setRoots(response.data.roots);
+      })
+      .catch(() => {
+        if (!cancelled) setRoots([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleScan = async () => {
+    if (scanning) return;
+    if (!roots.length) {
+      setRootsModalOpen(true);
+      return;
+    }
+    setScanning(true);
+    try {
+      const response = await scanMangaLibrary();
+      const result = response.data;
+      const parts = [
+        `${result.seriesCount} 部漫画`,
+        `${result.chapterCount} 话`,
+        `新增 ${result.addedChapters}`,
+        `移除 ${result.removedChapters}`,
+      ];
+      if (result.errors.length > 0) {
+        toast.add({
+          type: 'warning',
+          title: `扫描完成，但有 ${result.errors.length} 个目录处理失败：${parts.join(' · ')}`,
+        });
+      } else {
+        toast.add({
+          type: 'success',
+          title: `扫描完成：${parts.join(' · ')}`,
+        });
+      }
+      setLocalVersion((value) => value + 1);
+      setUpdateCheck(null);
+      notifyMangaLibraryChanged();
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleRootsSaved = (nextRoots: string[]) => {
+    setRoots(nextRoots);
+    setRootsModalOpen(false);
+    if (nextRoots.length > 0) {
+      // 保存目录后直接触发一次扫描。
+      void (async () => {
+        setScanning(true);
+        try {
+          const response = await scanMangaLibrary();
+          const result = response.data;
+          toast.add({
+            type: result.errors.length > 0 ? 'warning' : 'success',
+            title: `扫描完成：${result.seriesCount} 部漫画 · ${result.chapterCount} 话 · 新增 ${result.addedChapters} · 移除 ${result.removedChapters}`,
+          });
+          setLocalVersion((value) => value + 1);
+          setUpdateCheck(null);
+          notifyMangaLibraryChanged();
+        } catch {
+          // 请求层已经提示错误。
+        } finally {
+          setScanning(false);
+        }
+      })();
+    }
+  };
 
   const handleSearch = () => {
     setKeyword(keywordInput.trim());
@@ -67,10 +155,10 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
       } else if (result.skipped > 0) {
         toast.add({
           type: 'success',
-          title: `检查完成，${result.skipped} 部本地导入漫画跳过在线检查`,
+          title: `检查完成，${result.skipped} 部未关联来源的漫画已跳过`,
         });
       } else {
-        toast.add({ type: 'success', title: '所有本地漫画都是最新的' });
+        toast.add({ type: 'success', title: '未发现可更新的已关联漫画' });
       }
     } catch {
       // 请求层已经提示错误。
@@ -146,9 +234,24 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         <div className={styles.toolbarActions}>
           <span className={styles.total}>共 {total} 部本地漫画</span>
           <Button
+            icon={<IconFolderOpen />}
+            disabled={updating || scanning}
+            onClick={() => setRootsModalOpen(true)}
+          >
+            本地目录
+          </Button>
+          <Button
+            icon={<IconScan />}
+            loading={scanning}
+            disabled={updating}
+            onClick={() => void handleScan()}
+          >
+            扫描本地库
+          </Button>
+          <Button
             icon={<IconSync />}
             loading={checking}
-            disabled={updating}
+            disabled={updating || scanning}
             onClick={() => void handleCheckUpdates()}
           >
             检测更新
@@ -255,7 +358,18 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
       {!loading && !error && items.length === 0 ? (
         <div className={styles.emptyState}>
           <IconBook className={styles.emptyIcon} aria-hidden="true" />
-          <p>还没有本地漫画，去搜索页下载一部吧</p>
+          <p>
+            {roots.length
+              ? '本地目录中还没有扫描到漫画，请检查目录结构后重新扫描'
+              : '还没有本地漫画，先配置本地漫画目录并扫描'}
+          </p>
+          <Button
+            icon={<IconFolderOpen />}
+            disabled={scanning}
+            onClick={() => setRootsModalOpen(true)}
+          >
+            {roots.length ? '查看本地目录' : '配置本地目录'}
+          </Button>
         </div>
       ) : null}
 
@@ -292,6 +406,12 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           </Button>
         </div>
       ) : null}
+
+      <LibraryRootsModal
+        visible={rootsModalOpen}
+        onClose={() => setRootsModalOpen(false)}
+        onSaved={handleRootsSaved}
+      />
     </section>
   );
 }

@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 
 import { db, getRunChanges } from '../../../libs/db/index.js';
-import { manga } from '../schema.js';
+import { manga, mangaSource } from '../schema.js';
 import type { MangaRow } from '../schema.js';
 
 export type MangaLibrarySeriesSummaryRow = {
@@ -17,6 +17,7 @@ export type MangaLibrarySeriesSummaryRow = {
   tags: string;
   localCoverPath: string | null;
   chapterCount: number;
+  localChapterCount: number;
   downloadedCount: number;
   failedCount: number;
   lastError: string;
@@ -72,6 +73,7 @@ export function listMangaLibrarySeries(query: MangaLibrarySeriesQuery): {
       tags: sql<string>`max(${manga.tags})`,
       localCoverPath: sql<string | null>`max(${manga.localCoverPath})`,
       chapterCount: count(),
+      localChapterCount: sql<number>`sum(case when ${manga.origin} = 'local' then 1 else 0 end)`,
       downloadedCount: sql<number>`sum(case when ${manga.downloadStatus} = 'done' then 1 else 0 end)`,
       failedCount: sql<number>`sum(case when ${manga.downloadStatus} = 'failed' then 1 else 0 end)`,
       lastError: sql<string>`max(case when ${manga.downloadStatus} = 'failed' then ${manga.downloadError} else '' end)`,
@@ -102,17 +104,136 @@ export function listMangaSeriesSources(
   if (!localSeriesIds.length) return [];
   return db
     .select({
-      localSeriesId: manga.localSeriesId,
-      provider: manga.provider,
-      providerName: sql<string>`max(${manga.providerName})`,
-      seriesId: manga.seriesId,
-      title: sql<string>`coalesce(max(nullif(${manga.seriesTitle}, '')), ${manga.seriesId})`,
+      localSeriesId: mangaSource.localSeriesId,
+      provider: mangaSource.provider,
+      providerName: mangaSource.providerName,
+      seriesId: mangaSource.providerSeriesId,
+      title: mangaSource.title,
     })
-    .from(manga)
-    .where(inArray(manga.localSeriesId, [...localSeriesIds]))
-    .groupBy(manga.localSeriesId, manga.provider, manga.seriesId)
-    .orderBy(asc(manga.localSeriesId), asc(manga.provider), asc(manga.seriesId))
+    .from(mangaSource)
+    .where(inArray(mangaSource.localSeriesId, [...localSeriesIds]))
+    .orderBy(
+      asc(mangaSource.localSeriesId),
+      asc(mangaSource.provider),
+      asc(mangaSource.providerSeriesId),
+    )
     .all();
+}
+
+export type MangaLibraryAssociationRow = {
+  id: number;
+  localSeriesId: string;
+  provider: string;
+  providerName: string;
+  providerSeriesId: string;
+  title: string;
+};
+
+export function listMangaAssociations(localSeriesId?: string): MangaLibraryAssociationRow[] {
+  return db
+    .select({
+      id: mangaSource.id,
+      localSeriesId: mangaSource.localSeriesId,
+      provider: mangaSource.provider,
+      providerName: mangaSource.providerName,
+      providerSeriesId: mangaSource.providerSeriesId,
+      title: mangaSource.title,
+    })
+    .from(mangaSource)
+    .where(localSeriesId ? eq(mangaSource.localSeriesId, localSeriesId) : undefined)
+    .orderBy(
+      asc(mangaSource.localSeriesId),
+      asc(mangaSource.provider),
+      asc(mangaSource.providerSeriesId),
+    )
+    .all();
+}
+
+export function getMangaAssociationBySource(
+  provider: string,
+  providerSeriesId: string,
+): MangaLibraryAssociationRow | undefined {
+  return db
+    .select({
+      id: mangaSource.id,
+      localSeriesId: mangaSource.localSeriesId,
+      provider: mangaSource.provider,
+      providerName: mangaSource.providerName,
+      providerSeriesId: mangaSource.providerSeriesId,
+      title: mangaSource.title,
+    })
+    .from(mangaSource)
+    .where(
+      and(eq(mangaSource.provider, provider), eq(mangaSource.providerSeriesId, providerSeriesId)),
+    )
+    .get();
+}
+
+export function upsertMangaAssociation(input: {
+  localSeriesId: string;
+  provider: string;
+  providerName: string;
+  providerSeriesId: string;
+  title: string;
+}): MangaLibraryAssociationRow {
+  const existing = getMangaAssociationBySource(input.provider, input.providerSeriesId);
+  const now = new Date();
+  if (existing) {
+    db.update(mangaSource)
+      .set({
+        localSeriesId: input.localSeriesId,
+        providerName: input.providerName,
+        title: input.title,
+        updatedAt: now,
+      })
+      .where(eq(mangaSource.id, existing.id))
+      .run();
+    return {
+      ...existing,
+      localSeriesId: input.localSeriesId,
+      providerName: input.providerName,
+      title: input.title,
+    };
+  }
+  db.insert(mangaSource)
+    .values({
+      localSeriesId: input.localSeriesId,
+      provider: input.provider,
+      providerName: input.providerName,
+      providerSeriesId: input.providerSeriesId,
+      title: input.title,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run();
+  const inserted = getMangaAssociationBySource(input.provider, input.providerSeriesId);
+  if (!inserted) throw new Error('failed to save manga association');
+  return inserted;
+}
+
+export function deleteMangaAssociation(
+  localSeriesId: string,
+  provider: string,
+  providerSeriesId: string,
+): number {
+  return getRunChanges(
+    db
+      .delete(mangaSource)
+      .where(
+        and(
+          eq(mangaSource.localSeriesId, localSeriesId),
+          eq(mangaSource.provider, provider),
+          eq(mangaSource.providerSeriesId, providerSeriesId),
+        ),
+      )
+      .run(),
+  );
+}
+
+export function deleteMangaAssociationsByLocalSeries(localSeriesId: string): number {
+  return getRunChanges(
+    db.delete(mangaSource).where(eq(mangaSource.localSeriesId, localSeriesId)).run(),
+  );
 }
 
 export type MangaLibraryUpdateSourceRow = {
@@ -127,15 +248,19 @@ export function listMangaLibraryUpdateSources(
 ): MangaLibraryUpdateSourceRow[] {
   return db
     .select({
-      localSeriesId: manga.localSeriesId,
-      provider: manga.provider,
-      seriesId: manga.seriesId,
-      title: sql<string>`coalesce(max(nullif(${manga.seriesTitle}, '')), ${manga.seriesId})`,
+      localSeriesId: mangaSource.localSeriesId,
+      provider: mangaSource.provider,
+      seriesId: mangaSource.providerSeriesId,
+      title: sql<string>`coalesce(max(nullif(${mangaSource.title}, '')), ${mangaSource.providerSeriesId})`,
     })
-    .from(manga)
-    .where(localSeriesId ? eq(manga.localSeriesId, localSeriesId) : undefined)
-    .groupBy(manga.localSeriesId, manga.provider, manga.seriesId)
-    .orderBy(asc(manga.localSeriesId), asc(manga.provider), asc(manga.seriesId))
+    .from(mangaSource)
+    .where(localSeriesId ? eq(mangaSource.localSeriesId, localSeriesId) : undefined)
+    .groupBy(mangaSource.localSeriesId, mangaSource.provider, mangaSource.providerSeriesId)
+    .orderBy(
+      asc(mangaSource.localSeriesId),
+      asc(mangaSource.provider),
+      asc(mangaSource.providerSeriesId),
+    )
     .all();
 }
 
@@ -180,6 +305,8 @@ export function resolveMangaLibraryLocalSeriesId(
   provider: string,
   seriesId: string,
 ): string | undefined {
+  const association = getMangaAssociationBySource(provider, seriesId);
+  if (association?.localSeriesId) return association.localSeriesId;
   const row = db
     .select({ localSeriesId: manga.localSeriesId })
     .from(manga)
@@ -191,6 +318,15 @@ export function resolveMangaLibraryLocalSeriesId(
 
 export function getMangaRowById(id: number): MangaRow | undefined {
   return db.select().from(manga).where(eq(manga.id, id)).get();
+}
+
+export function listAllLocalMangaRows(): MangaRow[] {
+  return db
+    .select()
+    .from(manga)
+    .where(or(eq(manga.origin, 'local'), eq(manga.provider, 'local')))
+    .orderBy(asc(manga.id))
+    .all();
 }
 
 export function listMangaLocalPathRows(): Array<{
@@ -332,6 +468,7 @@ export function updateMangaChapterState(
     localCoverPath?: string | null;
     pageCount?: number | null;
     fileSize?: number | null;
+    fileMtime?: number | null;
     sha256?: string | null;
     downloadedAt?: Date | null;
   },
@@ -362,6 +499,99 @@ export function updateMangaSeriesMetadata(
   if (values.metadata !== undefined) patch.metadata = serializeMetadata(values.metadata);
   const result = db.update(manga).set(patch).where(eq(manga.localSeriesId, localSeriesId)).run();
   return getRunChanges(result);
+}
+
+export function updateMangaSeriesLocalCoverPath(
+  localSeriesId: string,
+  localCoverPath: string | null,
+): number {
+  return getRunChanges(
+    db
+      .update(manga)
+      .set({ localCoverPath, updatedAt: new Date() })
+      .where(eq(manga.localSeriesId, localSeriesId))
+      .run(),
+  );
+}
+
+export type UpsertLocalMangaChapterInput = {
+  localSeriesId: string;
+  providerName: string;
+  seriesId: string;
+  seriesTitle: string;
+  description: string;
+  tags: string[];
+  metadata: unknown;
+  chapterId: string;
+  chapterTitle: string;
+  chapterIndex: number;
+  pageCount: number | null;
+  localPath: string;
+  localCoverPath: string | null;
+  fileSize: number | null;
+  fileMtime: number | null;
+};
+
+export function upsertLocalMangaChapter(input: UpsertLocalMangaChapterInput): number {
+  const now = new Date();
+  const existing = db
+    .select()
+    .from(manga)
+    .where(
+      and(
+        eq(manga.provider, 'local'),
+        eq(manga.seriesId, input.seriesId),
+        eq(manga.chapterId, input.chapterId),
+      ),
+    )
+    .get();
+  const shared = {
+    providerName: input.providerName,
+    localSeriesId: input.localSeriesId,
+    seriesTitle: input.seriesTitle,
+    description: input.description,
+    tags: JSON.stringify(input.tags),
+    metadata: serializeMetadata(input.metadata),
+    chapterTitle: input.chapterTitle,
+    chapterIndex: input.chapterIndex,
+    pageCount: input.pageCount,
+    localPath: input.localPath,
+    localCoverPath: input.localCoverPath,
+    downloadStatus: 'done',
+    downloadError: '',
+    fileSize: input.fileSize,
+    fileMtime: input.fileMtime,
+    origin: 'local',
+    quality: 'local',
+    updatedAt: now,
+  };
+  if (existing) {
+    db.update(manga).set(shared).where(eq(manga.id, existing.id)).run();
+    return existing.id;
+  }
+  db.insert(manga)
+    .values({
+      ...shared,
+      provider: 'local',
+      seriesId: input.seriesId,
+      chapterId: input.chapterId,
+      createdAt: now,
+      downloadedAt: now,
+    })
+    .run();
+  const inserted = db
+    .select({ id: manga.id })
+    .from(manga)
+    .where(
+      and(
+        eq(manga.provider, 'local'),
+        eq(manga.seriesId, input.seriesId),
+        eq(manga.chapterId, input.chapterId),
+      ),
+    )
+    .get();
+  if (!inserted) throw new Error('failed to save local manga chapter');
+  return inserted.id;
 }
 
 export function updateMangaChapterOrder(

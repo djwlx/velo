@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { lstatSync } from 'node:fs';
+import { lstatSync, statSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { lookup } from 'mime-types';
 
 import { DATA_DIRECTORY } from '../../../libs/db/index.js';
+import { getMangaLibraryRoots } from './roots.js';
 
 export const MANGA_DOWNLOADS_DIRECTORY = path.join(DATA_DIRECTORY, 'downloads', 'manga');
 
@@ -21,13 +22,45 @@ export function sanitizeMangaPathSegment(value: string, fallback = '未命名'):
   return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(safe) ? `_${safe}` : safe;
 }
 
+function isWithinDirectory(parent: string, child: string): boolean {
+  const relative = path.relative(parent, child);
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
 function resolveMangaDownloadPath(relativePath: string): string | null {
   const normalized = relativePath.trim().replaceAll('\\', '/');
   if (!normalized || path.isAbsolute(normalized)) return null;
   const absolute = path.resolve(DATA_DIRECTORY, normalized);
-  const relative = path.relative(MANGA_DOWNLOADS_DIRECTORY, absolute);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
+  if (!isWithinDirectory(MANGA_DOWNLOADS_DIRECTORY, absolute)) return null;
   return absolute;
+}
+
+function resolveMangaLibraryRootPath(absolutePath: string): string | null {
+  const normalized = absolutePath.trim().replaceAll('\\', '/');
+  if (!normalized || !path.isAbsolute(normalized)) return null;
+  const absolute = path.resolve(normalized);
+  const roots = getMangaLibraryRoots().map((root) => path.resolve(root));
+  for (const root of roots) {
+    const relative = path.relative(root, absolute);
+    if (relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))) {
+      return absolute;
+    }
+  }
+  return null;
+}
+
+export function isMangaLocalPathInConfiguredRoots(pathValue: string): boolean {
+  const normalized = pathValue.trim().replaceAll('\\', '/');
+  if (!normalized || !path.isAbsolute(normalized)) return false;
+  return resolveMangaLibraryRootPath(normalized) !== null;
+}
+
+/** 解析漫画文件路径：托管下载文件（相对 data）或配置过的本地目录内文件（绝对路径）。 */
+export function resolveMangaStoredPath(value: string): string | null {
+  const normalized = value.trim().replaceAll('\\', '/');
+  if (!normalized) return null;
+  if (path.isAbsolute(normalized)) return resolveMangaLibraryRootPath(normalized);
+  return resolveMangaDownloadPath(normalized);
 }
 
 export function buildMangaSeriesDirectory(options: {
@@ -64,12 +97,17 @@ export function buildMangaSeriesJsonPath(seriesDirectory: string): string {
   return `${seriesDirectory}/series.json`;
 }
 
-export function resolveMangaLocalFilePath(relativePath: string): string | null {
-  return resolveMangaDownloadPath(relativePath);
+export function buildMangaGeneratedCoverPath(localSeriesId: string): string {
+  const safe = sanitizeMangaPathSegment(localSeriesId, 'cover');
+  return `downloads/manga/.covers/${safe}.jpg`;
 }
 
-export function mangaLocalFileExists(relativePath: string): boolean {
-  const absolute = resolveMangaDownloadPath(relativePath);
+export function resolveMangaLocalFilePath(pathValue: string): string | null {
+  return resolveMangaStoredPath(pathValue);
+}
+
+export function mangaLocalFileExists(pathValue: string): boolean {
+  const absolute = resolveMangaStoredPath(pathValue);
   if (!absolute) return false;
   try {
     return lstatSync(absolute).isFile();
@@ -78,8 +116,38 @@ export function mangaLocalFileExists(relativePath: string): boolean {
   }
 }
 
-export async function writeMangaLocalFile(relativePath: string, data: Buffer): Promise<void> {
-  const absolute = resolveMangaDownloadPath(relativePath);
+export function mangaLocalEntryExists(pathValue: string): boolean {
+  const absolute = resolveMangaStoredPath(pathValue);
+  if (!absolute) return false;
+  try {
+    const stat = statSync(absolute);
+    return stat.isFile() || stat.isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export function statMangaLocalEntry(
+  pathValue: string,
+): { isFile: boolean; isDirectory: boolean; size: number; mtimeMs: number } | null {
+  const absolute = resolveMangaStoredPath(pathValue);
+  if (!absolute) return null;
+  try {
+    const stat = statSync(absolute);
+    if (!stat.isFile() && !stat.isDirectory()) return null;
+    return {
+      isFile: stat.isFile(),
+      isDirectory: stat.isDirectory(),
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function writeMangaLocalFile(pathValue: string, data: Buffer): Promise<void> {
+  const absolute = resolveMangaStoredPath(pathValue);
   if (!absolute) throw new Error('invalid manga local path');
   const directory = path.dirname(absolute);
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -96,8 +164,8 @@ export async function writeMangaLocalFile(relativePath: string, data: Buffer): P
   }
 }
 
-export async function removeMangaLocalFile(relativePath: string): Promise<boolean> {
-  const absolute = resolveMangaDownloadPath(relativePath);
+export async function removeMangaLocalFile(pathValue: string): Promise<boolean> {
+  const absolute = resolveMangaStoredPath(pathValue);
   if (!absolute) return false;
   try {
     await rm(absolute, { force: true });
@@ -107,8 +175,8 @@ export async function removeMangaLocalFile(relativePath: string): Promise<boolea
   }
 }
 
-export async function removeMangaLocalDirectory(relativePath: string): Promise<boolean> {
-  const absolute = resolveMangaDownloadPath(relativePath);
+export async function removeMangaLocalDirectory(pathValue: string): Promise<boolean> {
+  const absolute = resolveMangaStoredPath(pathValue);
   if (!absolute) return false;
   try {
     await rm(absolute, { recursive: true, force: true });
@@ -118,12 +186,9 @@ export async function removeMangaLocalDirectory(relativePath: string): Promise<b
   }
 }
 
-export async function moveMangaLocalFile(
-  fromRelativePath: string,
-  toRelativePath: string,
-): Promise<boolean> {
-  const from = resolveMangaDownloadPath(fromRelativePath);
-  const to = resolveMangaDownloadPath(toRelativePath);
+export async function moveMangaLocalFile(fromPath: string, toPath: string): Promise<boolean> {
+  const from = resolveMangaStoredPath(fromPath);
+  const to = resolveMangaStoredPath(toPath);
   if (!from || !to) return false;
   if (from === to) return true;
   try {
@@ -135,8 +200,8 @@ export async function moveMangaLocalFile(
   }
 }
 
-export async function readMangaLocalFile(relativePath: string): Promise<Buffer | null> {
-  const absolute = resolveMangaDownloadPath(relativePath);
+export async function readMangaLocalFile(pathValue: string): Promise<Buffer | null> {
+  const absolute = resolveMangaStoredPath(pathValue);
   if (!absolute) return null;
   try {
     const stat = lstatSync(absolute);
@@ -148,9 +213,9 @@ export async function readMangaLocalFile(relativePath: string): Promise<Buffer |
 }
 
 export async function readMangaLocalImage(
-  relativePath: string,
+  pathValue: string,
 ): Promise<{ data: Uint8Array; contentType: string } | null> {
-  const absolute = resolveMangaDownloadPath(relativePath);
+  const absolute = resolveMangaStoredPath(pathValue);
   if (!absolute) return null;
   try {
     const stat = lstatSync(absolute);
@@ -162,6 +227,10 @@ export async function readMangaLocalImage(
   } catch {
     return null;
   }
+}
+
+export function resolveMangaAbsolutePath(pathValue: string): string | null {
+  return resolveMangaStoredPath(pathValue);
 }
 
 export function sha256Hex(data: Uint8Array): string {

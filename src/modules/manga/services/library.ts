@@ -9,9 +9,12 @@ import { rootLogger } from '../../../libs/logger.js';
 import { createTaskBatch, hasActiveTask } from '../../task/service.js';
 import { TASK_TYPE } from '../../task/types.js';
 import {
+  deleteMangaAssociationsByLocalSeries,
   deleteMangaRowById,
   deleteMangaSeriesRows,
+  getMangaAssociationBySource,
   getMangaRowById,
+  listMangaAssociations,
   listMangaLibrarySeries,
   listMangaLocalPathRows,
   listMangaRowsByLocalSeries,
@@ -22,6 +25,7 @@ import {
   updateMangaChapterOrder,
   updateMangaChapterState,
   updateMangaSeriesMetadata,
+  upsertMangaAssociation,
   upsertMangaSeriesChapters,
 } from '../repositories/library.js';
 import type { MangaLibrarySeriesSummaryRow } from '../repositories/library.js';
@@ -29,12 +33,14 @@ import type { MangaRow } from '../schema.js';
 import type { MangaProviderKey } from '../types.js';
 import { createCbz } from '../utils/cbz.js';
 import type { CbzEntry } from '../utils/cbz.js';
+import { matchesChapterKeys, buildChapterMatchKeys } from '../utils/chapter-match.js';
 import { buildMangaLocalSeriesId, selectCanonicalMangaRow } from '../utils/series.js';
 import {
   buildMangaChapterPath,
   buildMangaCoverPath,
   buildMangaSeriesDirectory,
   buildMangaSeriesJsonPath,
+  mangaLocalEntryExists,
   mangaLocalFileExists,
   moveMangaLocalFile,
   readMangaLocalImage,
@@ -87,6 +93,7 @@ export type MangaLibrarySeries = {
   tags: string[];
   sources: MangaLibrarySource[];
   chapterCount: number;
+  localChapterCount: number;
   downloadedCount: number;
   failedCount: number;
   lastError: string;
@@ -106,6 +113,7 @@ export type MangaLibraryChapter = {
   localCoverPath?: string;
   downloadStatus: string;
   downloadError: string;
+  origin: 'managed' | 'local';
   fileSize?: number;
   downloadedAt?: number;
 };
@@ -155,23 +163,6 @@ function parseMetadata(raw: string): Record<string, unknown> {
   }
 }
 
-function rowsToSources(rows: readonly MangaRow[]): MangaLibrarySource[] {
-  const sources: MangaLibrarySource[] = [];
-  const seen = new Set<string>();
-  for (const row of rows) {
-    const key = `${row.provider}\u0000${row.seriesId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    sources.push({
-      provider: row.provider as MangaLibraryProvider,
-      providerName: row.providerName,
-      seriesId: row.seriesId,
-      title: row.seriesTitle || row.seriesId,
-    });
-  }
-  return sources;
-}
-
 function summaryRowToSeries(
   row: MangaLibrarySeriesSummaryRow,
   sources: MangaLibrarySource[],
@@ -193,6 +184,7 @@ function summaryRowToSeries(
     tags: parseStringArray(row.tags),
     sources,
     chapterCount: Number(row.chapterCount ?? 0),
+    localChapterCount: Number(row.localChapterCount ?? 0),
     downloadedCount: Number(row.downloadedCount ?? 0),
     failedCount: Number(row.failedCount ?? 0),
     lastError: row.lastError ?? '',
@@ -214,18 +206,22 @@ function rowToChapter(row: MangaRow): MangaLibraryChapter {
     ...(row.localCoverPath ? { localCoverPath: row.localCoverPath } : {}),
     downloadStatus: row.downloadStatus,
     downloadError: row.downloadError,
+    origin: row.origin === 'local' ? 'local' : 'managed',
     ...(row.fileSize !== null ? { fileSize: row.fileSize } : {}),
     ...(row.downloadedAt ? { downloadedAt: row.downloadedAt.getTime() } : {}),
   };
 }
 
-function rowsToSeriesDetail(rows: MangaRow[]): MangaLibrarySeriesDetail | null {
+function rowsToSeriesDetail(
+  rows: MangaRow[],
+  sources: MangaLibrarySource[],
+): MangaLibrarySeriesDetail | null {
   const first = rows[0];
   if (!first) return null;
   const canonical = selectCanonicalMangaRow(rows) ?? first;
-  const sources = rowsToSources(rows);
   const downloadedCount = rows.filter((row) => row.downloadStatus === 'done').length;
   const failedCount = rows.filter((row) => row.downloadStatus === 'failed').length;
+  const localChapterCount = rows.filter((row) => row.origin === 'local').length;
   return {
     series: {
       localSeriesId: first.localSeriesId,
@@ -240,6 +236,7 @@ function rowsToSeriesDetail(rows: MangaRow[]): MangaLibrarySeriesDetail | null {
       tags: parseStringArray(canonical.tags),
       sources,
       chapterCount: rows.length,
+      localChapterCount,
       downloadedCount,
       failedCount,
       lastError: rows.find((row) => row.downloadStatus === 'failed')?.downloadError ?? '',
@@ -280,7 +277,14 @@ export function listMangaLibrary(options: {
 }
 
 export function getMangaLibrarySeries(localSeriesId: string): MangaLibrarySeriesDetail | null {
-  return rowsToSeriesDetail(listMangaRowsByLocalSeries(localSeriesId));
+  const associations = listMangaAssociations(localSeriesId);
+  const sources: MangaLibrarySource[] = associations.map((association) => ({
+    provider: association.provider as MangaLibraryProvider,
+    providerName: association.providerName,
+    seriesId: association.providerSeriesId,
+    title: association.title || association.providerSeriesId,
+  }));
+  return rowsToSeriesDetail(listMangaRowsByLocalSeries(localSeriesId), sources);
 }
 
 export async function getMangaLibraryCover(
@@ -333,8 +337,12 @@ export class MangaDownloadPreparationError extends Error {
 
 function existingSeriesDirectory(rows: MangaRow[]): string | undefined {
   for (const row of rows) {
-    if (row.localPath) return path.posix.dirname(row.localPath);
-    if (row.localCoverPath) return path.posix.dirname(row.localCoverPath);
+    if (row.localPath) {
+      const normalized = row.localPath.replaceAll('\\', '/');
+      if (row.chapterId === '.') return normalized;
+      return path.posix.dirname(normalized);
+    }
+    if (row.localCoverPath) return path.posix.dirname(row.localCoverPath.replaceAll('\\', '/'));
   }
   return undefined;
 }
@@ -453,9 +461,14 @@ export async function deleteMangaLibrarySeries(
       message: 'mangaDownloadRunning',
     };
   }
+  const hasLocalOrigin = rows.some((row) => row.origin === 'local' || row.provider === 'local');
   const directories = collectRowDirectories(rows);
+  deleteMangaAssociationsByLocalSeries(localSeriesId);
   deleteMangaSeriesRows(localSeriesId);
-  await removeMangaLocalData(directories, rows, listMangaLocalPathRows());
+  // 本地目录中的原始文件只从索引移除，不删除磁盘内容。
+  if (!hasLocalOrigin) {
+    await removeMangaLocalData(directories, rows, listMangaLocalPathRows());
+  }
   return { ok: true, deletedChapters: rows.length };
 }
 
@@ -481,7 +494,9 @@ export async function deleteMangaLibraryChapter(
   }
   const directories = collectRowDirectories([row]);
   deleteMangaRowById(chapterId);
-  await removeMangaLocalData(directories, [row], listMangaLocalPathRows());
+  if (row.origin !== 'local' && row.provider !== 'local') {
+    await removeMangaLocalData(directories, [row], listMangaLocalPathRows());
+  }
   await normalizeMangaLibraryChapterOrder(row.localSeriesId);
   return { ok: true, deletedChapters: 1 };
 }
@@ -494,7 +509,9 @@ export async function prepareMangaSourceDownload(input: {
 }): Promise<PreparedMangaSourceDownload> {
   const { provider, seriesId, quality } = input;
   const sourceRowsBefore = listMangaRowsBySource(provider, seriesId);
-  const sourceLocalSeriesId = sourceRowsBefore[0]?.localSeriesId;
+  const sourceAssociation = getMangaAssociationBySource(provider, seriesId);
+  const sourceLocalSeriesId =
+    sourceAssociation?.localSeriesId ?? sourceRowsBefore[0]?.localSeriesId;
   let targetLocalSeriesId: string;
   let targetRows: MangaRow[];
   let movingSource = false;
@@ -518,6 +535,18 @@ export async function prepareMangaSourceDownload(input: {
   if (!chapters.length) {
     throw new MangaDownloadPreparationError('mangaChaptersEmpty');
   }
+  const localOriginRows = targetRows.filter(
+    (row) => row.origin === 'local' || row.provider === 'local',
+  );
+  const localMatchKeys = buildChapterMatchKeys(
+    localOriginRows.flatMap((row) => [
+      row.chapterTitle,
+      row.localPath ? path.posix.basename(row.localPath.replaceAll('\\', '/')) : '',
+    ]),
+  );
+  const remainingChapters = localMatchKeys.size
+    ? chapters.filter((chapter) => !matchesChapterKeys(localMatchKeys, [chapter.title]))
+    : chapters;
 
   const canonicalTarget = selectCanonicalMangaRow(targetRows);
   const seriesTitle = canonicalTarget?.seriesTitle || canonicalTarget?.seriesId || series.title;
@@ -585,7 +614,7 @@ export async function prepareMangaSourceDownload(input: {
     (max, row) => Math.max(max, row.chapterIndex),
     0,
   );
-  const sortedChapters = [...chapters].sort(
+  const sortedChapters = [...remainingChapters].sort(
     (a, b) => a.index - b.index || a.id.localeCompare(b.id),
   );
   const newChapterIds = new Set<string>();
@@ -629,6 +658,13 @@ export async function prepareMangaSourceDownload(input: {
     description,
     tags,
     metadata,
+  });
+  upsertMangaAssociation({
+    localSeriesId: targetLocalSeriesId,
+    provider,
+    providerName: getMangaProviderName(provider),
+    providerSeriesId: seriesId,
+    title: series.title || seriesTitle,
   });
 
   if (newChapterIds.size) {
@@ -767,7 +803,8 @@ export async function startMangaDownload(input: {
   }
 
   const sourceRows = listMangaRowsBySource(provider, seriesId);
-  const sourceLocalSeriesId = sourceRows[0]?.localSeriesId;
+  const sourceAssociation = getMangaAssociationBySource(provider, seriesId);
+  const sourceLocalSeriesId = sourceAssociation?.localSeriesId ?? sourceRows[0]?.localSeriesId;
   let resolvedLocalSeriesId: string;
   if (targetLocalSeriesId) {
     if (!listMangaRowsByLocalSeries(targetLocalSeriesId).length) {
@@ -854,6 +891,11 @@ export function composeSeriesJson(
   const title = overrides?.title ?? (first.seriesTitle || first.seriesId);
   const description = overrides?.description ?? first.description;
   const tags = overrides?.tags ?? parseStringArray(first.tags);
+  const authors = Array.isArray(metadata.authors)
+    ? metadata.authors.filter((value): value is string => typeof value === 'string')
+    : typeof metadata.author === 'string' && metadata.author.trim()
+      ? [metadata.author.trim()]
+      : [];
   return JSON.stringify(
     {
       version: '1.0.0',
@@ -862,7 +904,11 @@ export function composeSeriesJson(
         name: title,
         description_text: description,
         description_formatted: description,
-        publisher: first.providerName,
+        publisher:
+          typeof metadata.publisher === 'string' && metadata.publisher
+            ? metadata.publisher
+            : first.providerName,
+        ...(authors.length ? { authors } : {}),
         tags,
         ...(status ? { status } : {}),
       },
@@ -872,7 +918,7 @@ export function composeSeriesJson(
   );
 }
 
-function composeComicInfo(row: MangaRow, pageCount: number): string {
+export function composeComicInfo(row: MangaRow, pageCount: number): string {
   const metadata = parseMetadata(row.metadata);
   const authors = Array.isArray(metadata.authors)
     ? metadata.authors.filter((value): value is string => typeof value === 'string')
@@ -983,7 +1029,7 @@ export async function downloadMangaSeries(
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index]!;
     const chapterLabel = row.chapterTitle || `第${row.chapterIndex}话`;
-    if (row.downloadStatus === 'done' && row.localPath && mangaLocalFileExists(row.localPath)) {
+    if (row.downloadStatus === 'done' && row.localPath && mangaLocalEntryExists(row.localPath)) {
       skippedChapters += 1;
       onProgress?.({
         current: index + 1,
@@ -1047,6 +1093,7 @@ export async function downloadMangaSeries(
         localCoverPath: coverPath,
         pageCount: pages.length,
         fileSize: bytes.length,
+        fileMtime: Date.now(),
         sha256: createHash('sha256').update(cbz).digest('hex'),
         downloadedAt: new Date(),
       });

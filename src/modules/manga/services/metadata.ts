@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
+import { rootLogger } from '../../../libs/logger.js';
 import {
   listMangaRowsByLocalSeries,
   updateMangaChapterState,
@@ -13,9 +14,10 @@ import {
   buildMangaSeriesJsonPath,
   mangaLocalFileExists,
   readMangaLocalFile,
+  statMangaLocalEntry,
   writeMangaLocalFile,
 } from '../utils/storage.js';
-import { composeSeriesJson } from './library.js';
+import { composeComicInfo, composeSeriesJson } from './library.js';
 
 export type MangaLibraryMetadataInput = {
   title: string;
@@ -31,7 +33,9 @@ export type MangaLibraryMetadataSyncResult = {
 function localSeriesDirectory(row: MangaRow): string | undefined {
   const local = row.localPath?.trim() || row.localCoverPath?.trim();
   if (!local) return undefined;
-  return path.posix.dirname(local.replaceAll('\\', '/'));
+  const normalized = local.replaceAll('\\', '/');
+  if (row.localPath && row.chapterId === '.') return normalized;
+  return path.posix.dirname(normalized);
 }
 
 function normalizeTags(tags: string[]): string[] {
@@ -46,20 +50,25 @@ function normalizeTags(tags: string[]): string[] {
   return normalized;
 }
 
-export async function updateMangaLibraryMetadata(
+export async function syncMangaLibraryFiles(
   localSeriesId: string,
-  input: MangaLibraryMetadataInput,
 ): Promise<MangaLibraryMetadataSyncResult | null> {
   const rows = listMangaRowsByLocalSeries(localSeriesId);
   const first = rows[0];
   if (!first) return null;
   const canonical = selectCanonicalMangaRow(rows) ?? first;
-
-  const metadata: MangaLibraryMetadataInput = {
-    title: input.title.trim(),
-    description: input.description.trim(),
-    tags: normalizeTags(input.tags),
-  };
+  const title = canonical.seriesTitle || canonical.seriesId;
+  const description = canonical.description;
+  let rawTags: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(canonical.tags);
+    if (Array.isArray(parsed)) {
+      rawTags = parsed.filter((item): item is string => typeof item === 'string');
+    }
+  } catch {
+    rawTags = [];
+  }
+  const tags = normalizeTags(rawTags);
 
   const directories = new Set<string>();
   for (const row of rows) {
@@ -68,41 +77,82 @@ export async function updateMangaLibraryMetadata(
   }
 
   let syncedSeriesFiles = 0;
-  const seriesJson = composeSeriesJson(canonical, metadata);
+  const seriesJson = composeSeriesJson(canonical, { title, description, tags });
   for (const directory of directories) {
-    const hasLocalFile = rows.some(
+    const hasLocalEntry = rows.some(
       (row) =>
         localSeriesDirectory(row) === directory &&
-        ((row.localPath && mangaLocalFileExists(row.localPath)) ||
+        ((row.localPath && statMangaLocalEntry(row.localPath)) ||
           (row.localCoverPath && mangaLocalFileExists(row.localCoverPath))),
     );
-    if (!hasLocalFile) continue;
+    if (!hasLocalEntry) continue;
     await writeMangaLocalFile(buildMangaSeriesJsonPath(directory), Buffer.from(seriesJson, 'utf8'));
     syncedSeriesFiles += 1;
   }
 
   let updatedChapters = 0;
   for (const row of rows) {
-    if (!row.localPath || !mangaLocalFileExists(row.localPath)) continue;
-    const data = await readMangaLocalFile(row.localPath);
-    if (!data) throw new Error(`本地章节文件无法读取：${row.localPath}`);
-    const updated = updateCbzComicInfo(data, {
-      seriesTitle: metadata.title,
-      tags: metadata.tags,
-    });
-    const updatedBuffer = Buffer.from(updated);
-    await writeMangaLocalFile(row.localPath, updatedBuffer);
-    updateMangaChapterState(row.id, {
-      fileSize: updatedBuffer.length,
-      sha256: createHash('sha256').update(updatedBuffer).digest('hex'),
-    });
-    updatedChapters += 1;
+    if (!row.localPath) continue;
+    const entry = statMangaLocalEntry(row.localPath);
+    if (!entry) continue;
+    if (entry.isDirectory) {
+      try {
+        await writeMangaLocalFile(
+          `${row.localPath}/ComicInfo.xml`,
+          Buffer.from(composeComicInfo(row, row.pageCount ?? 0), 'utf8'),
+        );
+        updatedChapters += 1;
+      } catch (error) {
+        rootLogger.warn(
+          { err: error, chapterId: row.id, localPath: row.localPath },
+          'sync manga metadata to folder failed',
+        );
+      }
+      continue;
+    }
+    if (!entry.isFile) continue;
+    try {
+      const data = await readMangaLocalFile(row.localPath);
+      if (!data) throw new Error(`本地章节文件无法读取：${row.localPath}`);
+      const updated = updateCbzComicInfo(data, {
+        seriesTitle: title,
+        tags,
+        title: row.chapterTitle || `第${row.chapterIndex}话`,
+        number: row.chapterIndex,
+      });
+      const updatedBuffer = Buffer.from(updated);
+      await writeMangaLocalFile(row.localPath, updatedBuffer);
+      updateMangaChapterState(row.id, {
+        fileSize: updatedBuffer.length,
+        fileMtime: Date.now(),
+        sha256: createHash('sha256').update(updatedBuffer).digest('hex'),
+      });
+      updatedChapters += 1;
+    } catch (error) {
+      rootLogger.warn(
+        { err: error, chapterId: row.id, localPath: row.localPath },
+        'sync manga metadata to cbz failed',
+      );
+    }
   }
+  return { updatedChapters, syncedSeriesFiles };
+}
 
+export async function updateMangaLibraryMetadata(
+  localSeriesId: string,
+  input: MangaLibraryMetadataInput,
+): Promise<MangaLibraryMetadataSyncResult | null> {
+  const rows = listMangaRowsByLocalSeries(localSeriesId);
+  if (!rows.length) return null;
+  const metadata: MangaLibraryMetadataInput = {
+    title: input.title.trim(),
+    description: input.description.trim(),
+    tags: normalizeTags(input.tags),
+  };
   updateMangaSeriesMetadata(localSeriesId, {
     seriesTitle: metadata.title,
     description: metadata.description,
     tags: metadata.tags,
   });
-  return { updatedChapters, syncedSeriesFiles };
+  return syncMangaLibraryFiles(localSeriesId);
 }

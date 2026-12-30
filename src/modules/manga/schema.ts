@@ -24,7 +24,9 @@ export const manga = sqliteTable(
     downloadStatus: text('download_status').notNull().default('none'),
     downloadError: text('download_error').notNull().default(''),
     fileSize: integer('file_size'),
+    fileMtime: integer('file_mtime', { mode: 'number' }),
     sha256: text('sha256'),
+    origin: text('origin').notNull().default('managed'),
     downloadedAt: integer('downloaded_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
@@ -42,5 +44,27 @@ export const manga = sqliteTable(
   ],
 );
 
+export const mangaSource = sqliteTable(
+  'velo_manga_source',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    localSeriesId: text('local_series_id').notNull(),
+    provider: text('provider').notNull(),
+    providerName: text('provider_name').notNull().default(''),
+    providerSeriesId: text('provider_series_id').notNull(),
+    title: text('title').notNull().default(''),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('velo_manga_source_provider_series_unique').on(
+      table.provider,
+      table.providerSeriesId,
+    ),
+    index('velo_manga_source_local_series_idx').on(table.localSeriesId),
+  ],
+);
+
 export type MangaRow = typeof manga.$inferSelect;
 export type NewMangaRow = typeof manga.$inferInsert;
+export type MangaSourceRow = typeof mangaSource.$inferSelect;
