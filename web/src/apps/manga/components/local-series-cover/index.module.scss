@@ -1,0 +1,38 @@
+.coverColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  inline-size: 168px;
+}
+
+.cover {
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background-color: var(--semi-color-fill-0);
+}
+
+.coverImage {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.coverFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  font-size: 32px;
+  color: var(--semi-color-text-3);
+}
+
+@media (max-width: 768px) {
+  .coverColumn {
+    inline-size: 120px;
+  }
+}

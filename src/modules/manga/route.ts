@@ -1,12 +1,15 @@
 import { Hono } from 'hono';
 
 import {
+  generateMangaLibraryKomgaHandler,
   getMangaLibraryRootsHandler,
+  getMangaLibraryStructureHandler,
   linkMangaLibrarySeriesHandler,
   putMangaLibraryRootsHandler,
   scanMangaLibraryHandler,
   scrapeMangaLibrarySeriesHandler,
   unlinkMangaLibrarySeriesHandler,
+  updateMangaLibraryCoverHandler,
 } from './services/local-library-handlers.js';
 import {
   checkMangaLibrarySeriesUpdatesHandler,
@@ -43,6 +46,9 @@ mangaRoute.get('/library/roots', getMangaLibraryRootsHandler);
 mangaRoute.put('/library/roots', putMangaLibraryRootsHandler);
 mangaRoute.post('/library/scan', scanMangaLibraryHandler);
 mangaRoute.get('/library/series', getMangaLibrarySeriesHandler);
+mangaRoute.get('/library/series/structure', getMangaLibraryStructureHandler);
+mangaRoute.post('/library/series/cover', updateMangaLibraryCoverHandler);
+mangaRoute.post('/library/series/komga', generateMangaLibraryKomgaHandler);
 mangaRoute.post('/library/series/link', linkMangaLibrarySeriesHandler);
 mangaRoute.post('/library/series/scrape', scrapeMangaLibrarySeriesHandler);
 mangaRoute.delete('/library/series/association', unlinkMangaLibrarySeriesHandler);

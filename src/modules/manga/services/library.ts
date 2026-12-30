@@ -91,6 +91,9 @@ export type MangaLibrarySeries = {
   localCoverPath?: string;
   description: string;
   tags: string[];
+  authors: string[];
+  status: string;
+  publisher: string;
   sources: MangaLibrarySource[];
   chapterCount: number;
   localChapterCount: number;
@@ -163,6 +166,26 @@ function parseMetadata(raw: string): Record<string, unknown> {
   }
 }
 
+function seriesMetadataInfo(raw: string): {
+  authors: string[];
+  status: string;
+  publisher: string;
+} {
+  const metadata = parseMetadata(raw);
+  const authors = Array.isArray(metadata.authors)
+    ? metadata.authors
+        .filter((value): value is string => typeof value === 'string')
+        .map((value) => value.trim())
+        .filter(Boolean)
+    : typeof metadata.author === 'string' && metadata.author.trim()
+      ? [metadata.author.trim()]
+      : [];
+  const status =
+    metadata.status === 'completed' || metadata.status === 'ongoing' ? metadata.status : '';
+  const publisher = typeof metadata.publisher === 'string' ? metadata.publisher.trim() : '';
+  return { authors, status, publisher };
+}
+
 function summaryRowToSeries(
   row: MangaLibrarySeriesSummaryRow,
   sources: MangaLibrarySource[],
@@ -171,6 +194,7 @@ function summaryRowToSeries(
     sources.find(
       (source) => buildMangaLocalSeriesId(source.provider, source.seriesId) === row.localSeriesId,
     ) ?? sources[0];
+  const metadataInfo = seriesMetadataInfo(row.metadata);
   return {
     localSeriesId: row.localSeriesId,
     provider: (canonical?.provider ?? row.provider) as MangaLibraryProvider,
@@ -182,6 +206,9 @@ function summaryRowToSeries(
     ...(row.localCoverPath ? { localCoverPath: row.localCoverPath } : {}),
     description: row.description,
     tags: parseStringArray(row.tags),
+    authors: metadataInfo.authors,
+    status: metadataInfo.status,
+    publisher: metadataInfo.publisher,
     sources,
     chapterCount: Number(row.chapterCount ?? 0),
     localChapterCount: Number(row.localChapterCount ?? 0),
@@ -222,6 +249,7 @@ function rowsToSeriesDetail(
   const downloadedCount = rows.filter((row) => row.downloadStatus === 'done').length;
   const failedCount = rows.filter((row) => row.downloadStatus === 'failed').length;
   const localChapterCount = rows.filter((row) => row.origin === 'local').length;
+  const metadataInfo = seriesMetadataInfo(canonical.metadata);
   return {
     series: {
       localSeriesId: first.localSeriesId,
@@ -234,6 +262,9 @@ function rowsToSeriesDetail(
       ...(canonical.localCoverPath ? { localCoverPath: canonical.localCoverPath } : {}),
       description: canonical.description,
       tags: parseStringArray(canonical.tags),
+      authors: metadataInfo.authors,
+      status: metadataInfo.status,
+      publisher: metadataInfo.publisher,
       sources,
       chapterCount: rows.length,
       localChapterCount,
@@ -896,6 +927,12 @@ export function composeSeriesJson(
     : typeof metadata.author === 'string' && metadata.author.trim()
       ? [metadata.author.trim()]
       : [];
+  const publisher =
+    typeof metadata.publisher === 'string' && metadata.publisher.trim()
+      ? metadata.publisher.trim()
+      : first.provider !== 'local' && first.providerName
+        ? first.providerName
+        : undefined;
   return JSON.stringify(
     {
       version: '1.0.0',
@@ -904,10 +941,7 @@ export function composeSeriesJson(
         name: title,
         description_text: description,
         description_formatted: description,
-        publisher:
-          typeof metadata.publisher === 'string' && metadata.publisher
-            ? metadata.publisher
-            : first.providerName,
+        ...(publisher ? { publisher } : {}),
         ...(authors.length ? { authors } : {}),
         tags,
         ...(status ? { status } : {}),
@@ -925,6 +959,7 @@ export function composeComicInfo(row: MangaRow, pageCount: number): string {
     : [];
   const fallbackAuthor = typeof metadata.author === 'string' ? metadata.author : '';
   const writer = authors.length ? authors.join(', ') : fallbackAuthor;
+  const publisher = typeof metadata.publisher === 'string' ? metadata.publisher.trim() : '';
   const tags = parseStringArray(row.tags);
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
@@ -933,6 +968,8 @@ export function composeComicInfo(row: MangaRow, pageCount: number): string {
     `  <Title>${escapeXml(row.chapterTitle || `第${row.chapterIndex}话`)}</Title>`,
     `  <Number>${row.chapterIndex}</Number>`,
     writer ? `  <Writer>${escapeXml(writer)}</Writer>` : '',
+    row.description ? `  <Summary>${escapeXml(row.description)}</Summary>` : '',
+    publisher ? `  <Publisher>${escapeXml(publisher)}</Publisher>` : '',
     tags.length ? `  <Genre>${escapeXml(tags.join(', '))}</Genre>` : '',
     tags.length ? `  <Tags>${escapeXml(tags.join(', '))}</Tags>` : '',
     `  <PageCount>${pageCount}</PageCount>`,

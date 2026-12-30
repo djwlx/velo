@@ -15,6 +15,7 @@ export type MangaLibrarySeriesSummaryRow = {
   seriesCoverUrl: string | null;
   description: string;
   tags: string;
+  metadata: string;
   localCoverPath: string | null;
   chapterCount: number;
   localChapterCount: number;
@@ -71,6 +72,7 @@ export function listMangaLibrarySeries(query: MangaLibrarySeriesQuery): {
       seriesCoverUrl: sql<string | null>`max(${manga.seriesCoverUrl})`,
       description: sql<string>`max(${manga.description})`,
       tags: sql<string>`max(${manga.tags})`,
+      metadata: sql<string>`max(${manga.metadata})`,
       localCoverPath: sql<string | null>`max(${manga.localCoverPath})`,
       chapterCount: count(),
       localChapterCount: sql<number>`sum(case when ${manga.origin} = 'local' then 1 else 0 end)`,

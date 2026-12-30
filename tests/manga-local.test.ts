@@ -13,6 +13,7 @@ import {
   matchesChapterKeys,
 } from '../src/modules/manga/utils/chapter-match.js';
 import { parseComicInfoXml, parseSeriesJson } from '../src/modules/manga/utils/metadata-files.js';
+import { resolveLocalSeriesDirectory } from '../src/modules/manga/utils/series.js';
 
 test('validates manga library roots config', () => {
   assert.equal(validateMangaConfigValue(ConfigKey.mangaLibraryRoots, ''), undefined);
@@ -88,6 +89,44 @@ test('matches local and provider chapter names', () => {
   assert.equal(matchesChapterKeys(buildChapterMatchKeys(['序章']), ['序 章']), true);
 });
 
+test('resolves local series directory from chapter rows', () => {
+  const base = {
+    id: 1,
+    provider: 'local',
+    providerName: '本地',
+    seriesId: 'local:test',
+    localSeriesId: 'local:test',
+    seriesTitle: '',
+    seriesUrl: '',
+    seriesCoverUrl: null,
+    description: '',
+    tags: '[]',
+    metadata: '{}',
+    chapterId: 'chapter-01',
+    chapterTitle: '',
+    chapterIndex: 1,
+    pageCount: null,
+    quality: 'local',
+    localPath: '/mnt/manga/demo/01.cbz',
+    localCoverPath: null,
+    downloadStatus: 'done',
+    downloadError: '',
+    fileSize: null,
+    fileMtime: null,
+    sha256: null,
+    origin: 'local',
+    downloadedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  assert.equal(resolveLocalSeriesDirectory([base]), '/mnt/manga/demo');
+  assert.equal(
+    resolveLocalSeriesDirectory([{ ...base, chapterId: '.', localPath: '/mnt/manga/demo' }]),
+    '/mnt/manga/demo',
+  );
+  assert.equal(resolveLocalSeriesDirectory([]), undefined);
+});
+
 test('reads and updates ComicInfo inside CBZ', async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'velo-cbz-'));
   try {
@@ -110,12 +149,18 @@ test('reads and updates ComicInfo inside CBZ', async () => {
       tags: ['新标签'],
       title: '第一话',
       number: 1,
+      writer: '作者甲',
+      summary: '新简介',
+      publisher: '出版社',
     });
     writeFileSync(file, Buffer.from(updated));
     const updatedParsed = parseComicInfoXml((await readCbzComicInfo(file)) ?? '');
     assert.equal(updatedParsed.series, '新名');
     assert.equal(updatedParsed.title, '第一话');
     assert.equal(updatedParsed.number, 1);
+    assert.equal(updatedParsed.summary, '新简介');
+    assert.equal(updatedParsed.publisher, '出版社');
+    assert.deepEqual(updatedParsed.authors, ['作者甲']);
     assert.deepEqual(updatedParsed.tags, ['新标签']);
   } finally {
     rmSync(directory, { recursive: true, force: true });

@@ -94,6 +94,9 @@ export type MangaLibrarySeries = {
   localCoverPath?: string;
   description: string;
   tags: string[];
+  authors: string[];
+  status: string;
+  publisher: string;
   sources: MangaLibrarySource[];
   chapterCount: number;
   localChapterCount: number;
@@ -131,6 +134,43 @@ export type MangaLibraryListResult = {
 export type MangaLibrarySeriesDetail = {
   series: MangaLibrarySeries;
   chapters: MangaLibraryChapter[];
+};
+
+export type MangaLibraryStructureChapter = {
+  id: number;
+  index: number;
+  title: string;
+  localPath: string;
+  kind: 'cbz' | 'folder' | 'missing';
+  exists: boolean;
+  hasComicInfo: boolean;
+  pageCount: number;
+};
+
+export type MangaLibraryStructureEntry = {
+  name: string;
+  kind: 'file' | 'directory';
+  size?: number;
+  role: 'seriesJson' | 'cover' | 'chapter' | 'other';
+  chapterId?: number;
+};
+
+export type MangaLibraryStructure = {
+  localSeriesId: string;
+  directory?: string;
+  directoryExists: boolean;
+  seriesJson: { exists: boolean; valid: boolean };
+  cover: { exists: boolean; fileName?: string };
+  chapters: MangaLibraryStructureChapter[];
+  entries: MangaLibraryStructureEntry[];
+  komgaReady: boolean;
+};
+
+export type MangaLibraryKomgaResult = {
+  syncedSeriesFiles: number;
+  updatedChapters: number;
+  cover: boolean;
+  structure: MangaLibraryStructure;
 };
 
 export type MangaLibraryChapterPages = {
@@ -428,12 +468,47 @@ export const getMangaLibrarySeries = (
 
 export const updateMangaLibraryMetadata = (
   localSeriesId: string,
-  input: { title: string; description: string; tags: string[] }
+  input: {
+    title: string;
+    description: string;
+    tags: string[];
+    authors?: string[];
+    status?: string;
+    publisher?: string;
+  }
 ) =>
   request<MangaLibrarySeriesDetail>('/manga/library/series/metadata', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ localSeriesId, ...input }),
+  });
+
+export const getMangaLibraryStructure = (
+  localSeriesId: string,
+  options: { signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ localSeriesId });
+  return request<MangaLibraryStructure>(
+    `/manga/library/series/structure?${params.toString()}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const updateMangaLibraryCover = (localSeriesId: string, file: File) => {
+  const body = new FormData();
+  body.append('localSeriesId', localSeriesId);
+  body.append('file', file);
+  return request<MangaLibrarySeriesDetail>('/manga/library/series/cover', {
+    method: 'POST',
+    body,
+  });
+};
+
+export const generateMangaLibraryKomgaData = (localSeriesId: string) =>
+  request<MangaLibraryKomgaResult>('/manga/library/series/komga', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localSeriesId }),
   });
 
 export const deleteMangaLibrarySeries = (localSeriesId: string) =>

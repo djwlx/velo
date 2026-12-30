@@ -60,7 +60,7 @@
   max-inline-size: 240px;
 }
 
-.summaryCard,
+.overviewCard,
 .editorCard,
 .updatePanel,
 .chapterSection {
@@ -73,10 +73,30 @@
   background-color: var(--semi-color-bg-2);
 }
 
+.overviewCard {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.overviewInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
 .editorField {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.editorRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .editorActions {
@@ -161,5 +181,13 @@
     padding-block: 16px;
     padding-inline: 16px;
     gap: 16px;
+  }
+
+  .overviewCard {
+    flex-direction: column;
+  }
+
+  .editorRow {
+    grid-template-columns: 1fr;
   }
 }

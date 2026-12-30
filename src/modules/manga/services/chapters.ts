@@ -12,6 +12,7 @@ import {
   updateMangaChapterOrder,
   updateMangaChapterState,
 } from '../repositories/library.js';
+import type { MangaRow } from '../schema.js';
 import { updateCbzComicInfo } from '../utils/cbz.js';
 import {
   mangaLocalFileExists,
@@ -49,6 +50,31 @@ function parseStringArray(raw: string): string[] {
   } catch {
     return [];
   }
+}
+
+function comicInfoExtras(row: MangaRow): { writer: string; summary: string; publisher: string } {
+  let metadata: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(row.metadata);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      metadata = parsed as Record<string, unknown>;
+    }
+  } catch {
+    metadata = {};
+  }
+  const authors = Array.isArray(metadata.authors)
+    ? metadata.authors.filter((value): value is string => typeof value === 'string')
+    : [];
+  const writer = authors.length
+    ? authors.join(', ')
+    : typeof metadata.author === 'string'
+      ? metadata.author
+      : '';
+  return {
+    writer,
+    summary: row.description,
+    publisher: typeof metadata.publisher === 'string' ? metadata.publisher : '',
+  };
 }
 
 export async function updateMangaLibraryChapter(
@@ -114,6 +140,7 @@ export async function updateMangaLibraryChapter(
           tags: parseStringArray(updatedRow.tags),
           title: nextTitle,
           number: updatedRow.chapterIndex,
+          ...comicInfoExtras(updatedRow),
         });
         const updatedBuffer = Buffer.from(updated);
         await writeMangaLocalFile(updatedRow.localPath, updatedBuffer);

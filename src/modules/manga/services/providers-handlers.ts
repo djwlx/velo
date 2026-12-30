@@ -351,11 +351,41 @@ export const updateMangaLibraryMetadataHandler: Handler = async (c) => {
   if (tags.length > 100 || tags.some((tag) => tag.length > 50)) {
     return c.json(fail('mangaMetadataTagsInvalid', ErrorCode.ValidationFailed), 400);
   }
+  let authors: string[] | undefined;
+  if (record.authors !== undefined) {
+    if (!Array.isArray(record.authors) || record.authors.some((item) => typeof item !== 'string')) {
+      return c.json(fail('mangaMetadataAuthorsInvalid', ErrorCode.ValidationFailed), 400);
+    }
+    authors = [...new Set(record.authors.map((item) => (item as string).trim()).filter(Boolean))];
+    if (authors.length > 20 || authors.some((author) => author.length > 100)) {
+      return c.json(fail('mangaMetadataAuthorsInvalid', ErrorCode.ValidationFailed), 400);
+    }
+  }
+  let status: string | undefined;
+  if (record.status !== undefined) {
+    if (
+      typeof record.status !== 'string' ||
+      !['', 'ongoing', 'completed'].includes(record.status.trim())
+    ) {
+      return c.json(fail('mangaMetadataStatusInvalid', ErrorCode.ValidationFailed), 400);
+    }
+    status = record.status.trim();
+  }
+  let publisher: string | undefined;
+  if (record.publisher !== undefined) {
+    if (typeof record.publisher !== 'string' || record.publisher.trim().length > 200) {
+      return c.json(fail('mangaMetadataPublisherInvalid', ErrorCode.ValidationFailed), 400);
+    }
+    publisher = record.publisher.trim();
+  }
   try {
     const result = await updateMangaLibraryMetadata(localSeriesId, {
       title,
       description,
       tags,
+      ...(authors !== undefined ? { authors } : {}),
+      ...(status !== undefined ? { status } : {}),
+      ...(publisher !== undefined ? { publisher } : {}),
     });
     if (!result) {
       return c.json(fail('mangaLibrarySeriesNotFound', ErrorCode.ResourceNotFound), 404);

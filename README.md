@@ -186,10 +186,13 @@ The local-only library scans configured absolute directories stored in config ke
 
 - `GET /api/manga/library/roots`, `PUT /api/manga/library/roots`: list or replace root directories (`{ "roots": ["/absolute/path"] }`).
 - `POST /api/manga/library/scan`: scan configured roots and update `velo_manga` (`origin = 'local'`), returning scan counts and per-path errors.
+- `GET /api/manga/library/series/structure?localSeriesId=`: inspect the local series directory layout and Komga readiness (`series.json`, cover image, chapter files, per-chapter `ComicInfo.xml`).
+- `POST /api/manga/library/series/cover`: upload a replacement cover image (`multipart/form-data` with `localSeriesId` and `file`), normalized to JPEG and written to the series `cover.jpg`.
+- `POST /api/manga/library/series/komga`: generate Komga-compatible metadata for the series, writing `series.json`, `cover.jpg` (if missing), and `ComicInfo.xml` into every chapter archive or image folder.
 - `POST /api/manga/library/series/link`: link a local series to a provider series (`{ localSeriesId, provider, seriesId }`) and scrape metadata/cover back into DB, `series.json`, and chapter `ComicInfo.xml` files.
 - `POST /api/manga/library/series/scrape`: re-scrape metadata for an already linked series.
 - `DELETE /api/manga/library/series/association`: unlink a provider source; linked sources are stored in `velo_manga_source` and only linked series participate in update checks and automatic downloads.
-- Local chapter pages are served from both CBZ archives and image folders via the existing `/library/chapter/:id/pages` endpoints; updating metadata writes back to CBZ `ComicInfo.xml`, folder `ComicInfo.xml`, and `series.json`.
+- Local chapter pages are served from both CBZ archives and image folders via the existing `/library/chapter/:id/pages` endpoints; updating metadata writes back to CBZ `ComicInfo.xml`, folder `ComicInfo.xml`, and `series.json`. Metadata editing covers title, description, tags, authors, status, and publisher.
 
 ## Permissions
 

@@ -12,6 +12,7 @@ import {
   Button,
   Input,
   Modal,
+  Select,
   Space,
   Tag,
   TagInput,
@@ -26,7 +27,9 @@ import {
   checkMangaLibrarySeriesUpdates,
   deleteMangaLibraryChapter,
   deleteMangaLibrarySeries,
+  generateMangaLibraryKomgaData,
   getMangaLibrarySeries,
+  getMangaLibraryStructure,
   reorderMangaLibraryChapters,
   scrapeMangaLibrarySeries,
   startMangaLibraryUpdates,
@@ -37,13 +40,22 @@ import {
 import type {
   MangaLibraryChapter,
   MangaLibrarySeriesDetail,
+  MangaLibraryStructure,
   MangaLibraryUpdateCheckResult,
 } from '@/services/manga';
 
 import { LocalChapterList } from '../components/local-chapter-list';
+import { LocalSeriesCover } from '../components/local-series-cover';
+import { LocalSeriesStructure } from '../components/local-series-structure';
 import { ScrapeModal } from '../components/scrape-modal';
 import { notifyMangaLibraryChanged } from '../events';
 import styles from './index.module.scss';
+
+const SERIES_STATUS_OPTIONS = [
+  { label: '未设置', value: '' },
+  { label: '连载中', value: 'ongoing' },
+  { label: '已完结', value: 'completed' },
+];
 
 function LocalSeriesPageContent() {
   const [, navigate] = useLocation();
@@ -56,10 +68,18 @@ function LocalSeriesPageContent() {
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editTags, setEditTags] = useState<string[]>([]);
+  const [editAuthors, setEditAuthors] = useState<string[]>([]);
+  const [editStatus, setEditStatus] = useState('');
+  const [editPublisher, setEditPublisher] = useState('');
   const [saving, setSaving] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [checking, setChecking] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [structure, setStructure] = useState<MangaLibraryStructure | null>(
+    null
+  );
+  const [structureLoading, setStructureLoading] = useState(false);
+  const [generatingKomga, setGeneratingKomga] = useState(false);
   const [updateCheck, setUpdateCheck] =
     useState<MangaLibraryUpdateCheckResult | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -101,11 +121,35 @@ function LocalSeriesPageContent() {
     return () => controller.abort();
   }, [localSeriesId, reloadKey]);
 
+  useEffect(() => {
+    if (!localSeriesId) return;
+    const controller = new AbortController();
+    setStructureLoading(true);
+    void getMangaLibraryStructure(localSeriesId, {
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        setStructure(response.data);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setStructure(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setStructureLoading(false);
+      });
+    return () => controller.abort();
+  }, [localSeriesId, reloadKey]);
+
   const startEditing = () => {
     if (!detail) return;
     setEditTitle(detail.series.title);
     setEditDescription(detail.series.description);
     setEditTags([...detail.series.tags]);
+    setEditAuthors([...detail.series.authors]);
+    setEditStatus(detail.series.status);
+    setEditPublisher(detail.series.publisher);
     setEditing(true);
   };
 
@@ -327,10 +371,14 @@ function LocalSeriesPageContent() {
           title,
           description: editDescription.trim(),
           tags: editTags.map((tag) => tag.trim()).filter(Boolean),
+          authors: editAuthors.map((author) => author.trim()).filter(Boolean),
+          status: editStatus,
+          publisher: editPublisher.trim(),
         }
       );
       setDetail(response.data);
       setEditing(false);
+      setReloadKey((value) => value + 1);
       toast.add({
         type: 'success',
         title: '元信息已保存并同步到本地文件',
@@ -340,6 +388,34 @@ function LocalSeriesPageContent() {
       // 请求层已经提示错误。
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCoverUpdated = (nextDetail: MangaLibrarySeriesDetail) => {
+    setDetail(nextDetail);
+    setReloadKey((value) => value + 1);
+    notifyMangaLibraryChanged();
+  };
+
+  const handleGenerateKomga = async () => {
+    if (!localSeriesId || generatingKomga) return;
+    setGeneratingKomga(true);
+    try {
+      const response = await generateMangaLibraryKomgaData(localSeriesId);
+      const result = response.data;
+      setStructure(result.structure);
+      setReloadKey((value) => value + 1);
+      toast.add({
+        type: 'success',
+        title: `已生成 Komga 数据：series.json${
+          result.cover ? '、cover.jpg' : ''
+        }，更新 ${result.updatedChapters} 话 ComicInfo.xml`,
+      });
+      notifyMangaLibraryChanged();
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setGeneratingKomga(false);
     }
   };
 
@@ -445,67 +521,17 @@ function LocalSeriesPageContent() {
 
       {detail ? (
         <>
-          {editing ? (
-            <section className={styles.editorCard}>
-              <div className={styles.editorField}>
-                <Typography.Text type="tertiary" size="small">
-                  标题
-                </Typography.Text>
-                <Input
-                  value={editTitle}
-                  onChange={setEditTitle}
-                  maxLength={300}
-                  disabled={saving}
-                  placeholder="漫画标题"
-                  aria-label="漫画标题"
-                />
-              </div>
-              <div className={styles.editorField}>
-                <Typography.Text type="tertiary" size="small">
-                  简介
-                </Typography.Text>
-                <TextArea
-                  value={editDescription}
-                  onChange={setEditDescription}
-                  maxLength={10000}
-                  disabled={saving}
-                  autosize={{ minRows: 3, maxRows: 8 }}
-                  placeholder="漫画简介"
-                  aria-label="漫画简介"
-                />
-              </div>
-              <div className={styles.editorField}>
-                <Typography.Text type="tertiary" size="small">
-                  标签
-                </Typography.Text>
-                <TagInput
-                  value={editTags}
-                  onChange={setEditTags}
-                  separator=","
-                  addOnBlur
-                  showClear
-                  max={100}
-                  maxLength={50}
-                  disabled={saving}
-                  placeholder="输入标签后回车"
-                  aria-label="漫画标签"
-                />
-              </div>
-              <div className={styles.editorActions}>
-                <Button onClick={cancelEditing} disabled={saving}>
-                  取消
-                </Button>
-                <Button
-                  theme="solid"
-                  loading={saving}
-                  onClick={() => void handleSave()}
-                >
-                  保存
-                </Button>
-              </div>
-            </section>
-          ) : (
-            <section className={styles.summaryCard}>
+          <section className={styles.overviewCard}>
+            <LocalSeriesCover
+              localSeriesId={detail.series.localSeriesId}
+              coverPath={detail.series.localCoverPath}
+              coverUrl={detail.series.coverUrl}
+              disabled={
+                busy || editing || checking || updating || generatingKomga
+              }
+              onUpdated={handleCoverUpdated}
+            />
+            <div className={styles.overviewInfo}>
               {detail.series.description ? (
                 <Typography.Paragraph
                   type="tertiary"
@@ -514,6 +540,34 @@ function LocalSeriesPageContent() {
                 >
                   {detail.series.description}
                 </Typography.Paragraph>
+              ) : null}
+              {detail.series.status ||
+              detail.series.authors.length > 0 ||
+              detail.series.publisher ? (
+                <div className={styles.tags}>
+                  {detail.series.status ? (
+                    <Tag
+                      size="small"
+                      color={
+                        detail.series.status === 'completed' ? 'green' : 'blue'
+                      }
+                    >
+                      {detail.series.status === 'completed'
+                        ? '已完结'
+                        : '连载中'}
+                    </Tag>
+                  ) : null}
+                  {detail.series.authors.length > 0 ? (
+                    <Tag size="small" color="cyan">
+                      作者：{detail.series.authors.join('、')}
+                    </Tag>
+                  ) : null}
+                  {detail.series.publisher ? (
+                    <Tag size="small" color="white">
+                      出版社：{detail.series.publisher}
+                    </Tag>
+                  ) : null}
+                </div>
               ) : null}
               {detail.series.tags.length > 0 ? (
                 <div className={styles.tags}>
@@ -591,8 +645,124 @@ function LocalSeriesPageContent() {
                   </Typography.Text>
                 )}
               </div>
+            </div>
+          </section>
+
+          {editing ? (
+            <section className={styles.editorCard}>
+              <div className={styles.editorField}>
+                <Typography.Text type="tertiary" size="small">
+                  标题
+                </Typography.Text>
+                <Input
+                  value={editTitle}
+                  onChange={setEditTitle}
+                  maxLength={300}
+                  disabled={saving}
+                  placeholder="漫画标题"
+                  aria-label="漫画标题"
+                />
+              </div>
+              <div className={styles.editorField}>
+                <Typography.Text type="tertiary" size="small">
+                  简介
+                </Typography.Text>
+                <TextArea
+                  value={editDescription}
+                  onChange={setEditDescription}
+                  maxLength={10000}
+                  disabled={saving}
+                  autosize={{ minRows: 3, maxRows: 8 }}
+                  placeholder="漫画简介"
+                  aria-label="漫画简介"
+                />
+              </div>
+              <div className={styles.editorField}>
+                <Typography.Text type="tertiary" size="small">
+                  标签
+                </Typography.Text>
+                <TagInput
+                  value={editTags}
+                  onChange={setEditTags}
+                  separator=","
+                  addOnBlur
+                  showClear
+                  max={100}
+                  maxLength={50}
+                  disabled={saving}
+                  placeholder="输入标签后回车"
+                  aria-label="漫画标签"
+                />
+              </div>
+              <div className={styles.editorRow}>
+                <div className={styles.editorField}>
+                  <Typography.Text type="tertiary" size="small">
+                    作者
+                  </Typography.Text>
+                  <TagInput
+                    value={editAuthors}
+                    onChange={setEditAuthors}
+                    separator=","
+                    addOnBlur
+                    showClear
+                    max={20}
+                    maxLength={100}
+                    disabled={saving}
+                    placeholder="输入作者后回车"
+                    aria-label="漫画作者"
+                  />
+                </div>
+                <div className={styles.editorField}>
+                  <Typography.Text type="tertiary" size="small">
+                    连载状态
+                  </Typography.Text>
+                  <Select
+                    value={editStatus}
+                    optionList={SERIES_STATUS_OPTIONS}
+                    disabled={saving}
+                    aria-label="连载状态"
+                    onChange={(value) =>
+                      setEditStatus(typeof value === 'string' ? value : '')
+                    }
+                  />
+                </div>
+              </div>
+              <div className={styles.editorField}>
+                <Typography.Text type="tertiary" size="small">
+                  出版社
+                </Typography.Text>
+                <Input
+                  value={editPublisher}
+                  onChange={setEditPublisher}
+                  maxLength={200}
+                  disabled={saving}
+                  placeholder="出版社"
+                  aria-label="出版社"
+                />
+              </div>
+              <div className={styles.editorActions}>
+                <Button onClick={cancelEditing} disabled={saving}>
+                  取消
+                </Button>
+                <Button
+                  theme="solid"
+                  loading={saving}
+                  onClick={() => void handleSave()}
+                >
+                  保存
+                </Button>
+              </div>
             </section>
-          )}
+          ) : null}
+
+          <LocalSeriesStructure
+            structure={structure}
+            loading={structureLoading}
+            generating={generatingKomga}
+            disabled={busy || editing || checking || updating}
+            onRefresh={() => setReloadKey((value) => value + 1)}
+            onGenerate={() => void handleGenerateKomga()}
+          />
 
           {updateCheck &&
           (updateCheck.updates.length > 0 ||
