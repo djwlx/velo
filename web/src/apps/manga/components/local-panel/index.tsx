@@ -34,7 +34,10 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
     useMangaLibrary({ keyword, refreshKey: refreshKey + localVersion });
 
   useEffect(() => {
-    const handleChanged = () => setLocalVersion((value) => value + 1);
+    const handleChanged = () => {
+      setLocalVersion((value) => value + 1);
+      setUpdateCheck(null);
+    };
     window.addEventListener(MANGA_LIBRARY_CHANGED_EVENT, handleChanged);
     return () =>
       window.removeEventListener(MANGA_LIBRARY_CHANGED_EVENT, handleChanged);

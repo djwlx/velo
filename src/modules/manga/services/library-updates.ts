@@ -322,10 +322,7 @@ export async function startMangaLibraryUpdates(
     const task = createMangaDownloadTask({
       localSeriesId: target.localSeriesId,
       seriesTitle: title,
-      quality: preferredQuality(
-        firstSource?.provider ?? 'jmcomic',
-        listMangaRowsByLocalSeries(target.localSeriesId),
-      ),
+      quality: 'original',
     });
     return {
       started: {

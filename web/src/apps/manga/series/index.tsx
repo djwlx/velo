@@ -202,6 +202,7 @@ function LocalSeriesPageContent() {
           title: `已删除：${chapter.title}`,
         });
         setDeleteTarget(null);
+        setUpdateCheck(null);
         notifyMangaLibraryChanged();
         if (detail.chapters.length <= 1) {
           navigate('/manga');
@@ -221,27 +222,9 @@ function LocalSeriesPageContent() {
     input: { title: string; index: number }
   ) => {
     if (!detail) return;
-    const response = await updateMangaLibraryChapter(chapter.id, input);
-    if (input.index !== chapter.index) {
-      setReloadKey((value) => value + 1);
-    } else {
-      setDetail((current) =>
-        current
-          ? {
-              ...current,
-              chapters: current.chapters.map((item) =>
-                item.id === chapter.id
-                  ? {
-                      ...item,
-                      title: response.data.title,
-                      index: response.data.index,
-                    }
-                  : item
-              ),
-            }
-          : current
-      );
-    }
+    await updateMangaLibraryChapter(chapter.id, input);
+    setReloadKey((value) => value + 1);
+    setUpdateCheck(null);
     toast.add({ type: 'success', title: '章节信息已更新' });
     notifyMangaLibraryChanged();
   };
@@ -262,6 +245,8 @@ function LocalSeriesPageContent() {
         detail.series.localSeriesId,
         normalized.map((chapter) => chapter.id)
       );
+      setReloadKey((value) => value + 1);
+      setUpdateCheck(null);
       toast.add({ type: 'success', title: '章节顺序已保存' });
       notifyMangaLibraryChanged();
     } catch {

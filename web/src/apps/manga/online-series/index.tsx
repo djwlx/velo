@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   IconArrowLeft,
   IconDownload,
@@ -34,12 +34,16 @@ function OnlineSeriesPageContent() {
   const [reloadKey, setReloadKey] = useState(0);
   const autoPreviewOpenedRef = useRef(false);
 
-  const seriesPagePath = `/manga/online-series?${new URLSearchParams({
-    provider,
-    id: seriesId,
-    title: fallbackTitle,
-    providerName,
-  }).toString()}`;
+  const seriesPagePath = useMemo(
+    () =>
+      `/manga/online-series?${new URLSearchParams({
+        provider,
+        id: seriesId,
+        title: fallbackTitle,
+        providerName,
+      }).toString()}`,
+    [fallbackTitle, provider, providerName, seriesId]
+  );
 
   useEffect(() => {
     if (!provider || !seriesId) {
