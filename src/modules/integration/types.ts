@@ -42,6 +42,8 @@ export type PicProvider = {
   name: string;
   category: PicCategory;
   referer?: string;
+  /** 下载正文图片时额外附带的请求头；值为 null 表示移除默认请求头。 */
+  imageHeaders?: Readonly<Record<string, string | null>>;
   random(options?: PicSearchOptions): Promise<ProviderPic | null>;
   isAvailable(options?: PicRequestOptions): Promise<boolean>;
   /** 获取某一天（YYYY-MM-DD）的全部内容，用于按日期查询。 */

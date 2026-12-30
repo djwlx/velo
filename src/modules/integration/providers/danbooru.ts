@@ -88,6 +88,14 @@ export const danbooruProvider: PicProvider = {
   key: 'danbooru',
   name: 'Danbooru',
   category: 2,
+  // Danbooru 使用的 Cloudflare 会拦截普通浏览器 UA 与 Sec-Fetch 跨站请求头，
+  // 下载图片需保持与 API 一致的自定义 UA。
+  imageHeaders: {
+    'User-Agent': DANBOORU_UA,
+    'Sec-Fetch-Dest': null,
+    'Sec-Fetch-Mode': null,
+    'Sec-Fetch-Site': null,
+  },
   isAvailable(options: PicRequestOptions = {}) {
     return probeUrl(`${DANBOORU_API}/posts.json`, {
       params: { limit: 1 },

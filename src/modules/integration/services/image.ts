@@ -80,14 +80,30 @@ async function requestImageWithRetry(
   throw lastError instanceof Error ? lastError : new Error('image fetch failed');
 }
 
+function mergeImageHeaders(
+  base: Record<string, string>,
+  overrides: Readonly<Record<string, string | null>> | undefined,
+): Record<string, string> {
+  const result = { ...base };
+  for (const [name, value] of Object.entries(overrides ?? {})) {
+    const lowerName = name.toLowerCase();
+    for (const key of Object.keys(result)) {
+      if (key.toLowerCase() === lowerName) delete result[key];
+    }
+    if (value !== null) result[name] = value;
+  }
+  return result;
+}
+
 export async function fetchProviderImageBySource(
   providerKey: string,
   url: string,
 ): Promise<{ body: NonNullable<Response['body']>; contentType: string }> {
   const provider = findPicProvider(providerKey);
+  const baseHeaders = mergeImageHeaders(IMAGE_REQUEST_HEADERS, provider?.imageHeaders);
   const headerVariants = provider?.referer
-    ? [{ ...IMAGE_REQUEST_HEADERS, Referer: provider.referer }, IMAGE_REQUEST_HEADERS]
-    : [IMAGE_REQUEST_HEADERS];
+    ? [mergeImageHeaders(baseHeaders, { Referer: provider.referer }), baseHeaders]
+    : [baseHeaders];
   let lastError: unknown;
 
   for (const headers of headerVariants) {
