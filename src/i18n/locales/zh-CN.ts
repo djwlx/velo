@@ -46,6 +46,7 @@ export const zhCN = {
   mangaMetadataDescriptionInvalid: '漫画简介长度不能超过 10000 个字符',
   mangaMetadataTagsInvalid: '标签最多 100 个，单个标签长度不能超过 50 个字符',
   mangaMetadataSyncFailed: '同步元信息到本地文件失败',
+  mangaChapterTitleInvalid: '章节名称不能为空且长度不能超过 300 个字符',
   mangaLibraryChapterNotFound: '本地漫画章节不存在或文件已丢失',
   mangaLibraryPageNotFound: '漫画页面不存在',
   mangaProviderSearchFailed: '漫画搜索失败',

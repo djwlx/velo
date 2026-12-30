@@ -106,6 +106,8 @@ export function createCbz(entries: CbzEntry[]): Uint8Array {
 export type CbzMetadataUpdate = {
   seriesTitle: string;
   tags: string[];
+  title?: string;
+  number?: number;
 };
 
 const EOCD_SIGNATURE = 0x06054b50;
@@ -204,12 +206,20 @@ function readZipEntries(buffer: Buffer): CbzEntry[] | null {
   return entries;
 }
 
-function buildComicInfoXml(seriesTitle: string, tags: string[], imageCount: number): string {
+function buildComicInfoXml(
+  seriesTitle: string,
+  tags: string[],
+  imageCount: number,
+  title?: string,
+  number?: number,
+): string {
   const tagsText = escapeXmlText(tags.join(', '));
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     '<ComicInfo>',
     `  <Series>${escapeXmlText(seriesTitle)}</Series>`,
+    ...(title ? [`  <Title>${escapeXmlText(title)}</Title>`] : []),
+    ...(number !== undefined ? [`  <Number>${number}</Number>`] : []),
     `  <Genre>${tagsText}</Genre>`,
     `  <Tags>${tagsText}</Tags>`,
     `  <PageCount>${imageCount}</PageCount>`,
@@ -236,13 +246,18 @@ export function updateCbzComicInfo(buffer: Uint8Array, update: CbzMetadataUpdate
     const entry = entries[comicInfoIndex]!;
     let xml = Buffer.from(entry.data).toString('utf8');
     xml = setXmlTag(xml, 'Series', update.seriesTitle);
+    if (update.title !== undefined) xml = setXmlTag(xml, 'Title', update.title);
+    if (update.number !== undefined) xml = setXmlTag(xml, 'Number', String(update.number));
     xml = setXmlTag(xml, 'Genre', tagsText);
     xml = setXmlTag(xml, 'Tags', tagsText);
     entries[comicInfoIndex] = { name: entry.name, data: Buffer.from(xml, 'utf8') };
   } else {
     entries.push({
       name: 'ComicInfo.xml',
-      data: Buffer.from(buildComicInfoXml(update.seriesTitle, update.tags, imageCount), 'utf8'),
+      data: Buffer.from(
+        buildComicInfoXml(update.seriesTitle, update.tags, imageCount, update.title, update.number),
+        'utf8',
+      ),
     });
   }
   return createCbz(entries);

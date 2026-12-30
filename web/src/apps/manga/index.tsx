@@ -12,7 +12,6 @@ type MangaTab = 'search' | 'local';
 
 function MangaManagementPage() {
   const [activeTab, setActiveTab] = useState<MangaTab>('search');
-  const [libraryVersion, setLibraryVersion] = useState(0);
 
   return (
     <main className={styles.page}>
@@ -31,12 +30,10 @@ function MangaManagementPage() {
         onChange={(key) => setActiveTab(key as MangaTab)}
       >
         <TabPane itemKey="search" tab="搜索">
-          <SearchPanel
-            onDownloadStarted={() => setLibraryVersion((value) => value + 1)}
-          />
+          <SearchPanel />
         </TabPane>
         <TabPane itemKey="local" tab="本地漫画">
-          <LocalPanel refreshKey={libraryVersion} />
+          <LocalPanel />
         </TabPane>
       </Tabs>
     </main>

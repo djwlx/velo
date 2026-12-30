@@ -30,7 +30,7 @@ export function LocalSeriesCard({
   series: MangaLibrarySeries;
   onOpen: (series: MangaLibrarySeries) => void;
 }) {
-  const localUrl = getMangaLocalCoverUrl(series.provider, series.seriesId);
+  const localUrl = getMangaLocalCoverUrl(series.localSeriesId);
   const [coverSrc, setCoverSrc] = useState<string | undefined>(() =>
     series.localCoverPath ? localUrl : series.coverUrl
   );
@@ -85,6 +85,11 @@ export function LocalSeriesCard({
           <Tag size="small" color="blue">
             {series.providerName}
           </Tag>
+          {series.sources.length > 1 ? (
+            <Tag size="small" color="cyan">
+              {series.sources.length} 个来源
+            </Tag>
+          ) : null}
           <Tag size="small" color={progressStatus(series)}>
             {progressLabel(series)}
           </Tag>

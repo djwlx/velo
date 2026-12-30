@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 import {
-  listMangaRowsBySeries,
+  listMangaRowsByLocalSeries,
   updateMangaChapterState,
   updateMangaSeriesMetadata,
 } from '../repositories/library.js';
 import type { MangaRow } from '../schema.js';
-import type { MangaLibraryProvider } from '../services/library.js';
 import { updateCbzComicInfo } from '../utils/cbz.js';
+import { selectCanonicalMangaRow } from '../utils/series.js';
 import {
   buildMangaSeriesJsonPath,
   mangaLocalFileExists,
@@ -47,13 +47,13 @@ function normalizeTags(tags: string[]): string[] {
 }
 
 export async function updateMangaLibraryMetadata(
-  provider: MangaLibraryProvider,
-  seriesId: string,
+  localSeriesId: string,
   input: MangaLibraryMetadataInput,
 ): Promise<MangaLibraryMetadataSyncResult | null> {
-  const rows = listMangaRowsBySeries(provider, seriesId);
+  const rows = listMangaRowsByLocalSeries(localSeriesId);
   const first = rows[0];
   if (!first) return null;
+  const canonical = selectCanonicalMangaRow(rows) ?? first;
 
   const metadata: MangaLibraryMetadataInput = {
     title: input.title.trim(),
@@ -68,7 +68,7 @@ export async function updateMangaLibraryMetadata(
   }
 
   let syncedSeriesFiles = 0;
-  const seriesJson = composeSeriesJson(first, metadata);
+  const seriesJson = composeSeriesJson(canonical, metadata);
   for (const directory of directories) {
     const hasLocalFile = rows.some(
       (row) =>
@@ -99,7 +99,7 @@ export async function updateMangaLibraryMetadata(
     updatedChapters += 1;
   }
 
-  updateMangaSeriesMetadata(provider, seriesId, {
+  updateMangaSeriesMetadata(localSeriesId, {
     seriesTitle: metadata.title,
     description: metadata.description,
     tags: metadata.tags,

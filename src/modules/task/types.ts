@@ -57,8 +57,9 @@ export type PicCloudflareUploadExtra = {
 };
 
 export type MangaDownloadSeriesExtra = {
-  provider: string;
-  seriesId: string;
+  localSeriesId?: string;
+  provider?: string;
+  seriesId?: string;
   quality: string;
   title: string;
 };

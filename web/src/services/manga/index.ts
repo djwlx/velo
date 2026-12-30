@@ -76,7 +76,15 @@ export type MangaQualityOption = {
   description?: string;
 };
 
+export type MangaLibrarySource = {
+  provider: MangaLibraryProvider;
+  providerName: string;
+  seriesId: string;
+  title: string;
+};
+
 export type MangaLibrarySeries = {
+  localSeriesId: string;
   provider: MangaLibraryProvider;
   providerName: string;
   seriesId: string;
@@ -86,6 +94,7 @@ export type MangaLibrarySeries = {
   localCoverPath?: string;
   description: string;
   tags: string[];
+  sources: MangaLibrarySource[];
   chapterCount: number;
   downloadedCount: number;
   failedCount: number;
@@ -133,9 +142,20 @@ export type MangaLibraryUpdateChapter = {
   id: string;
   title: string;
   index: number;
+  provider: MangaProviderKey;
+  providerName: string;
+  seriesId: string;
+};
+
+export type MangaLibraryUpdateSource = {
+  provider: MangaProviderKey;
+  providerName: string;
+  seriesId: string;
+  newChapterCount: number;
 };
 
 export type MangaLibraryUpdateCheckItem = {
+  localSeriesId: string;
   provider: MangaProviderKey;
   providerName: string;
   seriesId: string;
@@ -143,9 +163,11 @@ export type MangaLibraryUpdateCheckItem = {
   quality: string;
   newChapterCount: number;
   newChapters: MangaLibraryUpdateChapter[];
+  sources: MangaLibraryUpdateSource[];
 };
 
 export type MangaLibraryUpdateFailure = {
+  localSeriesId: string;
   provider: string;
   seriesId: string;
   title: string;
@@ -161,6 +183,7 @@ export type MangaLibraryUpdateCheckResult = {
 
 export type MangaLibraryUpdateStartResult = {
   started: Array<{
+    localSeriesId: string;
     provider: MangaProviderKey;
     seriesId: string;
     title: string;
@@ -168,7 +191,8 @@ export type MangaLibraryUpdateStartResult = {
     taskId: string;
   }>;
   failed: Array<{
-    provider: MangaProviderKey;
+    localSeriesId: string;
+    provider: string;
     seriesId: string;
     title: string;
     message: string;
@@ -178,6 +202,7 @@ export type MangaLibraryUpdateStartResult = {
 export type StartMangaDownloadResult = {
   batchId: string;
   taskId: string;
+  localSeriesId: string;
   seriesTitle: string;
   chapterCount: number;
 };
@@ -389,11 +414,10 @@ export const listMangaLibrary = (
 };
 
 export const getMangaLibrarySeries = (
-  provider: MangaLibraryProvider,
-  seriesId: string,
+  localSeriesId: string,
   options: { signal?: AbortSignal } = {}
 ) => {
-  const params = new URLSearchParams({ provider, seriesId });
+  const params = new URLSearchParams({ localSeriesId });
   return request<MangaLibrarySeriesDetail>(
     `/manga/library/series?${params.toString()}`,
     { toast: false, signal: options.signal }
@@ -401,14 +425,48 @@ export const getMangaLibrarySeries = (
 };
 
 export const updateMangaLibraryMetadata = (
-  provider: MangaLibraryProvider,
-  seriesId: string,
+  localSeriesId: string,
   input: { title: string; description: string; tags: string[] }
 ) =>
   request<MangaLibrarySeriesDetail>('/manga/library/series/metadata', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, seriesId, ...input }),
+    body: JSON.stringify({ localSeriesId, ...input }),
+  });
+
+export const deleteMangaLibrarySeries = (localSeriesId: string) =>
+  request<{ deletedChapters: number }>('/manga/library/series', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localSeriesId }),
+  });
+
+export const deleteMangaLibraryChapter = (chapterId: number) =>
+  request<{ deletedChapters: number }>(`/manga/library/chapter/${chapterId}`, {
+    method: 'DELETE',
+  });
+
+export const updateMangaLibraryChapter = (
+  chapterId: number,
+  input: { title?: string; index?: number }
+) =>
+  request<{ id: number; title: string; index: number }>(
+    `/manga/library/chapter/${chapterId}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }
+  );
+
+export const reorderMangaLibraryChapters = (
+  localSeriesId: string,
+  chapterIds: number[]
+) =>
+  request<{ chapterIds: number[] }>('/manga/library/series/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localSeriesId, chapterIds }),
   });
 
 export const checkMangaLibraryUpdates = () =>
@@ -416,11 +474,19 @@ export const checkMangaLibraryUpdates = () =>
     method: 'POST',
   });
 
+export const checkMangaLibrarySeriesUpdates = (localSeriesId: string) =>
+  request<MangaLibraryUpdateCheckResult>(
+    '/manga/library/series/check-updates',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localSeriesId }),
+    }
+  );
+
 export const startMangaLibraryUpdates = (
   items: Array<{
-    provider: MangaProviderKey;
-    seriesId: string;
-    quality?: string;
+    localSeriesId: string;
   }>
 ) =>
   request<MangaLibraryUpdateStartResult>('/manga/library/update', {
@@ -432,12 +498,18 @@ export const startMangaLibraryUpdates = (
 export const startMangaDownload = (
   provider: MangaProviderKey,
   seriesId: string,
-  quality: MangaDownloadQuality
+  quality: MangaDownloadQuality,
+  targetLocalSeriesId?: string
 ) =>
   request<StartMangaDownloadResult>('/manga/library/download', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, seriesId, quality }),
+    body: JSON.stringify({
+      provider,
+      seriesId,
+      quality,
+      ...(targetLocalSeriesId ? { targetLocalSeriesId } : {}),
+    }),
   });
 
 export const getMangaLibraryChapterPages = (
@@ -458,11 +530,8 @@ export const getMangaLibraryChapterPageUrl = (
   return `${API_BASE_URL}/manga/library/chapter/${chapterId}/page/${pageIndex}${query}`;
 };
 
-export const getMangaLocalCoverUrl = (
-  provider: MangaLibraryProvider,
-  seriesId: string
-): string => {
-  const params = new URLSearchParams({ provider, seriesId });
+export const getMangaLocalCoverUrl = (localSeriesId: string): string => {
+  const params = new URLSearchParams({ localSeriesId });
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
   if (token) params.set('token', token);
   return `${API_BASE_URL}/manga/library/cover?${params.toString()}`;

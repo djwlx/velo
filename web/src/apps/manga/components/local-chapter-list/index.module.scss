@@ -1,0 +1,84 @@
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background-color: var(--semi-color-fill-0);
+  transform: var(--chapter-transform, none);
+  transition: var(--chapter-transition, none);
+}
+
+.dragging {
+  position: relative;
+  z-index: 999;
+  background-color: var(--semi-color-bg-0);
+  box-shadow: var(--semi-shadow-elevated);
+}
+
+.main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.dragHandle {
+  flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.index {
+  flex-shrink: 0;
+  min-inline-size: 28px;
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+  text-align: end;
+}
+
+.indexInput {
+  flex-shrink: 0;
+  inline-size: 72px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.titleInput {
+  max-inline-size: 360px;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -99,6 +99,13 @@
       "when": 1798626662452,
       "tag": "0013_add_manga_library",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798643074790,
+      "tag": "0014_certain_ink",
+      "breakpoints": true
     }
   ]
 }

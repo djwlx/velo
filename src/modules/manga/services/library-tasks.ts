@@ -6,11 +6,13 @@ import { downloadMangaSeries } from './library.js';
 export function registerMangaTaskHandlers(): void {
   taskExecutor.register(TASK_TYPE.mangaDownloadSeries, async ({ task, updateProgress }) => {
     const extra = task.extra as unknown as MangaDownloadSeriesExtra;
+    const localSeriesId =
+      extra.localSeriesId ||
+      (extra.provider && extra.seriesId ? `${extra.provider}:${extra.seriesId}` : '');
     const result = await downloadMangaSeries(
       {
-        provider: extra.provider,
-        seriesId: extra.seriesId,
-        quality: extra.quality,
+        localSeriesId,
+        ...(extra.quality ? { quality: extra.quality } : {}),
       },
       (progress) => {
         updateProgress({

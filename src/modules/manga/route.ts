@@ -1,7 +1,10 @@
 import { Hono } from 'hono';
 
 import {
+  checkMangaLibrarySeriesUpdatesHandler,
   checkMangaLibraryUpdatesHandler,
+  deleteMangaLibraryChapterHandler,
+  deleteMangaLibrarySeriesHandler,
   downloadMangaLibraryHandler,
   getMangaLibraryChapterPageHandler,
   getMangaLibraryChapterPagesHandler,
@@ -15,8 +18,10 @@ import {
   getMangaQualitiesHandler,
   listMangaLibraryHandler,
   listMangaProvidersHandler,
+  reorderMangaLibraryChaptersHandler,
   searchMangaHandler,
   testMangaProviderHandler,
+  updateMangaLibraryChapterHandler,
   updateMangaLibraryMetadataHandler,
   updateMangaLibrarySeriesHandler,
 } from './services/providers-handlers.js';
@@ -28,7 +33,12 @@ mangaRoute.get('/download-info', getMangaDownloadInfoHandler);
 mangaRoute.get('/library', listMangaLibraryHandler);
 mangaRoute.get('/library/series', getMangaLibrarySeriesHandler);
 mangaRoute.put('/library/series/metadata', updateMangaLibraryMetadataHandler);
+mangaRoute.put('/library/series/order', reorderMangaLibraryChaptersHandler);
+mangaRoute.delete('/library/series', deleteMangaLibrarySeriesHandler);
+mangaRoute.put('/library/chapter/:id', updateMangaLibraryChapterHandler);
+mangaRoute.delete('/library/chapter/:id', deleteMangaLibraryChapterHandler);
 mangaRoute.post('/library/check-updates', checkMangaLibraryUpdatesHandler);
+mangaRoute.post('/library/series/check-updates', checkMangaLibrarySeriesUpdatesHandler);
 mangaRoute.post('/library/update', updateMangaLibrarySeriesHandler);
 mangaRoute.get('/library/cover', getMangaLibraryCoverHandler);
 mangaRoute.get('/library/chapter/:id/pages', getMangaLibraryChapterPagesHandler);

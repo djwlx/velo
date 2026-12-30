@@ -96,6 +96,45 @@ export async function writeMangaLocalFile(relativePath: string, data: Buffer): P
   }
 }
 
+export async function removeMangaLocalFile(relativePath: string): Promise<boolean> {
+  const absolute = resolveMangaDownloadPath(relativePath);
+  if (!absolute) return false;
+  try {
+    await rm(absolute, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function removeMangaLocalDirectory(relativePath: string): Promise<boolean> {
+  const absolute = resolveMangaDownloadPath(relativePath);
+  if (!absolute) return false;
+  try {
+    await rm(absolute, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function moveMangaLocalFile(
+  fromRelativePath: string,
+  toRelativePath: string,
+): Promise<boolean> {
+  const from = resolveMangaDownloadPath(fromRelativePath);
+  const to = resolveMangaDownloadPath(toRelativePath);
+  if (!from || !to) return false;
+  if (from === to) return true;
+  try {
+    await mkdir(path.dirname(to), { recursive: true, mode: 0o700 });
+    await rename(from, to);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function readMangaLocalFile(relativePath: string): Promise<Buffer | null> {
   const absolute = resolveMangaDownloadPath(relativePath);
   if (!absolute) return null;

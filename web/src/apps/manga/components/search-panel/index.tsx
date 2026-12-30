@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { IconBook, IconLoading, IconSearch } from '@douyinfe/semi-icons';
 import { Button, Input, Select, Tag } from '@douyinfe/semi-ui';
+import { useLocation } from 'wouter';
 
 import { toast } from '@/lib/toast';
 import type { MangaProviderKey } from '@/services/manga';
@@ -13,9 +14,7 @@ import type {
   MangaProviderSearchStatus,
   MangaSearchItem,
 } from '../../hooks/useMangaSearch';
-import { DownloadModal } from '../download-modal';
 import { SearchCard } from '../search-card';
-import { SeriesBooksModal } from '../series-books-modal';
 import styles from './index.module.scss';
 
 function statusColor(status: MangaProviderSearchStatus) {
@@ -40,22 +39,36 @@ const PROVIDER_OPTIONS = [
   })),
 ];
 
-export function SearchPanel({
-  onDownloadStarted,
-}: {
-  onDownloadStarted?: () => void;
-}) {
+function downloadPagePath(item: MangaSearchItem): string {
+  const params = new URLSearchParams({
+    provider: item.provider,
+    providerName: item.providerName,
+    seriesId: item.id,
+    title: item.title,
+  });
+  return `/manga/download?${params.toString()}`;
+}
+
+function onlineSeriesPagePath(
+  item: MangaSearchItem,
+  autoPreview = false
+): string {
+  const params = new URLSearchParams({
+    provider: item.provider,
+    providerName: item.providerName,
+    id: item.id,
+    title: item.title,
+  });
+  if (autoPreview) params.set('autoPreview', '1');
+  return `/manga/online-series?${params.toString()}`;
+}
+
+export function SearchPanel() {
+  const [, navigate] = useLocation();
   const [keyword, setKeyword] = useState('');
   const [providerFilter, setProviderFilter] = useState<MangaProviderKey | ''>(
     ''
   );
-  const [downloadItem, setDownloadItem] = useState<MangaSearchItem | null>(
-    null
-  );
-  const [viewAllState, setViewAllState] = useState<{
-    item: MangaSearchItem;
-    autoPreviewFirst: boolean;
-  } | null>(null);
   const { items, statuses, hasSearched, isSearching, search } =
     useMangaSearch();
   const visibleStatuses = providerFilter
@@ -137,12 +150,10 @@ export function SearchPanel({
             <SearchCard
               key={`${item.provider}-${item.id}`}
               item={item}
-              onDownload={setDownloadItem}
-              onViewAll={(selected) =>
-                setViewAllState({ item: selected, autoPreviewFirst: false })
-              }
+              onDownload={(selected) => navigate(downloadPagePath(selected))}
+              onViewAll={(selected) => navigate(onlineSeriesPagePath(selected))}
               onPreview={(selected) =>
-                setViewAllState({ item: selected, autoPreviewFirst: true })
+                navigate(onlineSeriesPagePath(selected, true))
               }
             />
           ))}
@@ -153,29 +164,6 @@ export function SearchPanel({
         <div className={styles.emptyState}>
           <p>没有找到相关漫画</p>
         </div>
-      ) : null}
-
-      {viewAllState ? (
-        <SeriesBooksModal
-          item={viewAllState.item}
-          autoPreviewFirst={viewAllState.autoPreviewFirst}
-          onClose={() => setViewAllState(null)}
-          onDownload={(item) => {
-            setViewAllState(null);
-            setDownloadItem(item);
-          }}
-        />
-      ) : null}
-
-      {downloadItem ? (
-        <DownloadModal
-          provider={downloadItem.provider}
-          providerName={downloadItem.providerName}
-          seriesId={downloadItem.id}
-          title={downloadItem.title}
-          onCancel={() => setDownloadItem(null)}
-          onStarted={onDownloadStarted}
-        />
       ) : null}
     </section>
   );

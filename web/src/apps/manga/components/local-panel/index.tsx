@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   IconBook,
   IconDownload,
@@ -8,32 +8,37 @@ import {
   IconSync,
 } from '@douyinfe/semi-icons';
 import { Button, Input, Tag, Typography } from '@douyinfe/semi-ui';
+import { useLocation } from 'wouter';
 
 import { toast } from '@/lib/toast';
 import {
   checkMangaLibraryUpdates,
   startMangaLibraryUpdates,
 } from '@/services/manga';
-import type {
-  MangaLibrarySeries,
-  MangaLibraryUpdateCheckResult,
-} from '@/services/manga';
+import type { MangaLibraryUpdateCheckResult } from '@/services/manga';
+import { MANGA_LIBRARY_CHANGED_EVENT } from '../../events';
 import { useMangaLibrary } from '../../hooks/useMangaLibrary';
 import { LocalSeriesCard } from '../local-series-card';
-import { LocalSeriesModal } from '../local-series-modal';
 import styles from './index.module.scss';
 
 export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
+  const [, navigate] = useLocation();
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [localVersion, setLocalVersion] = useState(0);
-  const [selected, setSelected] = useState<MangaLibrarySeries | null>(null);
   const [checking, setChecking] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [updateCheck, setUpdateCheck] =
     useState<MangaLibraryUpdateCheckResult | null>(null);
   const { items, total, loading, loadingMore, error, hasMore, loadMore } =
     useMangaLibrary({ keyword, refreshKey: refreshKey + localVersion });
+
+  useEffect(() => {
+    const handleChanged = () => setLocalVersion((value) => value + 1);
+    window.addEventListener(MANGA_LIBRARY_CHANGED_EVENT, handleChanged);
+    return () =>
+      window.removeEventListener(MANGA_LIBRARY_CHANGED_EVENT, handleChanged);
+  }, []);
 
   const handleSearch = () => {
     setKeyword(keywordInput.trim());
@@ -77,9 +82,7 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
     try {
       const response = await startMangaLibraryUpdates(
         updateCheck.updates.map((item) => ({
-          provider: item.provider,
-          seriesId: item.seriesId,
-          quality: item.quality,
+          localSeriesId: item.localSeriesId,
         }))
       );
       const { started, failed } = response.data;
@@ -98,15 +101,13 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         });
         setLocalVersion((value) => value + 1);
       }
-      const failedKeys = new Set(
-        failed.map((item) => `${item.provider}:${item.seriesId}`)
-      );
+      const failedKeys = new Set(failed.map((item) => item.localSeriesId));
       setUpdateCheck((current) =>
         current
           ? {
               ...current,
               updates: current.updates.filter((item) =>
-                failedKeys.has(`${item.provider}:${item.seriesId}`)
+                failedKeys.has(item.localSeriesId)
               ),
             }
           : current
@@ -188,10 +189,7 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           {updateCheck.updates.length > 0 ? (
             <div className={styles.updateList}>
               {updateCheck.updates.map((item) => (
-                <div
-                  key={`${item.provider}:${item.seriesId}`}
-                  className={styles.updateItem}
-                >
+                <div key={item.localSeriesId} className={styles.updateItem}>
                   <Typography.Text
                     ellipsis={{ showTooltip: true }}
                     className={styles.updateItemTitle}
@@ -199,9 +197,15 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
                     {item.title}
                   </Typography.Text>
                   <div className={styles.updateItemTags}>
-                    <Tag size="small" color="blue">
-                      {item.providerName}
-                    </Tag>
+                    {item.sources.map((source) => (
+                      <Tag
+                        key={`${source.provider}:${source.seriesId}`}
+                        size="small"
+                        color="blue"
+                      >
+                        {source.providerName} +{source.newChapterCount}
+                      </Tag>
+                    ))}
                     <Tag size="small" color="green">
                       新增 {item.newChapterCount} 话
                     </Tag>
@@ -256,9 +260,13 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         <div className={styles.grid}>
           {items.map((series) => (
             <LocalSeriesCard
-              key={`${series.provider}:${series.seriesId}`}
+              key={series.localSeriesId}
               series={series}
-              onOpen={setSelected}
+              onOpen={(selected) =>
+                navigate(
+                  `/manga/series?localSeriesId=${encodeURIComponent(selected.localSeriesId)}`
+                )
+              }
             />
           ))}
         </div>
@@ -280,15 +288,6 @@ export function LocalPanel({ refreshKey = 0 }: { refreshKey?: number }) {
             加载更多
           </Button>
         </div>
-      ) : null}
-
-      {selected ? (
-        <LocalSeriesModal
-          provider={selected.provider}
-          seriesId={selected.seriesId}
-          onClose={() => setSelected(null)}
-          onUpdated={() => setLocalVersion((value) => value + 1)}
-        />
       ) : null}
     </section>
   );

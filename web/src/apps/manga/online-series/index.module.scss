@@ -1,38 +1,61 @@
-.modal :global(.semi-modal-content) {
-  max-block-size: calc(100dvh - 48px);
-}
-
-.modal :global(.semi-modal-body) {
+.page {
+  inline-size: 100%;
+  max-inline-size: 1000px;
+  margin-inline: auto;
+  padding-block: 24px;
+  padding-inline: 24px;
   display: flex;
   flex-direction: column;
-  min-block-size: 0;
-  overflow: hidden;
+  gap: 20px;
 }
 
-.body {
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--semi-color-text-2);
+  }
+}
+
+.card {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-block-size: 0;
+  padding: 16px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background-color: var(--semi-color-bg-2);
 }
 
 .summary {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  flex-shrink: 0;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
+.meta,
 .tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
@@ -49,9 +72,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-block-size: 0;
-  max-block-size: 48vh;
-  overflow-y: auto;
 }
 
 .chapterRow {
@@ -84,8 +104,9 @@
   min-inline-size: 0;
 }
 
-.footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+@media (max-width: 768px) {
+  .page {
+    padding-block: 16px;
+    padding-inline: 16px;
+  }
 }

@@ -8,7 +8,7 @@ import { SettingRoutes } from './apps/setting';
 import RandomVideo from './apps/random-video';
 import RandomPic from './apps/random-pic';
 import { ExternalGalleryRoutes } from './apps/external-gallery/routes';
-import MangaSearchPage from './apps/manga';
+import { MangaRoutes } from './apps/manga/routes';
 import SystemLogsPage from './apps/system-logs';
 import TasksPage from './apps/tasks';
 
@@ -26,7 +26,7 @@ function App() {
         <Route path="/random-video" component={RandomVideo} />
         <Route path="/random-pic" component={RandomPic} />
         <Route path="/external-gallery/*?" component={ExternalGalleryRoutes} />
-        <Route path="/manga" component={MangaSearchPage} />
+        <Route path="/manga/*?" component={MangaRoutes} />
         <Route path="/system-logs" component={SystemLogsPage} />
         <Route path="/tasks" component={TasksPage} />
         <Route component={NotFound} />
