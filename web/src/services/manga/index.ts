@@ -2,6 +2,7 @@ import { request } from '@/utils/request';
 import { ACCESS_TOKEN_KEY, API_BASE_URL } from '@/utils/request/client';
 
 export type MangaProviderKey = 'picacg' | 'ehentai' | 'jmcomic';
+export type MangaLibraryProvider = MangaProviderKey | 'local';
 
 export type MangaProviderSummary = {
   key: MangaProviderKey;
@@ -76,7 +77,7 @@ export type MangaQualityOption = {
 };
 
 export type MangaLibrarySeries = {
-  provider: MangaProviderKey;
+  provider: MangaLibraryProvider;
   providerName: string;
   seriesId: string;
   title: string;
@@ -94,7 +95,7 @@ export type MangaLibrarySeries = {
 
 export type MangaLibraryChapter = {
   id: number;
-  provider: MangaProviderKey;
+  provider: MangaLibraryProvider;
   seriesId: string;
   chapterId: string;
   title: string;
@@ -119,6 +120,59 @@ export type MangaLibraryListResult = {
 export type MangaLibrarySeriesDetail = {
   series: MangaLibrarySeries;
   chapters: MangaLibraryChapter[];
+};
+
+export type MangaLibraryChapterPages = {
+  chapterId: number;
+  title: string;
+  pageCount: number;
+  pages: Array<{ index: number; name: string }>;
+};
+
+export type MangaLibraryUpdateChapter = {
+  id: string;
+  title: string;
+  index: number;
+};
+
+export type MangaLibraryUpdateCheckItem = {
+  provider: MangaProviderKey;
+  providerName: string;
+  seriesId: string;
+  title: string;
+  quality: string;
+  newChapterCount: number;
+  newChapters: MangaLibraryUpdateChapter[];
+};
+
+export type MangaLibraryUpdateFailure = {
+  provider: string;
+  seriesId: string;
+  title: string;
+  message: string;
+};
+
+export type MangaLibraryUpdateCheckResult = {
+  checked: number;
+  skipped: number;
+  updates: MangaLibraryUpdateCheckItem[];
+  failures: MangaLibraryUpdateFailure[];
+};
+
+export type MangaLibraryUpdateStartResult = {
+  started: Array<{
+    provider: MangaProviderKey;
+    seriesId: string;
+    title: string;
+    batchId: string;
+    taskId: string;
+  }>;
+  failed: Array<{
+    provider: MangaProviderKey;
+    seriesId: string;
+    title: string;
+    message: string;
+  }>;
 };
 
 export type StartMangaDownloadResult = {
@@ -335,7 +389,7 @@ export const listMangaLibrary = (
 };
 
 export const getMangaLibrarySeries = (
-  provider: MangaProviderKey,
+  provider: MangaLibraryProvider,
   seriesId: string,
   options: { signal?: AbortSignal } = {}
 ) => {
@@ -345,6 +399,35 @@ export const getMangaLibrarySeries = (
     { toast: false, signal: options.signal }
   );
 };
+
+export const updateMangaLibraryMetadata = (
+  provider: MangaLibraryProvider,
+  seriesId: string,
+  input: { title: string; description: string; tags: string[] }
+) =>
+  request<MangaLibrarySeriesDetail>('/manga/library/series/metadata', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, seriesId, ...input }),
+  });
+
+export const checkMangaLibraryUpdates = () =>
+  request<MangaLibraryUpdateCheckResult>('/manga/library/check-updates', {
+    method: 'POST',
+  });
+
+export const startMangaLibraryUpdates = (
+  items: Array<{
+    provider: MangaProviderKey;
+    seriesId: string;
+    quality?: string;
+  }>
+) =>
+  request<MangaLibraryUpdateStartResult>('/manga/library/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
 
 export const startMangaDownload = (
   provider: MangaProviderKey,
@@ -357,8 +440,26 @@ export const startMangaDownload = (
     body: JSON.stringify({ provider, seriesId, quality }),
   });
 
+export const getMangaLibraryChapterPages = (
+  chapterId: number,
+  options: { signal?: AbortSignal } = {}
+) =>
+  request<MangaLibraryChapterPages>(
+    `/manga/library/chapter/${chapterId}/pages`,
+    { toast: false, signal: options.signal }
+  );
+
+export const getMangaLibraryChapterPageUrl = (
+  chapterId: number,
+  pageIndex: number
+): string => {
+  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+  const query = token ? `?token=${encodeURIComponent(token)}` : '';
+  return `${API_BASE_URL}/manga/library/chapter/${chapterId}/page/${pageIndex}${query}`;
+};
+
 export const getMangaLocalCoverUrl = (
-  provider: MangaProviderKey,
+  provider: MangaLibraryProvider,
   seriesId: string
 ): string => {
   const params = new URLSearchParams({ provider, seriesId });

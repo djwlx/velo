@@ -1,3 +1,6 @@
+import { open } from 'node:fs/promises';
+import { inflateRawSync } from 'node:zlib';
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let index = 0; index < 256; index += 1) {
@@ -98,4 +101,280 @@ export function createCbz(entries: CbzEntry[]): Uint8Array {
   end.writeUInt16LE(0, 20);
 
   return Buffer.concat([...localParts, centralDirectory, end]);
+}
+
+export type CbzMetadataUpdate = {
+  seriesTitle: string;
+  tags: string[];
+};
+
+const EOCD_SIGNATURE = 0x06054b50;
+const CENTRAL_SIGNATURE = 0x02014b50;
+const LOCAL_SIGNATURE = 0x04034b50;
+const EOCD_MIN_SIZE = 22;
+const MAX_COMMENT_SIZE = 0xffff;
+const IMAGE_EXTENSION = /\.(?:jpe?g|png|webp|gif|avif)$/i;
+
+function escapeXmlText(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+function setXmlTag(xml: string, tag: string, value: string): string {
+  const escaped = escapeXmlText(value);
+  const pattern = new RegExp(`(<${tag}\\b[^>]*>)[\\s\\S]*?(</${tag}>)`, 'i');
+  if (pattern.test(xml)) {
+    return xml.replace(pattern, (_match, start: string, end: string) => `${start}${escaped}${end}`);
+  }
+  if (/<\/ComicInfo>/i.test(xml)) {
+    return xml.replace(/<\/ComicInfo>/i, (match) => `  <${tag}>${escaped}</${tag}>\n${match}`);
+  }
+  return xml;
+}
+
+function readZipEntries(buffer: Buffer): CbzEntry[] | null {
+  if (buffer.length < EOCD_MIN_SIZE) return null;
+  const tailStart = Math.max(0, buffer.length - EOCD_MIN_SIZE - MAX_COMMENT_SIZE);
+  let eocdOffset = -1;
+  for (let offset = buffer.length - EOCD_MIN_SIZE; offset >= tailStart; offset -= 1) {
+    if (buffer.readUInt32LE(offset) === EOCD_SIGNATURE) {
+      eocdOffset = offset;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return null;
+
+  const entryCount = buffer.readUInt16LE(eocdOffset + 10);
+  const centralSize = buffer.readUInt32LE(eocdOffset + 12);
+  const centralOffset = buffer.readUInt32LE(eocdOffset + 16);
+  if (
+    centralSize === 0xffffffff ||
+    centralOffset === 0xffffffff ||
+    centralSize === 0 ||
+    centralOffset + centralSize > buffer.length
+  ) {
+    return null;
+  }
+
+  const entries: CbzEntry[] = [];
+  let offset = centralOffset;
+  const centralEnd = centralOffset + centralSize;
+  for (let index = 0; index < entryCount; index += 1) {
+    if (offset + 46 > centralEnd || buffer.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
+      return null;
+    }
+    const method = buffer.readUInt16LE(offset + 10);
+    const compressedSize = buffer.readUInt32LE(offset + 20);
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extraLength = buffer.readUInt16LE(offset + 30);
+    const commentLength = buffer.readUInt16LE(offset + 32);
+    const localHeaderOffset = buffer.readUInt32LE(offset + 42);
+    const nameStart = offset + 46;
+    const nameEnd = nameStart + nameLength;
+    if (nameEnd > centralEnd) return null;
+    const name = buffer.subarray(nameStart, nameEnd).toString('utf8');
+
+    if (
+      localHeaderOffset + 30 > buffer.length ||
+      buffer.readUInt32LE(localHeaderOffset) !== LOCAL_SIGNATURE
+    ) {
+      return null;
+    }
+    const localNameLength = buffer.readUInt16LE(localHeaderOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localHeaderOffset + 28);
+    const dataOffset = localHeaderOffset + 30 + localNameLength + localExtraLength;
+    const dataEnd = dataOffset + compressedSize;
+    if (dataEnd > buffer.length) return null;
+    const compressed = buffer.subarray(dataOffset, dataEnd);
+    let data: Buffer;
+    try {
+      if (method === 0) data = compressed;
+      else if (method === 8) data = inflateRawSync(compressed);
+      else return null;
+    } catch {
+      return null;
+    }
+    entries.push({ name, data });
+    offset = nameEnd + extraLength + commentLength;
+  }
+  return entries;
+}
+
+function buildComicInfoXml(seriesTitle: string, tags: string[], imageCount: number): string {
+  const tagsText = escapeXmlText(tags.join(', '));
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<ComicInfo>',
+    `  <Series>${escapeXmlText(seriesTitle)}</Series>`,
+    `  <Genre>${tagsText}</Genre>`,
+    `  <Tags>${tagsText}</Tags>`,
+    `  <PageCount>${imageCount}</PageCount>`,
+    '  <Manga>YesAndRightToLeft</Manga>',
+    '  <LanguageISO>zh</LanguageISO>',
+    '</ComicInfo>',
+  ].join('\n');
+}
+
+/** 重写 CBZ 内的 ComicInfo.xml，保持其余条目内容和顺序不变。 */
+export function updateCbzComicInfo(buffer: Uint8Array, update: CbzMetadataUpdate): Uint8Array {
+  const entries = readZipEntries(Buffer.from(buffer));
+  if (!entries) throw new Error('invalid cbz archive');
+
+  const comicInfoIndex = entries.findIndex(
+    (entry) => entry.name.split('/').at(-1)?.toLowerCase() === 'comicinfo.xml',
+  );
+  const imageCount = entries.filter(
+    (entry) => !entry.name.endsWith('/') && IMAGE_EXTENSION.test(entry.name),
+  ).length;
+  const tagsText = update.tags.join(', ');
+
+  if (comicInfoIndex >= 0) {
+    const entry = entries[comicInfoIndex]!;
+    let xml = Buffer.from(entry.data).toString('utf8');
+    xml = setXmlTag(xml, 'Series', update.seriesTitle);
+    xml = setXmlTag(xml, 'Genre', tagsText);
+    xml = setXmlTag(xml, 'Tags', tagsText);
+    entries[comicInfoIndex] = { name: entry.name, data: Buffer.from(xml, 'utf8') };
+  } else {
+    entries.push({
+      name: 'ComicInfo.xml',
+      data: Buffer.from(buildComicInfoXml(update.seriesTitle, update.tags, imageCount), 'utf8'),
+    });
+  }
+  return createCbz(entries);
+}
+
+type ZipFileEntry = {
+  name: string;
+  method: number;
+  compressedSize: number;
+  localHeaderOffset: number;
+};
+
+async function readFileCentralDirectory(
+  handle: Awaited<ReturnType<typeof open>>,
+  size: number,
+): Promise<ZipFileEntry[] | null> {
+  const tailLength = Math.min(size, EOCD_MIN_SIZE + MAX_COMMENT_SIZE);
+  if (tailLength < EOCD_MIN_SIZE) return null;
+  const tail = Buffer.alloc(tailLength);
+  await handle.read(tail, 0, tailLength, size - tailLength);
+  let eocdOffset = -1;
+  for (let offset = tail.length - EOCD_MIN_SIZE; offset >= 0; offset -= 1) {
+    if (tail.readUInt32LE(offset) === EOCD_SIGNATURE) {
+      eocdOffset = offset;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return null;
+
+  const entryCount = tail.readUInt16LE(eocdOffset + 10);
+  const centralSize = tail.readUInt32LE(eocdOffset + 12);
+  const centralOffset = tail.readUInt32LE(eocdOffset + 16);
+  if (
+    centralSize === 0xffffffff ||
+    centralOffset === 0xffffffff ||
+    centralSize === 0 ||
+    centralOffset + centralSize > size
+  ) {
+    return null;
+  }
+  const central = Buffer.alloc(centralSize);
+  await handle.read(central, 0, centralSize, centralOffset);
+  const entries: ZipFileEntry[] = [];
+  let offset = 0;
+  for (let index = 0; index < entryCount; index += 1) {
+    if (offset + 46 > central.length || central.readUInt32LE(offset) !== CENTRAL_SIGNATURE) {
+      break;
+    }
+    const method = central.readUInt16LE(offset + 10);
+    const compressedSize = central.readUInt32LE(offset + 20);
+    const nameLength = central.readUInt16LE(offset + 28);
+    const extraLength = central.readUInt16LE(offset + 30);
+    const commentLength = central.readUInt16LE(offset + 32);
+    const localHeaderOffset = central.readUInt32LE(offset + 42);
+    const nameStart = offset + 46;
+    const nameEnd = nameStart + nameLength;
+    if (nameEnd > central.length) break;
+    entries.push({
+      name: central.subarray(nameStart, nameEnd).toString('utf8'),
+      method,
+      compressedSize,
+      localHeaderOffset,
+    });
+    offset = nameEnd + extraLength + commentLength;
+  }
+  return entries;
+}
+
+async function readFileEntryData(
+  handle: Awaited<ReturnType<typeof open>>,
+  entry: ZipFileEntry,
+): Promise<Buffer | null> {
+  if (entry.compressedSize === 0) return Buffer.alloc(0);
+  const localHeader = Buffer.alloc(30);
+  await handle.read(localHeader, 0, localHeader.length, entry.localHeaderOffset);
+  if (localHeader.readUInt32LE(0) !== LOCAL_SIGNATURE) return null;
+  const nameLength = localHeader.readUInt16LE(26);
+  const extraLength = localHeader.readUInt16LE(28);
+  const dataOffset = entry.localHeaderOffset + 30 + nameLength + extraLength;
+  const compressed = Buffer.alloc(entry.compressedSize);
+  await handle.read(compressed, 0, compressed.length, dataOffset);
+  try {
+    if (entry.method === 0) return compressed;
+    if (entry.method === 8) return inflateRawSync(compressed);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const NATURAL_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function imageFileEntries(entries: ZipFileEntry[]): ZipFileEntry[] {
+  return entries
+    .filter((entry) => !entry.name.endsWith('/') && IMAGE_EXTENSION.test(entry.name))
+    .sort((a, b) => NATURAL_COLLATOR.compare(a.name, b.name));
+}
+
+export async function listCbzImageEntries(absolutePath: string): Promise<string[]> {
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(absolutePath, 'r');
+    const { size } = await handle.stat();
+    const entries = await readFileCentralDirectory(handle, size);
+    if (!entries) return [];
+    return imageFileEntries(entries).map((entry) => entry.name);
+  } catch {
+    return [];
+  } finally {
+    await handle?.close();
+  }
+}
+
+export async function readCbzImageEntry(
+  absolutePath: string,
+  index: number,
+): Promise<{ name: string; data: Buffer } | null> {
+  if (!Number.isSafeInteger(index) || index < 0) return null;
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(absolutePath, 'r');
+    const { size } = await handle.stat();
+    const entries = await readFileCentralDirectory(handle, size);
+    if (!entries) return null;
+    const entry = imageFileEntries(entries)[index];
+    if (!entry) return null;
+    const data = await readFileEntryData(handle, entry);
+    if (!data) return null;
+    return { name: entry.name, data };
+  } catch {
+    return null;
+  } finally {
+    await handle?.close();
+  }
 }

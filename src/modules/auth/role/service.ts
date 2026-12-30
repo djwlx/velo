@@ -5,6 +5,7 @@ import type { Permission } from '../../../config/permissions.js';
 import { ADMIN_ROLE, ALL_PERMISSIONS } from '../../../config/permissions.js';
 import { db } from '../../../libs/db/index.js';
 import { fail, success } from '../../../utils/response.js';
+import { clearAuthContextCache } from '../access-cache.js';
 import {
   countRoleUsers,
   createRole,
@@ -181,6 +182,7 @@ export const updateRoleHandler: Handler = async (c) => {
   });
   if (!updated) return c.json(fail('roleNotFound', ErrorCode.ResourceNotFound), 404);
 
+  clearAuthContextCache();
   return c.json(
     success({
       role: toRoleDetail(
@@ -201,5 +203,6 @@ export const deleteRoleHandler: Handler = (c) => {
     return c.json(fail('cannotDeleteAdminRole', ErrorCode.ValidationFailed), 400);
   }
   deleteRole(db, roleId);
+  clearAuthContextCache();
   return c.json(success({ id: roleId }));
 };

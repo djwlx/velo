@@ -14,22 +14,44 @@ import { isConfigKey, isSensitive } from './utils/index.js';
 import { validateMailConfigValue } from './utils/mail.js';
 import { validateMangaConfigValue } from './utils/manga.js';
 
+const configCache = new Map<ConfigKey, string | null>();
+
 export function getConfigValue(key: ConfigKey): string | undefined {
+  if (configCache.has(key)) return configCache.get(key) ?? undefined;
   const row = getConfig(key);
-  if (!row) return undefined;
-  return isSensitive(key) ? decrypt(row.value) : row.value;
+  if (!row) {
+    configCache.set(key, null);
+    return undefined;
+  }
+  const value = isSensitive(key) ? decrypt(row.value) : row.value;
+  configCache.set(key, value);
+  return value;
+}
+
+function setConfigValueOnly(key: ConfigKey, value: string): void {
+  setConfig(key, isSensitive(key) ? encrypt(value) : value);
+  configCache.set(key, value);
+}
+
+function deleteConfigValue(key: ConfigKey): void {
+  deleteConfig(key);
+  configCache.delete(key);
 }
 
 export function setConfigValue(key: ConfigKey, value: string): void {
-  setConfig(key, isSensitive(key) ? encrypt(value) : value);
+  setConfigValueOnly(key, value);
   // 首次写入 115 Cookie 时补上代理开关默认值。
-  if (key === ConfigKey.cookie115 && !getConfig(ConfigKey.proxy115)) {
-    setConfig(ConfigKey.proxy115, 'false');
+  if (key === ConfigKey.cookie115 && getConfigValue(ConfigKey.proxy115) === undefined) {
+    setConfigValueOnly(ConfigKey.proxy115, 'false');
   }
   // 账号或密码变化后清掉缓存的 PicACG 用户名，等下次验证时重新获取。
   if (key === ConfigKey.picacgEmail || key === ConfigKey.picacgPassword) {
-    if (getConfig(ConfigKey.picacgUsername)) deleteConfig(ConfigKey.picacgUsername);
-    if (getConfig(ConfigKey.picacgAvatar)) deleteConfig(ConfigKey.picacgAvatar);
+    if (getConfigValue(ConfigKey.picacgUsername) !== undefined) {
+      deleteConfigValue(ConfigKey.picacgUsername);
+    }
+    if (getConfigValue(ConfigKey.picacgAvatar) !== undefined) {
+      deleteConfigValue(ConfigKey.picacgAvatar);
+    }
   }
   // 禁漫账号或密码变化后清掉已缓存的登录会话和资料，等下次请求重新登录。
   if (key === ConfigKey.jmcomicUsername || key === ConfigKey.jmcomicPassword) {
@@ -39,7 +61,7 @@ export function setConfigValue(key: ConfigKey, value: string): void {
       ConfigKey.jmcomicDisplayName,
       ConfigKey.jmcomicAvatar,
     ]) {
-      if (getConfig(profileKey)) deleteConfig(profileKey);
+      if (getConfigValue(profileKey) !== undefined) deleteConfigValue(profileKey);
     }
   }
 }
@@ -124,6 +146,6 @@ export const deleteConfigHandler: Handler = (c) => {
   if (!isConfigKey(key)) {
     return c.json(fail('invalidConfigKey', ErrorCode.ValidationFailed), 400);
   }
-  deleteConfig(key);
+  deleteConfigValue(key);
   return c.json(success({ key }));
 };

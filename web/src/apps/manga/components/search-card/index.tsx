@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconDownload, IconImage } from '@douyinfe/semi-icons';
+import { IconDownload, IconEyeOpened, IconImage } from '@douyinfe/semi-icons';
 import { Button, Tag, Typography } from '@douyinfe/semi-ui';
 
 import type { MangaSearchItem } from '../../hooks/useMangaSearch';
@@ -62,7 +62,11 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
           ) : null}
         </div>
         {counts ? (
-          <Typography.Text type="tertiary" size="small" className={styles.counts}>
+          <Typography.Text
+            type="tertiary"
+            size="small"
+            className={styles.counts}
+          >
             {counts}
           </Typography.Text>
         ) : null}
@@ -88,10 +92,15 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
 export function SearchCard({
   item,
   onDownload,
+  onViewAll,
+  onPreview,
 }: {
   item: MangaSearchItem;
   onDownload: (item: MangaSearchItem) => void;
+  onViewAll: (item: MangaSearchItem) => void;
+  onPreview: (item: MangaSearchItem) => void;
 }) {
+  const showViewAll = item.bookCount === undefined || item.bookCount > 1;
   return (
     <article className={styles.card}>
       {item.pageUrl ? (
@@ -109,17 +118,33 @@ export function SearchCard({
           <MangaCardContent item={item} />
         </div>
       )}
-      <div className={styles.downloadAction}>
+      <div className={styles.actions}>
+        {showViewAll ? (
+          <Button
+            size="small"
+            theme="borderless"
+            onClick={() => onViewAll(item)}
+          >
+            {item.bookCount !== undefined && item.bookCount > 1
+              ? `查看全部 ${item.bookCount} 本`
+              : '查看全部'}
+          </Button>
+        ) : null}
         <Button
+          size="small"
+          theme="borderless"
+          icon={<IconEyeOpened />}
+          onClick={() => onPreview(item)}
+        >
+          预览
+        </Button>
+        <Button
+          className={styles.downloadButton}
           size="small"
           theme="solid"
           type="primary"
           icon={<IconDownload />}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onDownload(item);
-          }}
+          onClick={() => onDownload(item)}
         >
           下载
         </Button>

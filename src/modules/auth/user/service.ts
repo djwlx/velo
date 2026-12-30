@@ -8,7 +8,7 @@ import type { MessageKey } from '../../../i18n/index.js';
 import { db } from '../../../libs/db/index.js';
 import { createAccessToken } from '../../../libs/jwt.js';
 import { fail, success } from '../../../utils/response.js';
-import { getUserPermissions } from '../permission/service.js';
+import { invalidateAuthContext } from '../access-cache.js';
 import {
   assignRole,
   createAdminRole,
@@ -169,7 +169,7 @@ export const meHandler: Handler = (c) => {
     success({
       user,
       roles: getUserRoles(user.id),
-      permissions: [...getUserPermissions(user.id)],
+      permissions: [...c.get('permissions')],
     }),
   );
 };
@@ -234,7 +234,9 @@ export const updateMeHandler: Handler = async (c) => {
     return c.json(fail('noFieldsToUpdate', ErrorCode.ValidationFailed), 400);
   }
 
-  return c.json(success({ user: updateUser(db, user.id, updates) }));
+  const updated = updateUser(db, user.id, updates);
+  invalidateAuthContext(user.id);
+  return c.json(success({ user: updated }));
 };
 
 export const listUsersHandler: Handler = (c) => {
@@ -427,6 +429,7 @@ export const updateUserHandler: Handler = async (c) => {
   });
   if (!updated) return c.json(fail('userNotFound', ErrorCode.ResourceNotFound), 404);
 
+  invalidateAuthContext(userId);
   return c.json(success({ user: toUserDetail(userId, updated, roleIds) }));
 };
 
@@ -443,5 +446,6 @@ export const deleteUserHandler: Handler = (c) => {
     return c.json(fail('lastActiveAdmin', ErrorCode.ValidationFailed), 400);
   }
   deleteUser(db, userId);
+  invalidateAuthContext(userId);
   return c.json(success({ id: userId }));
 };

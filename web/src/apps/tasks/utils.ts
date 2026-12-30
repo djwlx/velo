@@ -25,6 +25,7 @@ export const TASK_TYPE_LABELS: Record<string, string> = {
   'pic.tag.folder': '合集打标签',
   'pic.download.folder': '下载合集',
   'pic.cloudflare.upload': 'Cloudflare 上传',
+  'manga.download.series': '下载漫画',
   'pan115.cache': '115 目录缓存',
 };
 
@@ -63,6 +64,7 @@ const EXTRA_LABELS: Record<string, string> = {
   date: '日期',
   force: '强制刷新',
   seriesId: '合集 ID',
+  quality: '画质',
   rowId: '记录 ID',
   fileId: '图片 ID',
   title: '标题',

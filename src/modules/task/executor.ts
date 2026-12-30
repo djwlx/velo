@@ -12,6 +12,7 @@ import type { TaskHandler, TaskProgressPatch, TaskType } from './types.js';
 import { parseJsonObject } from './utils/index.js';
 
 const MAX_CONCURRENT_TASKS = 3;
+const PROGRESS_FLUSH_INTERVAL_MS = 1000;
 
 export class TaskExecutor {
   private static instance: TaskExecutor | null = null;
@@ -23,6 +24,9 @@ export class TaskExecutor {
 
   private readonly handlers = new Map<TaskType, TaskHandler>();
   private readonly runningTaskIds = new Set<string>();
+  private readonly pendingProgress = new Map<string, TaskProgressPatch>();
+  private readonly progressFlushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly lastProgressFlushAt = new Map<string, number>();
   private started = false;
   private wakeScheduled = false;
 
@@ -101,22 +105,63 @@ export class TaskExecutor {
   }
 
   private updateProgress(taskId: string, patch: TaskProgressPatch): void {
-    const current = getTaskRow(taskId);
-    if (!current || current.status !== 'running') return;
-    const update: TaskUpdate = {};
+    if (!this.runningTaskIds.has(taskId)) return;
+    const update: TaskProgressPatch = { ...this.pendingProgress.get(taskId) };
     if (patch.current !== undefined) {
-      update.progressCurrent = Math.max(0, Math.floor(patch.current));
+      update.current = Math.max(0, Math.floor(patch.current));
     }
     if (patch.total !== undefined) {
-      update.progressTotal = Math.max(0, Math.floor(patch.total));
+      update.total = Math.max(0, Math.floor(patch.total));
     }
     if (patch.message !== undefined) {
-      update.progressMessage = patch.message;
+      update.message = patch.message;
     }
-    if (Object.keys(update).length) {
-      updateTaskRow(taskId, update);
-      taskEvents.emit('taskProgress', { taskId });
+    if (Object.keys(update).length === 0) return;
+    this.pendingProgress.set(taskId, update);
+
+    if (this.progressFlushTimers.has(taskId)) return;
+    const lastFlushAt = this.lastProgressFlushAt.get(taskId);
+    const elapsed = lastFlushAt === undefined ? PROGRESS_FLUSH_INTERVAL_MS : Date.now() - lastFlushAt;
+    const delay = Math.max(0, PROGRESS_FLUSH_INTERVAL_MS - elapsed);
+    if (delay === 0) {
+      this.flushProgress(taskId);
+      return;
     }
+    const timer = setTimeout(() => {
+      this.progressFlushTimers.delete(taskId);
+      this.flushProgress(taskId);
+    }, delay);
+    this.progressFlushTimers.set(taskId, timer);
+  }
+
+  private flushProgress(taskId: string): void {
+    const timer = this.progressFlushTimers.get(taskId);
+    if (timer) {
+      clearTimeout(timer);
+      this.progressFlushTimers.delete(taskId);
+    }
+    const patch = this.pendingProgress.get(taskId);
+    if (!patch) return;
+    this.pendingProgress.delete(taskId);
+
+    const update: TaskUpdate = {};
+    if (patch.current !== undefined) update.progressCurrent = patch.current;
+    if (patch.total !== undefined) update.progressTotal = patch.total;
+    if (patch.message !== undefined) update.progressMessage = patch.message;
+    if (Object.keys(update).length === 0) return;
+    updateTaskRow(taskId, update);
+    this.lastProgressFlushAt.set(taskId, Date.now());
+    taskEvents.emit('taskProgress', { taskId });
+  }
+
+  private clearProgressState(taskId: string): void {
+    const timer = this.progressFlushTimers.get(taskId);
+    if (timer) {
+      clearTimeout(timer);
+      this.progressFlushTimers.delete(taskId);
+    }
+    this.pendingProgress.delete(taskId);
+    this.lastProgressFlushAt.delete(taskId);
   }
 
   private async executeTask(row: TaskRow, handler: TaskHandler): Promise<void> {
@@ -133,6 +178,7 @@ export class TaskExecutor {
         updateProgress: (patch) => this.updateProgress(row.id, patch),
       });
 
+      this.flushProgress(row.id);
       const current = getTaskRow(row.id);
       if (!current || current.status !== 'running') return;
       updateTaskRow(row.id, {
@@ -145,6 +191,7 @@ export class TaskExecutor {
       taskEvents.emit('taskFinished', { taskId: row.id, status: 'done' });
       rootLogger.info({ taskId: row.id, type: row.type, title: row.title }, 'background task done');
     } catch (error) {
+      this.flushProgress(row.id);
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
       updateTaskRow(row.id, {
         status: 'failed',
@@ -158,6 +205,7 @@ export class TaskExecutor {
         'background task failed',
       );
     } finally {
+      this.clearProgressState(row.id);
       this.runningTaskIds.delete(row.id);
       this.wake();
     }

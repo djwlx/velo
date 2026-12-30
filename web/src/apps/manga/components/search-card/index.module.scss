@@ -23,12 +23,6 @@
   &:focus-within .coverImage {
     transform: scale(1.03);
   }
-
-  &:hover .downloadAction,
-  &:focus-within .downloadAction {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }
 
 .link {
@@ -44,14 +38,17 @@
   }
 }
 
-.downloadAction {
-  position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
-  z-index: 2;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.downloadButton {
+  margin-inline-start: auto;
 }
 
 .cover {
@@ -118,11 +115,4 @@
   gap: 4px;
   overflow: hidden;
   max-block-size: 44px;
-}
-
-@media (hover: none) {
-  .downloadAction {
-    opacity: 1;
-    pointer-events: auto;
-  }
 }

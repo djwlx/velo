@@ -19,9 +19,77 @@
   max-inline-size: 520px;
 }
 
+.toolbarActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .total {
   font-size: 13px;
   color: var(--semi-color-text-2);
+}
+
+.updatePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: var(--semi-border-radius-medium);
+  background-color: var(--semi-color-fill-0);
+}
+
+.updateHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.updateTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.updateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.updateList,
+.updateFailures {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-block-size: 200px;
+  overflow-y: auto;
+}
+
+.updateItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--semi-border-radius-small);
+  background-color: var(--semi-color-bg-2);
+}
+
+.updateItemTitle {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.updateItemTags {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
 }
 
 .grid {

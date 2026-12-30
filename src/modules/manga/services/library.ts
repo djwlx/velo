@@ -50,8 +50,10 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'image/avif': 'avif',
 };
 
+export type MangaLibraryProvider = MangaProviderKey | 'local';
+
 export type MangaLibrarySeries = {
-  provider: MangaProviderKey;
+  provider: MangaLibraryProvider;
   providerName: string;
   seriesId: string;
   title: string;
@@ -69,7 +71,7 @@ export type MangaLibrarySeries = {
 
 export type MangaLibraryChapter = {
   id: number;
-  provider: MangaProviderKey;
+  provider: MangaLibraryProvider;
   seriesId: string;
   chapterId: string;
   title: string;
@@ -120,7 +122,7 @@ function parseMetadata(raw: string): Record<string, unknown> {
 
 function summaryRowToSeries(row: MangaLibrarySeriesSummaryRow): MangaLibrarySeries {
   return {
-    provider: row.provider as MangaProviderKey,
+    provider: row.provider as MangaLibraryProvider,
     providerName: row.providerName,
     seriesId: row.seriesId,
     title: row.seriesTitle || row.seriesId,
@@ -140,7 +142,7 @@ function summaryRowToSeries(row: MangaLibrarySeriesSummaryRow): MangaLibrarySeri
 function rowToChapter(row: MangaRow): MangaLibraryChapter {
   return {
     id: row.id,
-    provider: row.provider as MangaProviderKey,
+    provider: row.provider as MangaLibraryProvider,
     seriesId: row.seriesId,
     chapterId: row.chapterId,
     title: row.chapterTitle || `第${row.chapterIndex}话`,
@@ -163,7 +165,7 @@ function rowsToSeriesDetail(rows: MangaRow[]): MangaLibrarySeriesDetail | null {
   const failedCount = rows.filter((row) => row.downloadStatus === 'failed').length;
   return {
     series: {
-      provider: first.provider as MangaProviderKey,
+      provider: first.provider as MangaLibraryProvider,
       providerName: first.providerName,
       seriesId: first.seriesId,
       title: first.seriesTitle || first.seriesId,
@@ -201,14 +203,14 @@ export function listMangaLibrary(options: {
 }
 
 export function getMangaLibrarySeries(
-  provider: MangaProviderKey,
+  provider: MangaLibraryProvider,
   seriesId: string,
 ): MangaLibrarySeriesDetail | null {
   return rowsToSeriesDetail(listMangaRowsBySeries(provider, seriesId));
 }
 
 export async function getMangaLibraryCover(
-  provider: MangaProviderKey,
+  provider: MangaLibraryProvider,
   seriesId: string,
 ): Promise<{ data: Uint8Array; contentType: string } | null> {
   const rows = listMangaRowsBySeries(provider, seriesId);
@@ -390,20 +392,27 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-function composeSeriesJson(first: MangaRow): string {
+export function composeSeriesJson(
+  first: MangaRow,
+  overrides?: { title?: string; description?: string; tags?: string[] },
+): string {
   const metadata = parseMetadata(first.metadata);
   const statusValue = typeof metadata.status === 'string' ? metadata.status : '';
   const status =
     statusValue === 'completed' ? 'Ended' : statusValue === 'ongoing' ? 'Continuing' : undefined;
+  const title = overrides?.title ?? (first.seriesTitle || first.seriesId);
+  const description = overrides?.description ?? first.description;
+  const tags = overrides?.tags ?? parseStringArray(first.tags);
   return JSON.stringify(
     {
       version: '1.0.0',
       metadata: {
         type: 'comicSeries',
-        name: first.seriesTitle || first.seriesId,
-        description_text: first.description,
-        description_formatted: first.description,
+        name: title,
+        description_text: description,
+        description_formatted: description,
         publisher: first.providerName,
+        tags,
         ...(status ? { status } : {}),
       },
     },

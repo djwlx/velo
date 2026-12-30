@@ -64,6 +64,10 @@ export function buildMangaSeriesJsonPath(seriesDirectory: string): string {
   return `${seriesDirectory}/series.json`;
 }
 
+export function resolveMangaLocalFilePath(relativePath: string): string | null {
+  return resolveMangaDownloadPath(relativePath);
+}
+
 export function mangaLocalFileExists(relativePath: string): boolean {
   const absolute = resolveMangaDownloadPath(relativePath);
   if (!absolute) return false;
@@ -89,6 +93,18 @@ export async function writeMangaLocalFile(relativePath: string, data: Buffer): P
   } catch (error) {
     await rm(temporaryPath, { force: true }).catch(() => undefined);
     throw error;
+  }
+}
+
+export async function readMangaLocalFile(relativePath: string): Promise<Buffer | null> {
+  const absolute = resolveMangaDownloadPath(relativePath);
+  if (!absolute) return null;
+  try {
+    const stat = lstatSync(absolute);
+    if (!stat.isFile()) return null;
+    return await readFile(absolute);
+  } catch {
+    return null;
   }
 }
 

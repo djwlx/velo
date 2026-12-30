@@ -1,0 +1,79 @@
+// 限制弹窗高度，让漫画页面在内部滚动查看。
+.modal :global(.semi-modal-content) {
+  max-block-size: calc(100dvh - 48px);
+}
+
+.modal :global(.semi-modal-body) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  padding-block-end: 16px;
+}
+
+.loadingState,
+.errorState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 220px;
+  color: var(--semi-color-text-2);
+}
+
+.errorState {
+  color: var(--semi-color-danger);
+}
+
+.viewer {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-block-size: 0;
+}
+
+.controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pageArea {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-block-size: min(240px, 30vh);
+  overflow: auto;
+  border-radius: var(--semi-border-radius-small);
+  background-color: var(--semi-color-fill-0);
+}
+
+.pageImage {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  margin-inline: auto;
+  object-fit: contain;
+}
+
+.pageStatus {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--semi-color-text-2);
+  transform: translate(-50%, -50%);
+}

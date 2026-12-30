@@ -15,6 +15,7 @@ import type {
 } from '../../hooks/useMangaSearch';
 import { DownloadModal } from '../download-modal';
 import { SearchCard } from '../search-card';
+import { SeriesBooksModal } from '../series-books-modal';
 import styles from './index.module.scss';
 
 function statusColor(status: MangaProviderSearchStatus) {
@@ -51,6 +52,10 @@ export function SearchPanel({
   const [downloadItem, setDownloadItem] = useState<MangaSearchItem | null>(
     null
   );
+  const [viewAllState, setViewAllState] = useState<{
+    item: MangaSearchItem;
+    autoPreviewFirst: boolean;
+  } | null>(null);
   const { items, statuses, hasSearched, isSearching, search } =
     useMangaSearch();
   const visibleStatuses = providerFilter
@@ -133,6 +138,12 @@ export function SearchPanel({
               key={`${item.provider}-${item.id}`}
               item={item}
               onDownload={setDownloadItem}
+              onViewAll={(selected) =>
+                setViewAllState({ item: selected, autoPreviewFirst: false })
+              }
+              onPreview={(selected) =>
+                setViewAllState({ item: selected, autoPreviewFirst: true })
+              }
             />
           ))}
         </div>
@@ -142,6 +153,18 @@ export function SearchPanel({
         <div className={styles.emptyState}>
           <p>没有找到相关漫画</p>
         </div>
+      ) : null}
+
+      {viewAllState ? (
+        <SeriesBooksModal
+          item={viewAllState.item}
+          autoPreviewFirst={viewAllState.autoPreviewFirst}
+          onClose={() => setViewAllState(null)}
+          onDownload={(item) => {
+            setViewAllState(null);
+            setDownloadItem(item);
+          }}
+        />
       ) : null}
 
       {downloadItem ? (

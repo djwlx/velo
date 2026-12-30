@@ -5,8 +5,7 @@ import type { Permission } from '../config/permissions.js';
 import { ADMIN_ROLE } from '../config/permissions.js';
 import { PUBLIC_API_PATHS } from '../config/public-routes.js';
 import { verifyAccessToken } from '../libs/jwt.js';
-import { getUserPermissions } from '../modules/auth/permission/service.js';
-import { getActiveUser } from '../modules/auth/user/repository.js';
+import { getAuthContext } from '../modules/auth/access-cache.js';
 import { fail } from '../utils/response.js';
 
 const publicApiPaths = new Set<string>(PUBLIC_API_PATHS);
@@ -24,11 +23,12 @@ export const authMiddleware: MiddlewareHandler = async (c, next) => {
     token = queryToken && JWT_TOKEN_PATTERN.test(queryToken) ? queryToken : undefined;
   }
   const tokenUser = token ? verifyAccessToken(token) : undefined;
-  const user = tokenUser ? getActiveUser(tokenUser.id) : undefined;
-  if (!user) return c.json(fail('authenticationRequired', ErrorCode.AuthenticationRequired), 401);
+  const authContext = tokenUser ? getAuthContext(tokenUser.id) : undefined;
+  if (!authContext)
+    return c.json(fail('authenticationRequired', ErrorCode.AuthenticationRequired), 401);
 
-  c.set('authUser', user);
-  c.set('permissions', getUserPermissions(user.id));
+  c.set('authUser', authContext.user);
+  c.set('permissions', authContext.permissions);
   return next();
 };
 

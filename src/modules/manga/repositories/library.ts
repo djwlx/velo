@@ -86,6 +86,25 @@ export function listMangaLibrarySeries(query: MangaLibrarySeriesQuery): {
   return { rows, total: totalRow?.value ?? 0 };
 }
 
+export type MangaLibraryUpdateSeriesRow = {
+  provider: string;
+  seriesId: string;
+  title: string;
+};
+
+export function listMangaLibraryUpdateSeries(): MangaLibraryUpdateSeriesRow[] {
+  return db
+    .select({
+      provider: manga.provider,
+      seriesId: manga.seriesId,
+      title: sql<string>`coalesce(max(nullif(${manga.seriesTitle}, '')), ${manga.seriesId})`,
+    })
+    .from(manga)
+    .groupBy(manga.provider, manga.seriesId)
+    .orderBy(asc(manga.provider), asc(manga.seriesId))
+    .all();
+}
+
 export function listMangaRowsBySeries(provider: string, seriesId: string): MangaRow[] {
   return db
     .select()
