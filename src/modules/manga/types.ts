@@ -3,6 +3,8 @@ export type MangaProviderKey = 'picacg' | 'ehentai' | 'jmcomic';
 export type ProviderRequestOptions = {
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Provider-specific image quality value used when fetching pages or images. */
+  quality?: string;
 };
 
 export type ProviderSearchOptions = ProviderRequestOptions & {
@@ -17,6 +19,7 @@ export type ProviderSeriesSummary = {
   author?: string;
   coverUrl?: string;
   tags: string[];
+  bookCount?: number;
   pageCount?: number;
   description?: string;
   pageUrl?: string;
@@ -67,6 +70,28 @@ export type ProviderConnectionResult = {
   available: boolean;
   message?: string;
   avatarUrl?: string;
+};
+
+export type ProviderImageLimit = {
+  used: number;
+  total: number;
+  remaining: number;
+  resetCostGp?: number;
+  restricted: boolean;
+};
+
+export type ProviderDownloadInfo = {
+  provider: MangaProviderKey;
+  quality: string;
+  gpRequired: boolean;
+  loginRequired: boolean;
+  loggedIn: boolean;
+  gpBalance?: number;
+  credits?: number;
+  costGp?: number | null;
+  costLabel?: string;
+  sufficient?: boolean | null;
+  imageLimit?: ProviderImageLimit;
 };
 
 export type ProviderImageResult = {

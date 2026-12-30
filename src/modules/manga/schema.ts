@@ -1,0 +1,44 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+export const manga = sqliteTable(
+  'velo_manga',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    provider: text('provider').notNull(),
+    providerName: text('provider_name').notNull().default(''),
+    seriesId: text('series_id').notNull(),
+    seriesTitle: text('series_title').notNull().default(''),
+    seriesUrl: text('series_url').notNull().default(''),
+    seriesCoverUrl: text('series_cover_url'),
+    description: text('description').notNull().default(''),
+    tags: text('tags').notNull().default('[]'),
+    metadata: text('metadata').notNull().default('{}'),
+    chapterId: text('chapter_id').notNull(),
+    chapterTitle: text('chapter_title').notNull().default(''),
+    chapterIndex: integer('chapter_index').notNull().default(1),
+    pageCount: integer('page_count'),
+    quality: text('quality').notNull().default('original'),
+    localPath: text('local_path'),
+    localCoverPath: text('local_cover_path'),
+    downloadStatus: text('download_status').notNull().default('none'),
+    downloadError: text('download_error').notNull().default(''),
+    fileSize: integer('file_size'),
+    sha256: text('sha256'),
+    downloadedAt: integer('downloaded_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('velo_manga_provider_series_chapter_unique').on(
+      table.provider,
+      table.seriesId,
+      table.chapterId,
+    ),
+    index('velo_manga_series_idx').on(table.provider, table.seriesId, table.chapterIndex),
+    index('velo_manga_download_status_idx').on(table.downloadStatus),
+    index('velo_manga_updated_at_idx').on(table.updatedAt),
+  ],
+);
+
+export type MangaRow = typeof manga.$inferSelect;
+export type NewMangaRow = typeof manga.$inferInsert;

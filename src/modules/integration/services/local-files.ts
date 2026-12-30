@@ -115,7 +115,7 @@ export function buildRelativeDownloadPath(options: {
     `series-${sanitizePathSegment(options.seriesId, 'unknown')}`,
   );
   const fileName = `${String(options.position + 1).padStart(3, '0')}.${options.extension}`;
-  return ['downloads', year, month, day, collection, fileName].join('/');
+  return ['downloads', 'image', year, month, day, collection, fileName].join('/');
 }
 
 export async function writeDownloadFile(relativePath: string, data: Buffer): Promise<void> {

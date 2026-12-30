@@ -1,4 +1,5 @@
 .card {
+  position: relative;
   display: flex;
   min-inline-size: 0;
   flex-direction: column;
@@ -6,29 +7,51 @@
   border-radius: var(--semi-border-radius-medium);
   overflow: hidden;
   background-color: var(--semi-color-bg-2);
-  color: inherit;
-  text-decoration: none;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease,
     transform 0.2s ease;
 
   &:hover,
-  &:focus-visible {
+  &:focus-within {
     border-color: var(--semi-color-primary);
     box-shadow: var(--semi-shadow-elevated);
     transform: translateY(-2px);
   }
 
   &:hover .coverImage,
-  &:focus-visible .coverImage {
+  &:focus-within .coverImage {
     transform: scale(1.03);
   }
+
+  &:hover .downloadAction,
+  &:focus-within .downloadAction {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.link {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
 
   &:focus-visible {
     outline: 2px solid var(--semi-color-primary);
     outline-offset: 2px;
   }
+}
+
+.downloadAction {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
 }
 
 .cover {
@@ -54,17 +77,6 @@
   block-size: 100%;
   font-size: 32px;
   color: var(--semi-color-text-3);
-}
-
-.pageCount {
-  position: absolute;
-  inset-block-end: 8px;
-  inset-inline-end: 8px;
-  padding: 2px 8px;
-  border-radius: var(--semi-border-radius-small);
-  font-size: 12px;
-  color: #fff;
-  background-color: rgba(0, 0, 0, 0.65);
 }
 
 .info {
@@ -96,10 +108,21 @@
   min-inline-size: 0;
 }
 
+.counts {
+  display: block;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   overflow: hidden;
   max-block-size: 44px;
+}
+
+@media (hover: none) {
+  .downloadAction {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }

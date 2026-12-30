@@ -1,0 +1,80 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.searchBar {
+  display: flex;
+  gap: 8px;
+  inline-size: 100%;
+  max-inline-size: 520px;
+}
+
+.total {
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.loadingState,
+.emptyState,
+.errorState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-block-size: 240px;
+  color: var(--semi-color-text-2);
+
+  p {
+    margin: 0;
+  }
+}
+
+.errorState,
+.errorBanner {
+  color: var(--semi-color-danger);
+}
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: var(--semi-border-radius-small);
+  font-size: 13px;
+  background-color: var(--semi-color-danger-light-default);
+}
+
+.emptyIcon {
+  font-size: 32px;
+  color: var(--semi-color-text-3);
+}
+
+.loadMoreRow {
+  display: flex;
+  justify-content: center;
+  padding-block: 8px;
+}
+
+@media (max-width: 768px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+}

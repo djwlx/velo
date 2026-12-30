@@ -8,7 +8,7 @@ import { SettingRoutes } from './apps/setting';
 import RandomVideo from './apps/random-video';
 import RandomPic from './apps/random-pic';
 import { ExternalGalleryRoutes } from './apps/external-gallery/routes';
-import MangaSearchPage from './apps/manga-search';
+import MangaSearchPage from './apps/manga';
 import SystemLogsPage from './apps/system-logs';
 import TasksPage from './apps/tasks';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { IconImage } from '@douyinfe/semi-icons';
-import { Tag, Typography } from '@douyinfe/semi-ui';
+import { IconDownload, IconImage } from '@douyinfe/semi-icons';
+import { Button, Tag, Typography } from '@douyinfe/semi-ui';
 
 import type { MangaSearchItem } from '../../hooks/useMangaSearch';
 import styles from './index.module.scss';
@@ -12,6 +12,12 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
   const hasCover = Boolean(item.coverUrl) && !coverFailed;
   const visibleTags = item.tags.slice(0, MAX_VISIBLE_TAGS);
   const hiddenTagCount = Math.max(0, item.tags.length - visibleTags.length);
+  const counts = [
+    item.bookCount !== undefined ? `${item.bookCount} 本` : '',
+    item.pageCount !== undefined ? `${item.pageCount} 页` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <>
@@ -31,9 +37,6 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
             <IconImage />
           </div>
         )}
-        {item.pageCount ? (
-          <span className={styles.pageCount}>{item.pageCount} 页</span>
-        ) : null}
       </div>
       <div className={styles.info}>
         <Typography.Text
@@ -58,6 +61,11 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
             </Typography.Text>
           ) : null}
         </div>
+        {counts ? (
+          <Typography.Text type="tertiary" size="small" className={styles.counts}>
+            {counts}
+          </Typography.Text>
+        ) : null}
         {visibleTags.length > 0 ? (
           <div className={styles.tags}>
             {visibleTags.map((tag) => (
@@ -77,24 +85,45 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
   );
 }
 
-export function MangaCard({ item }: { item: MangaSearchItem }) {
-  if (item.pageUrl) {
-    return (
-      <a
-        className={styles.card}
-        href={item.pageUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`打开 ${item.title}（${item.providerName}）`}
-      >
-        <MangaCardContent item={item} />
-      </a>
-    );
-  }
-
+export function SearchCard({
+  item,
+  onDownload,
+}: {
+  item: MangaSearchItem;
+  onDownload: (item: MangaSearchItem) => void;
+}) {
   return (
     <article className={styles.card}>
-      <MangaCardContent item={item} />
+      {item.pageUrl ? (
+        <a
+          className={styles.link}
+          href={item.pageUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`打开 ${item.title}（${item.providerName}）`}
+        >
+          <MangaCardContent item={item} />
+        </a>
+      ) : (
+        <div className={styles.link}>
+          <MangaCardContent item={item} />
+        </div>
+      )}
+      <div className={styles.downloadAction}>
+        <Button
+          size="small"
+          theme="solid"
+          type="primary"
+          icon={<IconDownload />}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onDownload(item);
+          }}
+        >
+          下载
+        </Button>
+      </div>
     </article>
   );
 }

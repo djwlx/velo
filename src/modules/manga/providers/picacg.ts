@@ -77,6 +77,7 @@ function parseComicSummary(comic: unknown): ProviderSeriesSummary | undefined {
     ...(author ? { author } : {}),
     coverUrl: buildMediaUrl(record.thumb),
     tags: uniqueStrings([...asStringArray(record.tags), ...asStringArray(record.categories)]),
+    bookCount: asNumber(record.epsCount),
     pageCount: asNumber(record.pagesCount),
     description: asString(record.description)?.trim() || undefined,
   };
@@ -269,6 +270,7 @@ export class PicacgClient {
         ...asStringArray(record?.categories),
         chineseTeam,
       ]),
+      bookCount: asNumber(record?.epsCount),
       pageCount: asNumber(record?.pagesCount),
       description: asString(record?.description)?.trim() || undefined,
       status:
@@ -360,6 +362,7 @@ export class PicacgClient {
       headers: {
         'User-Agent': 'okhttp/3.8.1',
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        'image-quality': this.imageQuality,
       },
       signal: options.signal,
       timeoutMs: options.timeoutMs,

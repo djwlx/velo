@@ -118,7 +118,8 @@ Random requests now pick directly from the `velo_files_external` table. Cache ro
 by the provider cache jobs and store the source provider, page URL, title, tags, request
 keywords, and published date; duplicate remote URLs are merged instead of inserted again.
 Downloaded files are stored under `data/downloads` using the layout
-`downloads/YYYY/MM/DD/<collection title>/<image>` with `local_path` relative to `data`.
+`downloads/image/YYYY/MM/DD/<collection title>/<image>` with `local_path` relative to `data`;
+legacy `downloads/YYYY/MM/DD/...` paths remain readable.
 Per-image download status, MIME type, size, SHA-256, and path are stored in
 `velo_files_external`. Random image and external gallery image requests prefer the local
 file when one exists, falling back to the remote URL. Random image requests return the local
@@ -170,8 +171,14 @@ Admin endpoints under `/api/manga`:
 - `GET /providers/:key/series/:id`: series metadata.
 - `GET /providers/:key/series/:id/chapters`: chapter list.
 - `GET /providers/:key/chapters/:id/pages`: image page list (JMComic pages include scramble metadata).
+- `GET /library?keyword=&page=&pageSize=`: list local manga series from `velo_manga`.
+- `GET /library/series?provider=&seriesId=`: local manga series chapters.
+- `GET /library/cover?provider=&seriesId=`: local series cover image.
+- `GET /qualities?provider=`: provider-specific download quality options (PicACG: `original/high/medium/low`; E-Hentai: `original/2560/1920/1280/800`; JMComic: `original`).
+- `GET /download-info?provider=&seriesId=&quality=`: E-Hentai login status, remaining GP/Credits, required GP for the selected quality, and remaining image viewing quota from `home.php`.
+- `POST /library/download`: start an async manga download task with `{ provider, seriesId, quality }`.
 
-E-Hentai uses `nw=1` thumbnails and supports ExHentai via Cookie; JMComic automatically refreshes available API domains and decrypts image segments during download.
+Each provider can enable `picacgLocalProxy`, `ehentaiLocalProxy`, or `jmcomicLocalProxy` (default enabled) to proxy returned cover and page images through `GET /api/manga/image`. Downloaded manga is stored per chapter in `velo_manga` and packed as Komga-compatible CBZ files directly inside `downloads/manga/YYYY/MM/DD/<series title>/<chapter index>-<chapter title>.cbz` (non-numeric chapter titles are preserved; numeric-only titles use `<index>.cbz`) with `series.json` and `cover.jpg`. Downloads run as background tasks (`manga.download.series`). E-Hentai uses `nw=1` thumbnails and supports ExHentai via Cookie; JMComic automatically refreshes available API domains and decrypts image segments during download.
 
 ## Permissions
 

@@ -18,6 +18,7 @@ import {
   JmcomicClient,
 } from '../src/modules/manga/providers/jmcomic.js';
 import { createPicacgSignature, PicacgClient } from '../src/modules/manga/providers/picacg.js';
+import { createCbz } from '../src/modules/manga/utils/cbz.js';
 import {
   buildMangaProxyImageUrl,
   isSafeMangaProxyImageUrl,
@@ -80,6 +81,26 @@ test('validates manga provider config values', () => {
   }
 });
 
+test('creates store-mode CBZ archives with local and central headers', () => {
+  const first = new TextEncoder().encode('page-1');
+  const second = new TextEncoder().encode('<ComicInfo />');
+  const archive = Buffer.from(
+    createCbz([
+      { name: '0001.webp', data: first },
+      { name: 'ComicInfo.xml', data: second },
+    ]),
+  );
+  assert.equal(archive.readUInt32LE(0), 0x04034b50);
+  const centralOffset = archive.readUInt32LE(archive.length - 6);
+  assert.equal(archive.readUInt32LE(centralOffset), 0x02014b50);
+  const eocdOffset = archive.length - 22;
+  assert.equal(archive.readUInt32LE(eocdOffset), 0x06054b50);
+  assert.equal(archive.readUInt16LE(eocdOffset + 10), 2);
+  assert.ok(archive.includes(Buffer.from('0001.webp')));
+  assert.ok(archive.includes(Buffer.from('ComicInfo.xml')));
+  assert.ok(archive.includes(Buffer.from('page-1')));
+});
+
 test('builds safe local proxy image URLs for manga assets', () => {
   const proxied = buildMangaProxyImageUrl('ehentai', 'https://ehgt.org/cover.webp');
   const parsed = new URL(proxied, 'https://velo.example');
@@ -117,6 +138,7 @@ test('PicACG signs requests, caches token, and maps search/chapters/pages', asyn
                   author: 'Author A',
                   tags: ['tag1'],
                   categories: ['Category'],
+                  epsCount: 3,
                   pagesCount: 12,
                   thumb: { fileServer: 'https://storage.example', path: 'thumb.jpg' },
                 },
@@ -173,6 +195,8 @@ test('PicACG signs requests, caches token, and maps search/chapters/pages', asyn
     assert.equal(search.items[0]?.id, '5821859b5f6b9a4f93dbf6e9');
     assert.equal(search.items[0]?.coverUrl, 'https://storage.example/static/thumb.jpg');
     assert.deepEqual(search.items[0]?.tags, ['tag1', 'Category']);
+    assert.equal(search.items[0]?.bookCount, 3);
+    assert.equal(search.items[0]?.pageCount, 12);
     assert.equal(search.hasNext, true);
 
     assert.equal(calls.length, 2);
@@ -235,6 +259,7 @@ test('E-Hentai parses search rows, ids, gdata tags, paginated pages, and images'
   assert.equal(parsed.items[0]?.id, '4441383_4680ac1118');
   assert.equal(parsed.items[0]?.title, 'Row Title');
   assert.equal(parsed.items[0]?.coverUrl, 'https://ehgt.org/cover.webp');
+  assert.equal(parsed.items[0]?.bookCount, 1);
   assert.equal(parsed.items[0]?.pageCount, 62);
   assert.deepEqual(parsed.items[0]?.tags, ['Misc', 'language:english', 'artist:teenx']);
 
@@ -303,6 +328,119 @@ test('E-Hentai parses search rows, ids, gdata tags, paginated pages, and images'
     const image = await client.fetchPageImage(pages[0]!);
     assert.equal(image.contentType, 'image/webp');
     assert.deepEqual([...image.data], [1, 2, 3]);
+  } finally {
+    restore();
+  }
+});
+
+test('E-Hentai original quality uses fullimg and falls back to resized image', async () => {
+  const calls: FetchCall[] = [];
+  const pageHtml = `<img id="img" src="https://ehgt.org/resized.webp" /><a href="/fullimg/4441383/1/key/page.png">Download original</a>`;
+  const restore = stubFetchSequence(
+    [
+      { body: pageHtml, contentType: 'text/html' },
+      { body: '<html>login required</html>', contentType: 'text/html' },
+      { body: new Uint8Array([7, 8, 9]), contentType: 'image/webp' },
+    ],
+    calls,
+  );
+  try {
+    const client = new EhentaiClient({ baseUrl: 'https://e-hentai.org' });
+    const image = await client.fetchPageImage(
+      { provider: 'ehentai', index: 1, url: 'https://e-hentai.org/s/abc/4441383-1' },
+      { quality: 'original' },
+    );
+    assert.equal(image.contentType, 'image/webp');
+    assert.deepEqual([...image.data], [7, 8, 9]);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[1]!.input, 'https://e-hentai.org/fullimg/4441383/1/key/page.png');
+    assert.equal(calls[2]!.input, 'https://ehgt.org/resized.webp');
+  } finally {
+    restore();
+  }
+});
+
+test('E-Hentai requests configured resample resolution', async () => {
+  const calls: FetchCall[] = [];
+  const pageHtml = `<img id="img" src="https://hath.example/h/abc-123-1280-1800-webp/keystamp=1;fileindex=2;xres=1280/001.webp" />`;
+  const restore = stubFetchSequence(
+    [
+      { body: pageHtml, contentType: 'text/html' },
+      { body: new Uint8Array([1, 2, 3]), contentType: 'image/webp' },
+    ],
+    calls,
+  );
+  try {
+    const client = new EhentaiClient({ baseUrl: 'https://e-hentai.org' });
+    const image = await client.fetchPageImage(
+      { provider: 'ehentai', index: 1, url: 'https://e-hentai.org/s/abc/4441383-1' },
+      { quality: '2560' },
+    );
+    assert.equal(image.contentType, 'image/webp');
+    assert.equal(calls.length, 2);
+    assert.equal(
+      calls[1]!.input,
+      'https://hath.example/h/abc-123-1280-1800-webp/keystamp=1;fileindex=2;xres=2560/001.webp',
+    );
+    assert.match(headerValue(calls[0]!.init, 'cookie') ?? '', /xres=2560/);
+  } finally {
+    restore();
+  }
+});
+
+test('E-Hentai parses GP balance and download costs from archive page', async () => {
+  const calls: FetchCall[] = [];
+  const html = `<div id="db">
+    <h1>Test Gallery</h1>
+    <p>Current Funds:</p><p>6,982,528 GP &nbsp; 7,902,714 Credits</p>
+    <div>
+      <div>Download Cost: &nbsp; <strong>123 GP</strong></div>
+      <form><input type="hidden" name="dltype" value="org" /></form>
+      <p>Estimated Size: &nbsp; <strong>10 MiB</strong></p>
+    </div>
+    <div>
+      <div>Download Cost: &nbsp; <strong>Free!</strong></div>
+      <form><input type="hidden" name="dltype" value="res" /></form>
+    </div>
+    <table><tr>
+      <td><p><a href="#" onclick="return do_hathdl('1280')">1280x</a></p><p>28.49 MiB</p><p>Free</p></td>
+    </tr></table>
+  </div>`;
+  const homeHtml = `<div class="homebox"><p>You are currently at <strong>1,234</strong> towards your account limit of <strong>5,000</strong>.</p><p>You can reset your image quota by spending <strong>100</strong> GP.</p></div>`;
+  const restore = stubFetchSequence(
+    [
+      { body: html, contentType: 'text/html' },
+      { body: homeHtml, contentType: 'text/html' },
+      { body: homeHtml, contentType: 'text/html' },
+    ],
+    calls,
+  );
+  try {
+    const client = new EhentaiClient({ cookie: 'ipb_member_id=1; ipb_pass_hash=abc' });
+    const original = await client.getDownloadInfo('4441383_4680ac1118', 'original');
+    assert.equal(original.loggedIn, true);
+    assert.equal(original.gpBalance, 6982528);
+    assert.equal(original.credits, 7902714);
+    assert.equal(original.costGp, 123);
+    assert.equal(original.costLabel, '123 GP');
+    assert.equal(original.sufficient, true);
+    assert.equal(original.imageLimit?.remaining, 3766);
+    assert.equal(original.imageLimit?.resetCostGp, 100);
+
+    const resampled = await client.getDownloadInfo('4441383_4680ac1118', '1280');
+    assert.equal(resampled.gpRequired, false);
+    assert.equal(resampled.costGp, null);
+    assert.equal(resampled.costLabel, '不消耗 GP');
+    assert.equal(resampled.imageLimit?.used, 1234);
+    assert.equal(calls.length, 3);
+    assert.match(calls[0]!.input, /archiver\.php\?gid=4441383&token=4680ac1118$/);
+    assert.match(calls[1]!.input, /home\.php$/);
+
+    const guestClient = new EhentaiClient();
+    const guest = await guestClient.getDownloadInfo('4441383_4680ac1118', 'original');
+    assert.equal(guest.gpRequired, true);
+    assert.equal(guest.loggedIn, false);
+    assert.equal(guest.loginRequired, true);
   } finally {
     restore();
   }

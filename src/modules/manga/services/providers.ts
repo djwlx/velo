@@ -10,6 +10,7 @@ import type {
   MangaProviderSummary,
   ProviderChapter,
   ProviderConnectionResult,
+  ProviderDownloadInfo,
   ProviderImageResult,
   ProviderPage,
   ProviderRequestOptions,
@@ -37,6 +38,55 @@ export class MangaProviderNotConfiguredError extends Error {
 
 export function isMangaProviderKey(value: string): value is MangaProviderKey {
   return value === 'picacg' || value === 'ehentai' || value === 'jmcomic';
+}
+
+export type MangaDownloadQualityOption = {
+  value: string;
+  label: string;
+  description?: string;
+};
+
+const PROVIDER_QUALITY_OPTIONS: Record<MangaProviderKey, readonly MangaDownloadQualityOption[]> = {
+  picacg: [
+    { value: 'original', label: '原图' },
+    { value: 'high', label: '高清' },
+    { value: 'medium', label: '标清' },
+    { value: 'low', label: '低清' },
+  ],
+  ehentai: [
+    {
+      value: 'original',
+      label: '原图',
+      description: '从 fullimg 获取原图，需要登录 Cookie，可能消耗配额/GP；失败时自动回退重采样图',
+    },
+    {
+      value: '2560',
+      label: '2560x',
+      description: '需要账号有 H@H 权限；不可用时自动回退',
+    },
+    {
+      value: '1920',
+      label: '1920x',
+      description: '需要账号有 H@H 权限；不可用时自动回退',
+    },
+    { value: '1280', label: '1280x', description: '页面默认重采样尺寸；不可用时自动回退' },
+    { value: '800', label: '800x', description: '较低分辨率重采样，省流量' },
+  ],
+  jmcomic: [{ value: 'original', label: '原图', description: '禁漫仅提供原图' }],
+};
+
+export function getMangaProviderName(key: MangaProviderKey): string {
+  return PROVIDER_NAMES[key];
+}
+
+export function getMangaDownloadQualities(
+  key: MangaProviderKey,
+): readonly MangaDownloadQualityOption[] {
+  return PROVIDER_QUALITY_OPTIONS[key];
+}
+
+export function isSupportedMangaQuality(key: MangaProviderKey, quality: string): boolean {
+  return PROVIDER_QUALITY_OPTIONS[key].some((option) => option.value === quality);
 }
 
 function configValue(key: ConfigKey): string {
@@ -67,13 +117,17 @@ function proxySeriesSummary(summary: ProviderSeriesSummary): ProviderSeriesSumma
   return { ...summary, coverUrl };
 }
 
-function createPicacgClient(): PicacgClient | undefined {
+function createPicacgClient(imageQuality?: string): PicacgClient | undefined {
   const email = configValue(ConfigKey.picacgEmail);
   const password = getConfigValue(ConfigKey.picacgPassword) ?? '';
   if (!email || !password || validateMangaConfigValue(ConfigKey.picacgPassword, password)) {
     return undefined;
   }
-  return new PicacgClient({ email, password });
+  return new PicacgClient({
+    email,
+    password,
+    ...(imageQuality ? { imageQuality } : {}),
+  });
 }
 
 function createEhentaiClient(): EhentaiClient {
@@ -215,8 +269,8 @@ export function isProviderReady(key: MangaProviderKey): boolean {
   return true;
 }
 
-function requirePicacgClient(): PicacgClient {
-  const client = createPicacgClient();
+function requirePicacgClient(imageQuality?: string): PicacgClient {
+  const client = createPicacgClient(imageQuality);
   if (!client) throw new MangaProviderNotConfiguredError('请先配置 PicACG 账号');
   return client;
 }
@@ -238,22 +292,27 @@ export async function searchMangaProvider(
   return { ...result, items: result.items.map(proxySeriesSummary) };
 }
 
+export async function getMangaProviderSeriesRaw(
+  key: MangaProviderKey,
+  id: string,
+  options: ProviderRequestOptions = {},
+): Promise<ProviderSeries> {
+  switch (key) {
+    case 'picacg':
+      return requirePicacgClient().getSeries(id, options);
+    case 'ehentai':
+      return createEhentaiClient().getSeries(id, options);
+    case 'jmcomic':
+      return createJmcomicClient().getSeries(id, options);
+  }
+}
+
 export async function getMangaProviderSeries(
   key: MangaProviderKey,
   id: string,
   options: ProviderRequestOptions = {},
 ): Promise<ProviderSeries> {
-  const series = await (() => {
-    switch (key) {
-      case 'picacg':
-        return requirePicacgClient().getSeries(id, options);
-      case 'ehentai':
-        return createEhentaiClient().getSeries(id, options);
-      case 'jmcomic':
-        return createJmcomicClient().getSeries(id, options);
-    }
-  })();
-  return proxySeriesSummary(series);
+  return proxySeriesSummary(await getMangaProviderSeriesRaw(key, id, options));
 }
 
 export async function getMangaProviderChapters(
@@ -271,21 +330,27 @@ export async function getMangaProviderChapters(
   }
 }
 
+export async function getMangaProviderPagesRaw(
+  key: MangaProviderKey,
+  chapterId: string,
+  options: ProviderRequestOptions = {},
+): Promise<ProviderPage[]> {
+  switch (key) {
+    case 'picacg':
+      return requirePicacgClient(options.quality).getPages(chapterId, options);
+    case 'ehentai':
+      return createEhentaiClient().getPages(chapterId, options);
+    case 'jmcomic':
+      return createJmcomicClient().getPages(chapterId, options);
+  }
+}
+
 export async function getMangaProviderPages(
   key: MangaProviderKey,
   chapterId: string,
   options: ProviderRequestOptions = {},
 ): Promise<ProviderPage[]> {
-  const pages = await (() => {
-    switch (key) {
-      case 'picacg':
-        return requirePicacgClient().getPages(chapterId, options);
-      case 'ehentai':
-        return createEhentaiClient().getPages(chapterId, options);
-      case 'jmcomic':
-        return createJmcomicClient().getPages(chapterId, options);
-    }
-  })();
+  const pages = await getMangaProviderPagesRaw(key, chapterId, options);
   if (!isMangaLocalProxyEnabled(key)) return pages;
   return pages.map((page) => ({
     provider: page.provider,
@@ -301,12 +366,27 @@ export async function fetchMangaProviderPageImage(
 ): Promise<ProviderImageResult> {
   switch (key) {
     case 'picacg':
-      return requirePicacgClient().fetchPageImage(page, options);
+      return requirePicacgClient(options.quality).fetchPageImage(page, options);
     case 'ehentai':
       return createEhentaiClient().fetchPageImage(page, options);
     case 'jmcomic':
       return createJmcomicClient().fetchPageImage(page, options);
   }
+}
+
+export async function getMangaProviderDownloadInfo(
+  key: MangaProviderKey,
+  seriesId: string,
+  quality: string,
+  options: ProviderRequestOptions = {},
+): Promise<ProviderDownloadInfo> {
+  if (key === 'ehentai') {
+    return createEhentaiClient().getDownloadInfo(seriesId, quality, {
+      ...options,
+      quality,
+    });
+  }
+  return { provider: key, quality, gpRequired: false, loginRequired: false, loggedIn: true };
 }
 
 export async function fetchMangaProviderProxyImage(

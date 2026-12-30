@@ -1,6 +1,8 @@
 import type {
   ProviderChapter,
   ProviderConnectionResult,
+  ProviderDownloadInfo,
+  ProviderImageLimit,
   ProviderImageResult,
   ProviderPage,
   ProviderRequestOptions,
@@ -61,6 +63,7 @@ function parseSearchRow(row: string, baseUrl: string): ProviderSeriesSummary | u
     title: normalizeWhitespace(title),
     coverUrl,
     tags: uniqueStrings([category, ...tagTitles]),
+    bookCount: 1,
     pageCount: pagesText ? Number(pagesText[1]) : undefined,
     pageUrl: `${baseUrl}/g/${gid}/${token}/`,
   };
@@ -113,6 +116,7 @@ function parseGdataEntry(entry: unknown): ProviderSeries | undefined {
     ...(authors.length > 0 ? { author: authors[0], authors, artists: authors } : {}),
     ...(coverUrl ? { coverUrl } : {}),
     tags: uniqueStrings([category, ...tags]),
+    bookCount: 1,
     pageCount: asNumber(record.filecount),
     ...(posted && posted > 0 ? { publishedAt: new Date(posted * 1000).toISOString() } : {}),
     pageUrl: `${DEFAULT_BASE_URL}/g/${gid}/${token}/`,
@@ -137,6 +141,57 @@ function pageIndexFromUrl(url: string): number {
   return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
 }
 
+function parseGpCost(text: string): { gp: number | null; label: string } {
+  const cleaned = stripTags(text);
+  if (!cleaned) return { gp: null, label: '' };
+  if (/free/i.test(cleaned)) return { gp: 0, label: '免费' };
+  const gpMatch = /([\d,]+)\s*GP/i.exec(cleaned);
+  if (gpMatch) {
+    const value = Number(gpMatch[1].replaceAll(',', ''));
+    return Number.isFinite(value)
+      ? { gp: value, label: `${gpMatch[1]} GP` }
+      : { gp: null, label: cleaned };
+  }
+  return { gp: null, label: cleaned };
+}
+
+function extractArchiveCost(html: string, dltype: 'org' | 'res'): string | undefined {
+  const formMatch = new RegExp(`name=["']?dltype["']?\\s+value=["']?${dltype}["']?`, 'i').exec(
+    html,
+  );
+  if (!formMatch) return undefined;
+  const segment = html.slice(Math.max(0, formMatch.index - 1200), formMatch.index);
+  const matches = [
+    ...segment.matchAll(/Download Cost:\s*(?:&nbsp;)?\s*<strong>([\s\S]*?)<\/strong>/gi),
+  ];
+  return matches.at(-1)?.[1]?.trim();
+}
+
+function parseImageLimitHtml(html: string): ProviderImageLimit | undefined {
+  const limitMatch =
+    /You are currently at <strong>([\d,]+)<\/strong>\s+towards your account limit of <strong>([\d,]+)<\/strong>/i.exec(
+      html,
+    ) ??
+    /You are currently at <strong>([\d,]+)<\/strong>\s+towards a limit of <strong>([\d,]+)<\/strong>/i.exec(
+      html,
+    );
+  if (!limitMatch) return undefined;
+  const used = Number(limitMatch[1].replaceAll(',', ''));
+  const total = Number(limitMatch[2].replaceAll(',', ''));
+  if (!Number.isFinite(used) || !Number.isFinite(total)) return undefined;
+  const resetMatch =
+    /Reset Cost:\s*<strong>([\d,]+)<\/strong>\s*GP/i.exec(html) ??
+    /spending\s*<strong>([\d,]+)<\/strong>\s*GP/i.exec(html);
+  const resetCost = resetMatch ? Number(resetMatch[1].replaceAll(',', '')) : undefined;
+  return {
+    used,
+    total,
+    remaining: Math.max(0, total - used),
+    ...(resetCost !== undefined && Number.isFinite(resetCost) ? { resetCostGp: resetCost } : {}),
+    restricted: /restricted to lower-resolution images/i.test(html),
+  };
+}
+
 export class EhentaiClient {
   readonly baseUrl: string;
   private readonly cookie: string;
@@ -146,13 +201,20 @@ export class EhentaiClient {
     this.cookie = options.cookie?.trim() ?? '';
   }
 
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
-    const cookie = [this.cookie, 'nw=1'].filter(Boolean).join('; ');
+  private headers(extra: Record<string, string> = {}, quality?: string): Record<string, string> {
+    const cookies = [this.cookie, 'nw=1'];
+    if (quality && /^\d+$/.test(quality)) cookies.push(`xres=${quality}`);
+    const cookie = cookies.filter(Boolean).join('; ');
     return {
       'User-Agent': DEFAULT_MANGA_USER_AGENT,
       Cookie: cookie,
       ...extra,
     };
+  }
+
+  private applyResolution(url: string, quality?: string): string {
+    if (!quality || !/^\d+$/.test(quality)) return url;
+    return url.replace(/xres=(?:\d+|org)(?=[/;&]|$)/i, `xres=${quality}`);
   }
 
   private async fetchText(
@@ -164,7 +226,7 @@ export class EhentaiClient {
       ? pathOrUrl
       : `${this.baseUrl}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
     const response = await providerFetch(url, {
-      headers: this.headers(extraHeaders),
+      headers: this.headers(extraHeaders, options.quality),
       signal: options.signal,
       timeoutMs: options.timeoutMs,
     });
@@ -254,32 +316,45 @@ export class EhentaiClient {
       .map((url, index) => ({ provider: 'ehentai', index: index + 1, url }));
   }
 
-  async resolvePageImage(
-    page: ProviderPage,
-    options: ProviderRequestOptions = {},
-  ): Promise<string> {
-    const html = await this.fetchText(page.url, options, { Referer: `${this.baseUrl}/` });
+  private parsePageImageUrls(html: string): {
+    resizedUrl?: string;
+    originalUrl?: string;
+  } {
     const imgTag =
       firstMatch(html, /(<img[^>]*\bid=["']img["'][^>]*>)/i) ??
       firstMatch(html, /(<img[^>]*src=["'][^"']+["'][^>]*\bid=["']img["'][^>]*>)/i);
-    if (!imgTag) throw new MangaProviderError('E-Hentai 页面图片地址解析失败');
-    const src = firstMatch(imgTag, /\bsrc=["']([^"']+)["']/i);
-    if (!src) throw new MangaProviderError('E-Hentai 页面图片地址解析失败');
-    return decodeHtmlEntities(src);
+    const resizedRaw = imgTag ? firstMatch(imgTag, /\bsrc=["']([^"']+)["']/i) : undefined;
+    const resizedUrl = resizedRaw ? decodeHtmlEntities(resizedRaw) : undefined;
+
+    const fullImgRaw =
+      firstMatch(html, /<a[^>]*href=["']([^"']*\/fullimg(?:\/|\.php\?)[^"']*)["']/i) ??
+      firstMatch(html, /(https?:\/\/[^"'\s<>]*\/fullimg(?:\/|\.php\?)[^"'\s<>]*)/i);
+    let originalUrl: string | undefined;
+    if (fullImgRaw) {
+      try {
+        originalUrl = new URL(decodeHtmlEntities(fullImgRaw), this.baseUrl).toString();
+      } catch {
+        originalUrl = undefined;
+      }
+    }
+    return {
+      ...(resizedUrl ? { resizedUrl } : {}),
+      ...(originalUrl ? { originalUrl } : {}),
+    };
   }
 
-  async fetchImageUrl(
+  private async fetchRawImage(
     url: string,
     options: ProviderRequestOptions = {},
   ): Promise<ProviderImageResult> {
-    if (/\/s\/[a-z0-9]+\/\d+-\d+/i.test(url)) {
-      return this.fetchPageImage({ provider: 'ehentai', index: 1, url }, options);
-    }
     const response = await providerFetch(url, {
-      headers: this.headers({
-        Referer: `${this.baseUrl}/`,
-        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-      }),
+      headers: this.headers(
+        {
+          Referer: `${this.baseUrl}/`,
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        },
+        options.quality,
+      ),
       signal: options.signal,
       timeoutMs: options.timeoutMs,
     });
@@ -289,14 +364,121 @@ export class EhentaiClient {
     };
   }
 
+  async fetchImageUrl(
+    url: string,
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderImageResult> {
+    if (/\/s\/[a-z0-9]+\/\d+-\d+/i.test(url)) {
+      return this.fetchPageImage({ provider: 'ehentai', index: 1, url }, options);
+    }
+    return this.fetchRawImage(url, options);
+  }
+
   async fetchPageImage(
     page: ProviderPage,
     options: ProviderRequestOptions = {},
   ): Promise<ProviderImageResult> {
-    const imageUrl = page.url.includes('/s/')
-      ? await this.resolvePageImage(page, options)
-      : page.url;
-    return this.fetchImageUrl(imageUrl, options);
+    if (!page.url.includes('/s/')) return this.fetchRawImage(page.url, options);
+    const html = await this.fetchText(page.url, options, { Referer: `${this.baseUrl}/` });
+    const { resizedUrl, originalUrl } = this.parsePageImageUrls(html);
+    const requestedResizedUrl = resizedUrl
+      ? this.applyResolution(resizedUrl, options.quality)
+      : undefined;
+    const candidates: string[] = [];
+    if (options.quality === 'original' && originalUrl) candidates.push(originalUrl);
+    if (requestedResizedUrl) candidates.push(requestedResizedUrl);
+    if (resizedUrl && resizedUrl !== requestedResizedUrl) candidates.push(resizedUrl);
+    if (!candidates.length) throw new MangaProviderError('E-Hentai 页面图片地址解析失败');
+
+    let lastError: unknown;
+    for (const candidate of candidates) {
+      try {
+        const image = await this.fetchRawImage(candidate, options);
+        if (image.contentType.toLowerCase().startsWith('image/')) return image;
+        lastError = new MangaProviderError('E-Hentai 返回的不是图片');
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (lastError instanceof Error) throw lastError;
+    throw new MangaProviderError('E-Hentai 图片获取失败');
+  }
+
+  private async loadImageLimit(
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderImageLimit | undefined> {
+    if (!this.cookie) return undefined;
+    try {
+      const html = await this.fetchText('/home.php', options, {
+        Referer: `${this.baseUrl}/`,
+      });
+      return parseImageLimitHtml(html);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async getDownloadInfo(
+    seriesId: string,
+    quality: string,
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderDownloadInfo> {
+    const parsed = parseEhentaiId(seriesId);
+    if (!parsed) throw new MangaProviderError('E-Hentai 画廊 ID 无效', 400);
+    if (quality !== 'original') {
+      const imageLimit = await this.loadImageLimit(options);
+      return {
+        provider: 'ehentai',
+        quality,
+        gpRequired: false,
+        loginRequired: false,
+        loggedIn: Boolean(this.cookie),
+        costGp: null,
+        costLabel: '不消耗 GP',
+        sufficient: null,
+        ...(imageLimit ? { imageLimit } : {}),
+      };
+    }
+    const loginRequired = true;
+    if (!this.cookie) {
+      return {
+        provider: 'ehentai',
+        quality,
+        gpRequired: true,
+        loginRequired,
+        loggedIn: false,
+      };
+    }
+    const html = await this.fetchText(
+      `/archiver.php?gid=${parsed.gid}&token=${parsed.token}`,
+      options,
+      { Referer: `${this.baseUrl}/g/${parsed.gid}/${parsed.token}/` },
+    );
+    const imageLimit = await this.loadImageLimit(options);
+    const loginPage = /requires you to log on|act=Login&CODE=01/i.test(html);
+    const gpMatch = /([\d,]+)\s*GP/i.exec(html);
+    const creditsMatch = /([\d,]+)\s*Credits/i.exec(html);
+    const gpBalance = gpMatch ? Number(gpMatch[1].replaceAll(',', '')) : undefined;
+    const credits = creditsMatch ? Number(creditsMatch[1].replaceAll(',', '')) : undefined;
+    const loggedIn = !loginPage && (gpBalance !== undefined || credits !== undefined);
+    const costSource = extractArchiveCost(html, 'org');
+    const parsedCost = costSource ? parseGpCost(costSource) : undefined;
+    const sufficient =
+      parsedCost?.gp !== null && parsedCost?.gp !== undefined && gpBalance !== undefined
+        ? gpBalance >= parsedCost.gp
+        : null;
+    return {
+      provider: 'ehentai',
+      quality,
+      gpRequired: true,
+      loginRequired,
+      loggedIn,
+      ...(gpBalance !== undefined ? { gpBalance } : {}),
+      ...(credits !== undefined ? { credits } : {}),
+      ...(parsedCost ? { costGp: parsedCost.gp, costLabel: parsedCost.label } : {}),
+      sufficient,
+      ...(imageLimit ? { imageLimit } : {}),
+    };
   }
 
   async checkAvailable(options: ProviderRequestOptions = {}): Promise<ProviderConnectionResult> {

@@ -21,6 +21,7 @@ export type MangaSeriesSummary = {
   author?: string;
   coverUrl?: string;
   tags: string[];
+  bookCount?: number;
   pageCount?: number;
   description?: string;
   pageUrl?: string;
@@ -64,6 +65,89 @@ export type MangaSearchResult = {
   total?: number;
   hasNext: boolean;
   items: MangaSeriesSummary[];
+};
+
+export type MangaDownloadQuality = string;
+
+export type MangaQualityOption = {
+  value: string;
+  label: string;
+  description?: string;
+};
+
+export type MangaLibrarySeries = {
+  provider: MangaProviderKey;
+  providerName: string;
+  seriesId: string;
+  title: string;
+  seriesUrl: string;
+  coverUrl?: string;
+  localCoverPath?: string;
+  description: string;
+  tags: string[];
+  chapterCount: number;
+  downloadedCount: number;
+  failedCount: number;
+  lastError: string;
+  updatedAt: number;
+};
+
+export type MangaLibraryChapter = {
+  id: number;
+  provider: MangaProviderKey;
+  seriesId: string;
+  chapterId: string;
+  title: string;
+  index: number;
+  pageCount?: number;
+  quality: string;
+  localPath?: string;
+  localCoverPath?: string;
+  downloadStatus: string;
+  downloadError: string;
+  fileSize?: number;
+  downloadedAt?: number;
+};
+
+export type MangaLibraryListResult = {
+  items: MangaLibrarySeries[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type MangaLibrarySeriesDetail = {
+  series: MangaLibrarySeries;
+  chapters: MangaLibraryChapter[];
+};
+
+export type StartMangaDownloadResult = {
+  batchId: string;
+  taskId: string;
+  seriesTitle: string;
+  chapterCount: number;
+};
+
+export type MangaImageLimit = {
+  used: number;
+  total: number;
+  remaining: number;
+  resetCostGp?: number;
+  restricted: boolean;
+};
+
+export type MangaDownloadInfo = {
+  provider: MangaProviderKey;
+  quality: string;
+  gpRequired: boolean;
+  loginRequired: boolean;
+  loggedIn: boolean;
+  gpBalance?: number;
+  credits?: number;
+  costGp?: number | null;
+  costLabel?: string;
+  sufficient?: boolean | null;
+  imageLimit?: MangaImageLimit;
 };
 
 const localizeMangaImageUrl = (url: string): string => {
@@ -203,3 +287,82 @@ export const getMangaPages = (
       })),
     },
   }));
+
+export const getMangaQualities = (
+  provider: MangaProviderKey,
+  options: { signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ provider });
+  return request<{
+    provider: MangaProviderKey;
+    qualities: MangaQualityOption[];
+  }>(`/manga/qualities?${params.toString()}`, {
+    toast: false,
+    signal: options.signal,
+  });
+};
+
+export const getMangaDownloadInfo = (
+  provider: MangaProviderKey,
+  seriesId: string,
+  quality: string,
+  options: { signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ provider, seriesId, quality });
+  return request<MangaDownloadInfo>(
+    `/manga/download-info?${params.toString()}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const listMangaLibrary = (
+  options: {
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
+    signal?: AbortSignal;
+  } = {}
+) => {
+  const params = new URLSearchParams();
+  if (options.keyword?.trim()) params.set('keyword', options.keyword.trim());
+  if (options.page) params.set('page', String(options.page));
+  if (options.pageSize) params.set('pageSize', String(options.pageSize));
+  const query = params.toString();
+  return request<MangaLibraryListResult>(
+    `/manga/library${query ? `?${query}` : ''}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const getMangaLibrarySeries = (
+  provider: MangaProviderKey,
+  seriesId: string,
+  options: { signal?: AbortSignal } = {}
+) => {
+  const params = new URLSearchParams({ provider, seriesId });
+  return request<MangaLibrarySeriesDetail>(
+    `/manga/library/series?${params.toString()}`,
+    { toast: false, signal: options.signal }
+  );
+};
+
+export const startMangaDownload = (
+  provider: MangaProviderKey,
+  seriesId: string,
+  quality: MangaDownloadQuality
+) =>
+  request<StartMangaDownloadResult>('/manga/library/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider, seriesId, quality }),
+  });
+
+export const getMangaLocalCoverUrl = (
+  provider: MangaProviderKey,
+  seriesId: string
+): string => {
+  const params = new URLSearchParams({ provider, seriesId });
+  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+  if (token) params.set('token', token);
+  return `${API_BASE_URL}/manga/library/cover?${params.toString()}`;
+};

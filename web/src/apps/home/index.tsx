@@ -45,8 +45,8 @@ export function Home() {
         />
         <AppCard
           href="/manga"
-          title="漫画搜索"
-          description="并行搜索 PicACG、E-Hentai 与禁漫天堂"
+          title="漫画管理"
+          description="搜索、下载并管理本地漫画"
           icon={<IconBook />}
           tone="green"
         />

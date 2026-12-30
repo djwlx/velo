@@ -19,6 +19,7 @@ export const TASK_TYPE = {
   picTagFolder: 'pic.tag.folder',
   picDownloadFolder: 'pic.download.folder',
   picCloudflareUpload: 'pic.cloudflare.upload',
+  mangaDownloadSeries: 'manga.download.series',
   pan115Cache: 'pan115.cache',
 } as const;
 
@@ -52,6 +53,13 @@ export type PicDownloadFolderExtra = {
 
 export type PicCloudflareUploadExtra = {
   fileId: number;
+  title: string;
+};
+
+export type MangaDownloadSeriesExtra = {
+  provider: string;
+  seriesId: string;
+  quality: string;
   title: string;
 };
 
