@@ -39,16 +39,19 @@ export type ConfigValueKey =
   | 'picacgPassword'
   | 'picacgUsername'
   | 'picacgAvatar'
+  | 'picacgLocalProxy'
   | 'ehentaiBaseUrl'
   | 'ehentaiUsername'
   | 'ehentaiCookie'
+  | 'ehentaiLocalProxy'
   | 'jmcomicBaseUrl'
   | 'jmcomicUsername'
   | 'jmcomicPassword'
   | 'jmcomicCookie'
   | 'jmcomicUid'
   | 'jmcomicDisplayName'
-  | 'jmcomicAvatar';
+  | 'jmcomicAvatar'
+  | 'jmcomicLocalProxy';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

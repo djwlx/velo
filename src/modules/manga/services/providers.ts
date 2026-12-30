@@ -16,7 +16,9 @@ import type {
   ProviderSearchOptions,
   ProviderSearchResult,
   ProviderSeries,
+  ProviderSeriesSummary,
 } from '../types.js';
+import { buildMangaProxyImageUrl } from '../utils/proxy.js';
 
 const PROVIDER_NAMES: Record<MangaProviderKey, string> = {
   picacg: 'PicACG',
@@ -40,6 +42,29 @@ export function isMangaProviderKey(value: string): value is MangaProviderKey {
 function configValue(key: ConfigKey): string {
   const raw = getConfigValue(key) ?? '';
   return validateMangaConfigValue(key, raw) ? '' : raw.trim();
+}
+
+const LOCAL_PROXY_CONFIG_KEYS: Record<MangaProviderKey, ConfigKey> = {
+  picacg: ConfigKey.picacgLocalProxy,
+  ehentai: ConfigKey.ehentaiLocalProxy,
+  jmcomic: ConfigKey.jmcomicLocalProxy,
+};
+
+export function isMangaLocalProxyEnabled(key: MangaProviderKey): boolean {
+  const value = getConfigValue(LOCAL_PROXY_CONFIG_KEYS[key]);
+  return value === undefined || value.trim() === '' || value === 'true';
+}
+
+function proxyAssetUrl(key: MangaProviderKey, url: string | undefined): string | undefined {
+  if (!url || !isMangaLocalProxyEnabled(key)) return url;
+  if (url.startsWith('/api/manga/image')) return url;
+  return buildMangaProxyImageUrl(key, url);
+}
+
+function proxySeriesSummary(summary: ProviderSeriesSummary): ProviderSeriesSummary {
+  const coverUrl = proxyAssetUrl(summary.provider, summary.coverUrl);
+  if (!coverUrl || coverUrl === summary.coverUrl) return summary;
+  return { ...summary, coverUrl };
 }
 
 function createPicacgClient(): PicacgClient | undefined {
@@ -157,7 +182,7 @@ export function listMangaProviderSummaries(): MangaProviderSummary[] {
         requiresAuth: true,
         identifier: picacgClient ? picacgEmail || 'PicACG' : 'PicACG',
         ...(picacgUsername ? { username: picacgUsername } : {}),
-        ...(picacgAvatar ? { avatarUrl: picacgAvatar } : {}),
+        ...(picacgAvatar ? { avatarUrl: proxyAssetUrl(key, picacgAvatar) } : {}),
         detail: picacgClient ? (picacgUsername ? '已登录' : '已配置，等待验证') : '未配置',
       };
     }
@@ -179,7 +204,7 @@ export function listMangaProviderSummaries(): MangaProviderSummary[] {
       requiresAuth: false,
       identifier: jmcomicBaseUrl ? displayHost(jmcomicBaseUrl) : '禁漫天堂',
       ...(jmcomicDisplayName ? { username: jmcomicDisplayName } : {}),
-      ...(jmcomicAvatar ? { avatarUrl: jmcomicAvatar } : {}),
+      ...(jmcomicAvatar ? { avatarUrl: proxyAssetUrl(key, jmcomicAvatar) } : {}),
       detail: jmcomicLoggedIn ? '已配置登录' : '游客模式',
     };
   });
@@ -200,14 +225,17 @@ export async function searchMangaProvider(
   key: MangaProviderKey,
   options: ProviderSearchOptions,
 ): Promise<ProviderSearchResult> {
-  switch (key) {
-    case 'picacg':
-      return requirePicacgClient().search(options);
-    case 'ehentai':
-      return createEhentaiClient().search(options);
-    case 'jmcomic':
-      return createJmcomicClient().search(options);
-  }
+  const result = await (() => {
+    switch (key) {
+      case 'picacg':
+        return requirePicacgClient().search(options);
+      case 'ehentai':
+        return createEhentaiClient().search(options);
+      case 'jmcomic':
+        return createJmcomicClient().search(options);
+    }
+  })();
+  return { ...result, items: result.items.map(proxySeriesSummary) };
 }
 
 export async function getMangaProviderSeries(
@@ -215,14 +243,17 @@ export async function getMangaProviderSeries(
   id: string,
   options: ProviderRequestOptions = {},
 ): Promise<ProviderSeries> {
-  switch (key) {
-    case 'picacg':
-      return requirePicacgClient().getSeries(id, options);
-    case 'ehentai':
-      return createEhentaiClient().getSeries(id, options);
-    case 'jmcomic':
-      return createJmcomicClient().getSeries(id, options);
-  }
+  const series = await (() => {
+    switch (key) {
+      case 'picacg':
+        return requirePicacgClient().getSeries(id, options);
+      case 'ehentai':
+        return createEhentaiClient().getSeries(id, options);
+      case 'jmcomic':
+        return createJmcomicClient().getSeries(id, options);
+    }
+  })();
+  return proxySeriesSummary(series);
 }
 
 export async function getMangaProviderChapters(
@@ -245,14 +276,22 @@ export async function getMangaProviderPages(
   chapterId: string,
   options: ProviderRequestOptions = {},
 ): Promise<ProviderPage[]> {
-  switch (key) {
-    case 'picacg':
-      return requirePicacgClient().getPages(chapterId, options);
-    case 'ehentai':
-      return createEhentaiClient().getPages(chapterId, options);
-    case 'jmcomic':
-      return createJmcomicClient().getPages(chapterId, options);
-  }
+  const pages = await (() => {
+    switch (key) {
+      case 'picacg':
+        return requirePicacgClient().getPages(chapterId, options);
+      case 'ehentai':
+        return createEhentaiClient().getPages(chapterId, options);
+      case 'jmcomic':
+        return createJmcomicClient().getPages(chapterId, options);
+    }
+  })();
+  if (!isMangaLocalProxyEnabled(key)) return pages;
+  return pages.map((page) => ({
+    provider: page.provider,
+    index: page.index,
+    url: buildMangaProxyImageUrl(key, page.url),
+  }));
 }
 
 export async function fetchMangaProviderPageImage(
@@ -267,6 +306,21 @@ export async function fetchMangaProviderPageImage(
       return createEhentaiClient().fetchPageImage(page, options);
     case 'jmcomic':
       return createJmcomicClient().fetchPageImage(page, options);
+  }
+}
+
+export async function fetchMangaProviderProxyImage(
+  key: MangaProviderKey,
+  url: string,
+  options: ProviderRequestOptions = {},
+): Promise<ProviderImageResult> {
+  switch (key) {
+    case 'picacg':
+      return requirePicacgClient().fetchImageUrl(url, options);
+    case 'ehentai':
+      return createEhentaiClient().fetchImageUrl(url, options);
+    case 'jmcomic':
+      return createJmcomicClient().fetchImageUrl(url, options);
   }
 }
 
@@ -333,5 +387,6 @@ export async function testMangaProviderConnection(
   const client = createTestClient(key, input);
   const result = await client.checkAvailable(options);
   if (key === 'picacg') persistPicacgProfile(result.message, result.avatarUrl);
-  return result;
+  const avatarUrl = proxyAssetUrl(key, result.avatarUrl);
+  return avatarUrl && avatarUrl !== result.avatarUrl ? { ...result, avatarUrl } : result;
 }

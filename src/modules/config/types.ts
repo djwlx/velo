@@ -32,9 +32,11 @@ export enum ConfigKey {
   picacgPassword = 'picacgPassword',
   picacgUsername = 'picacgUsername',
   picacgAvatar = 'picacgAvatar',
+  picacgLocalProxy = 'picacgLocalProxy',
   ehentaiBaseUrl = 'ehentaiBaseUrl',
   ehentaiUsername = 'ehentaiUsername',
   ehentaiCookie = 'ehentaiCookie',
+  ehentaiLocalProxy = 'ehentaiLocalProxy',
   jmcomicBaseUrl = 'jmcomicBaseUrl',
   jmcomicUsername = 'jmcomicUsername',
   jmcomicPassword = 'jmcomicPassword',
@@ -42,6 +44,7 @@ export enum ConfigKey {
   jmcomicUid = 'jmcomicUid',
   jmcomicDisplayName = 'jmcomicDisplayName',
   jmcomicAvatar = 'jmcomicAvatar',
+  jmcomicLocalProxy = 'jmcomicLocalProxy',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([

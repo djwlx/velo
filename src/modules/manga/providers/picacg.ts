@@ -352,11 +352,11 @@ export class PicacgClient {
     return pages;
   }
 
-  async fetchPageImage(
-    page: ProviderPage,
+  async fetchImageUrl(
+    url: string,
     options: ProviderRequestOptions = {},
   ): Promise<ProviderImageResult> {
-    const response = await providerFetch(page.url, {
+    const response = await providerFetch(url, {
       headers: {
         'User-Agent': 'okhttp/3.8.1',
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
@@ -368,6 +368,13 @@ export class PicacgClient {
       data: new Uint8Array(await response.arrayBuffer()),
       contentType: response.headers.get('content-type') || 'image/jpeg',
     };
+  }
+
+  async fetchPageImage(
+    page: ProviderPage,
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderImageResult> {
+    return this.fetchImageUrl(page.url, options);
   }
 
   async checkAvailable(options: ProviderRequestOptions = {}): Promise<ProviderConnectionResult> {

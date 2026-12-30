@@ -37,6 +37,7 @@ export const zhCN = {
   mangaKeywordRequired: '请输入搜索关键词',
   mangaPageInvalid: 'page 必须为正整数',
   mangaProviderRequestFailed: '漫画提供商请求失败',
+  mangaImageUrlInvalid: '漫画图片地址无效',
   mangaProviderSearchFailed: '漫画搜索失败',
   mangaProviderDetailFailed: '获取漫画详情失败',
   mangaProviderChaptersFailed: '获取章节列表失败',

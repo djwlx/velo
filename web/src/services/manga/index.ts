@@ -1,4 +1,5 @@
 import { request } from '@/utils/request';
+import { ACCESS_TOKEN_KEY, API_BASE_URL } from '@/utils/request/client';
 
 export type MangaProviderKey = 'picacg' | 'ehentai' | 'jmcomic';
 
@@ -65,11 +66,40 @@ export type MangaSearchResult = {
   items: MangaSeriesSummary[];
 };
 
+const localizeMangaImageUrl = (url: string): string => {
+  if (!url.startsWith(`${API_BASE_URL}/manga/image`)) return url;
+  const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+  if (!token || url.includes('token=')) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}token=${encodeURIComponent(token)}`;
+};
+
+const mapMangaSummary = (summary: MangaSeriesSummary): MangaSeriesSummary =>
+  summary.coverUrl
+    ? { ...summary, coverUrl: localizeMangaImageUrl(summary.coverUrl) }
+    : summary;
+
+const mapMangaProvider = (
+  provider: MangaProviderSummary
+): MangaProviderSummary =>
+  provider.avatarUrl
+    ? {
+        ...provider,
+        avatarUrl: localizeMangaImageUrl(provider.avatarUrl),
+      }
+    : provider;
+
 export const getMangaProviders = (options: { signal?: AbortSignal } = {}) =>
   request<{ providers: MangaProviderSummary[] }>('/manga/providers', {
     toast: false,
     signal: options.signal,
-  });
+  }).then((response) => ({
+    ...response,
+    data: {
+      ...response.data,
+      providers: response.data.providers.map(mapMangaProvider),
+    },
+  }));
 
 export type MangaProviderTestPayload = {
   email?: string;
@@ -109,7 +139,13 @@ export const searchManga = (
   return request<MangaSearchResult>(`/manga/search?${query.toString()}`, {
     toast: false,
     signal: options.signal,
-  });
+  }).then((response) => ({
+    ...response,
+    data: {
+      ...response.data,
+      items: response.data.items.map(mapMangaSummary),
+    },
+  }));
 };
 
 export const getMangaSeries = (
@@ -123,7 +159,10 @@ export const getMangaSeries = (
       toast: false,
       signal: options.signal,
     }
-  );
+  ).then((response) => ({
+    ...response,
+    data: mapMangaSummary(response.data),
+  }));
 
 export const getMangaChapters = (
   provider: MangaProviderKey,
@@ -154,4 +193,13 @@ export const getMangaPages = (
       toast: false,
       signal: options.signal,
     }
-  );
+  ).then((response) => ({
+    ...response,
+    data: {
+      ...response.data,
+      pages: response.data.pages.map((page) => ({
+        ...page,
+        url: localizeMangaImageUrl(page.url),
+      })),
+    },
+  }));

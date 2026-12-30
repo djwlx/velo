@@ -45,5 +45,14 @@ export function validateMangaConfigValue(key: ConfigKey, value: string): Message
   if (key === ConfigKey.ehentaiBaseUrl || key === ConfigKey.jmcomicBaseUrl) {
     return validHttpUrl(trimmed) ? undefined : 'invalidMangaProviderConfig';
   }
+  if (
+    key === ConfigKey.picacgLocalProxy ||
+    key === ConfigKey.ehentaiLocalProxy ||
+    key === ConfigKey.jmcomicLocalProxy
+  ) {
+    return trimmed === '' || trimmed === 'true' || trimmed === 'false'
+      ? undefined
+      : 'invalidMangaProviderConfig';
+  }
   return undefined;
 }

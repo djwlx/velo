@@ -268,19 +268,18 @@ export class EhentaiClient {
     return decodeHtmlEntities(src);
   }
 
-  async fetchPageImage(
-    page: ProviderPage,
+  async fetchImageUrl(
+    url: string,
     options: ProviderRequestOptions = {},
   ): Promise<ProviderImageResult> {
-    const imageUrl = page.url.includes('/s/')
-      ? await this.resolvePageImage(page, options)
-      : page.url;
-    const response = await providerFetch(imageUrl, {
-      headers: {
-        'User-Agent': DEFAULT_MANGA_USER_AGENT,
+    if (/\/s\/[a-z0-9]+\/\d+-\d+/i.test(url)) {
+      return this.fetchPageImage({ provider: 'ehentai', index: 1, url }, options);
+    }
+    const response = await providerFetch(url, {
+      headers: this.headers({
         Referer: `${this.baseUrl}/`,
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-      },
+      }),
       signal: options.signal,
       timeoutMs: options.timeoutMs,
     });
@@ -288,6 +287,16 @@ export class EhentaiClient {
       data: new Uint8Array(await response.arrayBuffer()),
       contentType: response.headers.get('content-type') || 'image/jpeg',
     };
+  }
+
+  async fetchPageImage(
+    page: ProviderPage,
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderImageResult> {
+    const imageUrl = page.url.includes('/s/')
+      ? await this.resolvePageImage(page, options)
+      : page.url;
+    return this.fetchImageUrl(imageUrl, options);
   }
 
   async checkAvailable(options: ProviderRequestOptions = {}): Promise<ProviderConnectionResult> {

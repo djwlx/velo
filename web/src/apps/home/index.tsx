@@ -1,4 +1,5 @@
 import {
+  IconBook,
   IconFolderOpen,
   IconGallery,
   IconImage,
@@ -41,6 +42,13 @@ export function Home() {
           description="浏览随机图片、相册与喜欢的图片"
           icon={<IconGallery />}
           tone="blue"
+        />
+        <AppCard
+          href="/manga"
+          title="漫画搜索"
+          description="并行搜索 PicACG、E-Hentai 与禁漫天堂"
+          icon={<IconBook />}
+          tone="green"
         />
         <AppCard
           href="/system-logs"

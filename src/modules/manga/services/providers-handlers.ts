@@ -3,8 +3,10 @@ import type { Handler } from 'hono';
 
 import { fail, success } from '../../../utils/response.js';
 import type { MangaProviderKey } from '../types.js';
+import { isSafeMangaProxyImageUrl } from '../utils/proxy.js';
 import type { MangaProviderTestInput } from './providers.js';
 import {
+  fetchMangaProviderProxyImage,
   getMangaProviderChapters,
   getMangaProviderPages,
   getMangaProviderSeries,
@@ -157,6 +159,45 @@ export const getMangaProviderPagesHandler: Handler = async (c) => {
       'manga provider pages failed',
     );
     return c.json(fail('mangaProviderPagesFailed', ErrorCode.ExternalServiceFailed), 502);
+  }
+};
+
+export const getMangaProxyImageHandler: Handler = async (c) => {
+  const provider = resolveProviderKey(c.req.query('provider'), c.get('logger'));
+  if (!provider) {
+    return c.json(fail('mangaProviderNotFound', ErrorCode.ValidationFailed), 400);
+  }
+  const url = c.req.query('url')?.trim() ?? '';
+  if (!isSafeMangaProxyImageUrl(url)) {
+    return c.json(fail('mangaImageUrlInvalid', ErrorCode.ValidationFailed), 400);
+  }
+  if (!isProviderReady(provider)) {
+    return c.json(fail('mangaProviderNotConfigured', ErrorCode.ValidationFailed), 400);
+  }
+  try {
+    const image = await fetchMangaProviderProxyImage(provider, url, {
+      signal: c.req.raw.signal,
+    });
+    if (!image.contentType.toLowerCase().startsWith('image/')) {
+      return c.json(fail('mangaProviderRequestFailed', ErrorCode.ExternalServiceFailed), 502);
+    }
+    return new Response(Buffer.from(image.data), {
+      status: 200,
+      headers: {
+        'Content-Type': image.contentType,
+        'Cache-Control': 'private, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  } catch (error) {
+    if (error instanceof MangaProviderNotConfiguredError) {
+      return c.json(fail('mangaProviderNotConfigured', ErrorCode.ValidationFailed), 400);
+    }
+    c.get('logger').error(
+      { error: error instanceof Error ? error.message : 'unknown error', provider },
+      'manga proxy image failed',
+    );
+    return c.json(fail('mangaProviderRequestFailed', ErrorCode.ExternalServiceFailed), 502);
   }
 };
 

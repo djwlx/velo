@@ -562,12 +562,12 @@ export class JmcomicClient {
     return pages;
   }
 
-  async fetchPageImage(
-    page: ProviderPage,
+  private async fetchRawImage(
+    url: string,
     options: ProviderRequestOptions = {},
   ): Promise<ProviderImageResult> {
     const cookie = sessionCache.get(this.sessionKey)?.cookie ?? this.cookie;
-    const response = await providerFetch(page.url, {
+    const response = await providerFetch(url, {
       headers: {
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
         Referer: 'https://localhost/',
@@ -578,16 +578,48 @@ export class JmcomicClient {
       signal: options.signal,
       timeoutMs: options.timeoutMs,
     });
-    const raw = new Uint8Array(await response.arrayBuffer());
-    const segments = page.transform?.type === 'jm-scramble' ? page.transform.segments : 0;
-    if (segments > 1) {
-      const decoded = await descrambleJmImage(raw, segments);
-      if (decoded) return decoded;
-    }
     return {
-      data: raw,
+      data: new Uint8Array(await response.arrayBuffer()),
       contentType: response.headers.get('content-type') || 'image/jpeg',
     };
+  }
+
+  async fetchImageUrl(
+    url: string,
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderImageResult> {
+    const match = /\/media\/photos\/(\d+)\/([^/?#]+)/.exec(url);
+    let segments = 0;
+    if (match) {
+      let fileName = match[2];
+      try {
+        fileName = decodeURIComponent(fileName);
+      } catch {
+        // 保留原始文件名继续尝试。
+      }
+      segments = fileName.toLowerCase().endsWith('.gif')
+        ? 0
+        : computeJmScrambleSegments(match[1], fileName);
+    }
+    const image = await this.fetchRawImage(url, options);
+    if (segments > 1) {
+      const decoded = await descrambleJmImage(image.data, segments);
+      if (decoded) return decoded;
+    }
+    return image;
+  }
+
+  async fetchPageImage(
+    page: ProviderPage,
+    options: ProviderRequestOptions = {},
+  ): Promise<ProviderImageResult> {
+    const segments = page.transform?.type === 'jm-scramble' ? page.transform.segments : 0;
+    const image = await this.fetchRawImage(page.url, options);
+    if (segments > 1) {
+      const decoded = await descrambleJmImage(image.data, segments);
+      if (decoded) return decoded;
+    }
+    return image;
   }
 
   async checkAvailable(options: ProviderRequestOptions = {}): Promise<ProviderConnectionResult> {

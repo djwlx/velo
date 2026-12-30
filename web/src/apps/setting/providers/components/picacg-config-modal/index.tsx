@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Button, Modal } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 
-import { Form, FormInput } from '@/components/form';
+import { Form, FormInput, FormSwitch } from '@/components/form';
 import { useConfigOnOpen } from '@/hooks/useConfigOnOpen';
 import { toast } from '@/lib/toast';
 import { saveConfigValues, type ConfigValues } from '@/services/config';
@@ -13,6 +13,7 @@ import { loadPicacgConfig } from '../../manga-config';
 type PicacgFormValues = {
   picacgEmail: string;
   picacgPassword: string;
+  picacgLocalProxy: boolean;
 };
 
 export function PicacgConfigModal({
@@ -62,6 +63,7 @@ export function PicacgConfigModal({
       await saveConfigValues({
         picacgEmail: String(formValues.picacgEmail ?? '').trim(),
         picacgPassword: String(formValues.picacgPassword ?? ''),
+        picacgLocalProxy: formValues.picacgLocalProxy ? 'true' : 'false',
       });
       toast.add({ type: 'success', title: 'PicACG 配置已保存' });
       onOpenChange(false);
@@ -97,6 +99,7 @@ export function PicacgConfigModal({
         initValues={{
           picacgEmail: values?.picacgEmail ?? '',
           picacgPassword: values?.picacgPassword ?? '',
+          picacgLocalProxy: values?.picacgLocalProxy !== 'false',
         }}
         onSubmit={onSubmit}
       >
@@ -125,6 +128,11 @@ export function PicacgConfigModal({
               message: '密码长度不能超过 256 个字符',
             },
           ]}
+        />
+        <FormSwitch
+          field="picacgLocalProxy"
+          label="使用本机代理"
+          extraText="开启后封面、预览图与漫画图片均由本服务端下载转发"
         />
         <Button
           htmlType="button"

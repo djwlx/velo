@@ -2,7 +2,13 @@ import { useRef, useState } from 'react';
 import { Button, Modal } from '@douyinfe/semi-ui';
 import type { FormApi } from '@douyinfe/semi-ui/lib/es/form/interface';
 
-import { Form, FormInput, FormSelect, FormTextArea } from '@/components/form';
+import {
+  Form,
+  FormInput,
+  FormSelect,
+  FormSwitch,
+  FormTextArea,
+} from '@/components/form';
 import { useConfigOnOpen } from '@/hooks/useConfigOnOpen';
 import { toast } from '@/lib/toast';
 import {
@@ -17,6 +23,7 @@ type EhentaiFormValues = {
   ehentaiBaseUrl: string;
   ehentaiUsername: string;
   ehentaiCookie: string;
+  ehentaiLocalProxy: boolean;
 };
 
 const SITE_OPTIONS = [
@@ -77,6 +84,7 @@ export function EhentaiConfigModal({
         ehentaiBaseUrl: String(formValues.ehentaiBaseUrl ?? ''),
         ehentaiUsername: String(formValues.ehentaiUsername ?? '').trim(),
         ehentaiCookie: String(formValues.ehentaiCookie ?? '').trim(),
+        ehentaiLocalProxy: formValues.ehentaiLocalProxy ? 'true' : 'false',
       });
       toast.add({ type: 'success', title: 'E-Hentai 配置已保存' });
       onOpenChange(false);
@@ -113,6 +121,7 @@ export function EhentaiConfigModal({
           ehentaiBaseUrl: savedSite,
           ehentaiUsername: values?.ehentaiUsername ?? '',
           ehentaiCookie: values?.ehentaiCookie ?? '',
+          ehentaiLocalProxy: values?.ehentaiLocalProxy !== 'false',
         }}
         onSubmit={onSubmit}
       >
@@ -154,6 +163,11 @@ export function EhentaiConfigModal({
               message: 'Cookie 长度不能超过 4096 个字符',
             },
           ]}
+        />
+        <FormSwitch
+          field="ehentaiLocalProxy"
+          label="使用本机代理"
+          extraText="开启后封面、预览图与漫画图片均由本服务端下载转发"
         />
         <Button
           htmlType="button"

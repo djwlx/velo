@@ -18,6 +18,10 @@ import {
   JmcomicClient,
 } from '../src/modules/manga/providers/jmcomic.js';
 import { createPicacgSignature, PicacgClient } from '../src/modules/manga/providers/picacg.js';
+import {
+  buildMangaProxyImageUrl,
+  isSafeMangaProxyImageUrl,
+} from '../src/modules/manga/utils/proxy.js';
 
 type FetchCall = { input: string; init: RequestInit };
 type StubResponse = { body?: BodyInit | null; status?: number; contentType?: string };
@@ -64,6 +68,33 @@ test('validates manga provider config values', () => {
     'invalidMangaProviderConfig',
   );
   assert.equal(validateMangaConfigValue(ConfigKey.ehentaiCookie, ''), undefined);
+  for (const key of [
+    ConfigKey.picacgLocalProxy,
+    ConfigKey.ehentaiLocalProxy,
+    ConfigKey.jmcomicLocalProxy,
+  ]) {
+    assert.equal(validateMangaConfigValue(key, 'true'), undefined);
+    assert.equal(validateMangaConfigValue(key, 'false'), undefined);
+    assert.equal(validateMangaConfigValue(key, ''), undefined);
+    assert.equal(validateMangaConfigValue(key, 'yes'), 'invalidMangaProviderConfig');
+  }
+});
+
+test('builds safe local proxy image URLs for manga assets', () => {
+  const proxied = buildMangaProxyImageUrl('ehentai', 'https://ehgt.org/cover.webp');
+  const parsed = new URL(proxied, 'https://velo.example');
+  assert.equal(parsed.pathname, '/api/manga/image');
+  assert.equal(parsed.searchParams.get('provider'), 'ehentai');
+  assert.equal(parsed.searchParams.get('url'), 'https://ehgt.org/cover.webp');
+
+  assert.equal(isSafeMangaProxyImageUrl('https://ehgt.org/cover.webp'), true);
+  assert.equal(isSafeMangaProxyImageUrl('http://storage.example/thumb.jpg'), true);
+  assert.equal(isSafeMangaProxyImageUrl('ftp://ehgt.org/cover.webp'), false);
+  assert.equal(isSafeMangaProxyImageUrl('http://localhost/image.jpg'), false);
+  assert.equal(isSafeMangaProxyImageUrl('http://127.0.0.1/image.jpg'), false);
+  assert.equal(isSafeMangaProxyImageUrl('http://192.168.1.2/image.jpg'), false);
+  assert.equal(isSafeMangaProxyImageUrl('https://user:pass@ehgt.org/cover.webp'), false);
+  assert.equal(isSafeMangaProxyImageUrl('https://ehgt.org:8080/cover.webp'), false);
 });
 
 test('PicACG signs requests, caches token, and maps search/chapters/pages', async () => {
@@ -272,6 +303,28 @@ test('E-Hentai parses search rows, ids, gdata tags, paginated pages, and images'
     const image = await client.fetchPageImage(pages[0]!);
     assert.equal(image.contentType, 'image/webp');
     assert.deepEqual([...image.data], [1, 2, 3]);
+  } finally {
+    restore();
+  }
+});
+
+test('E-Hentai fetches proxied cover images with session headers', async () => {
+  const calls: FetchCall[] = [];
+  const restore = stubFetchSequence(
+    [{ body: new Uint8Array([4, 5, 6]), contentType: 'image/webp' }],
+    calls,
+  );
+  try {
+    const client = new EhentaiClient({
+      baseUrl: 'https://e-hentai.org',
+      cookie: 'ipb_member_id=1; ipb_pass_hash=abc',
+    });
+    const image = await client.fetchImageUrl('https://ehgt.org/cover.webp');
+    assert.equal(image.contentType, 'image/webp');
+    assert.deepEqual([...image.data], [4, 5, 6]);
+    assert.equal(calls.length, 1);
+    assert.equal(headerValue(calls[0]!.init, 'referer'), 'https://e-hentai.org/');
+    assert.match(headerValue(calls[0]!.init, 'cookie') ?? '', /ipb_member_id=1/);
   } finally {
     restore();
   }
