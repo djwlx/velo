@@ -1,4 +1,5 @@
 import { rootLogger } from '../../libs/logger.js';
+import { taskEvents } from './events.js';
 import {
   getTaskRow,
   listRunnableTaskRows,
@@ -6,7 +7,6 @@ import {
   updateTaskRow,
 } from './repository.js';
 import type { TaskUpdate } from './repository.js';
-import { taskEvents } from './events.js';
 import type { TaskRow } from './schema.js';
 import type { TaskHandler, TaskProgressPatch, TaskType } from './types.js';
 import { parseJsonObject } from './utils/index.js';
@@ -79,11 +79,7 @@ export class TaskExecutor {
       for (const row of rows) {
         if (row.dependsOnId) {
           const dependency = getTaskRow(row.dependsOnId);
-          if (
-            !dependency ||
-            dependency.status === 'failed' ||
-            dependency.status === 'cancelled'
-          ) {
+          if (!dependency || dependency.status === 'failed' || dependency.status === 'cancelled') {
             this.failTask(row, '依赖任务失败或不存在');
             changed = true;
             break;
@@ -147,10 +143,7 @@ export class TaskExecutor {
         ...(current.progressTotal > 0 ? { progressCurrent: current.progressTotal } : {}),
       });
       taskEvents.emit('taskFinished', { taskId: row.id, status: 'done' });
-      rootLogger.info(
-        { taskId: row.id, type: row.type, title: row.title },
-        'background task done',
-      );
+      rootLogger.info({ taskId: row.id, type: row.type, title: row.title }, 'background task done');
     } catch (error) {
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
       updateTaskRow(row.id, {

@@ -73,5 +73,3 @@ export const runPicAutoUpdate = () =>
   request<PicAutoUpdateRunResult>('/integration/pic/auto-update/run', {
     method: 'POST',
   });
-
-

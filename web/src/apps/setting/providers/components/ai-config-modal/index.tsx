@@ -186,9 +186,9 @@ export function AiConfigModal({
           ]}
         />
         <FormInput
+          mode="password"
           field="aiApiKey"
           label="API Key"
-          type="password"
           autoComplete="new-password"
           placeholder="sk-..."
           rules={[

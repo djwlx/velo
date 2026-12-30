@@ -173,9 +173,9 @@ export function EmailConfigModal({
           ]}
         />
         <FormInput
+          mode="password"
           field="mailPassword"
           label="SMTP 密码 / 授权码"
-          type="password"
           required
           autoComplete="new-password"
           rules={[

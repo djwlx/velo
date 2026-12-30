@@ -1,16 +1,10 @@
-import type {
-  CloudflareImageClientOptions,
-  CloudflareImageRequestOptions,
-} from './types.js';
+import type { CloudflareImageClientOptions, CloudflareImageRequestOptions } from './types.js';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 export class CloudflareImageTimeoutError extends Error {
   constructor(cause?: unknown) {
-    super(
-      'Cloudflare Image request timed out',
-      cause === undefined ? undefined : { cause },
-    );
+    super('Cloudflare Image request timed out', cause === undefined ? undefined : { cause });
     this.name = 'CloudflareImageTimeoutError';
   }
 }
@@ -20,11 +14,7 @@ export class CloudflareImageRequestError extends Error {
   readonly code?: string;
   readonly details?: unknown;
 
-  constructor(
-    status: number,
-    message: string,
-    options: { code?: string; details?: unknown } = {},
-  ) {
+  constructor(status: number, message: string, options: { code?: string; details?: unknown } = {}) {
     super(message);
     this.name = 'CloudflareImageRequestError';
     this.status = status;

@@ -129,9 +129,9 @@ export function AstrBotConfigModal({
           ]}
         />
         <FormInput
+          mode="password"
           field="astrbotApiKey"
           label="API Key"
-          type="password"
           required
           autoComplete="new-password"
           placeholder="AstrBot OpenAPI v1 开发者 API Key"

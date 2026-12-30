@@ -1,9 +1,6 @@
 import type { HttpClient } from './http.js';
+import type { CloudflareImageRandomQuery, CloudflareImageRandomResponse } from './models.js';
 import { withQuery } from './request.js';
-import type {
-  CloudflareImageRandomQuery,
-  CloudflareImageRandomResponse,
-} from './models.js';
 import type { CloudflareImageRequestOptions } from './types.js';
 
 /** 随机图 API。 */

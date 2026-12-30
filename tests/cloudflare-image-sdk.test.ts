@@ -20,10 +20,7 @@ type StubResponse = {
   contentType?: string;
 };
 
-function stubFetchSequence(
-  responses: StubResponse[],
-  calls: FetchCall[],
-): () => void {
+function stubFetchSequence(responses: StubResponse[], calls: FetchCall[]): () => void {
   const originalFetch = globalThis.fetch;
   let index = 0;
   globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
@@ -85,9 +82,7 @@ test('uploads a file with query options and bearer token', async () => {
         responseFormat: 'array',
       },
     );
-    assert.deepEqual(result, [
-      { src: '/file/a.jpg', publicUrl: 'https://cdn.example.com/a.jpg' },
-    ]);
+    assert.deepEqual(result, [{ src: '/file/a.jpg', publicUrl: 'https://cdn.example.com/a.jpg' }]);
   } finally {
     restore();
   }
@@ -351,10 +346,7 @@ test('supports delete and move endpoints', async () => {
     restore();
   }
 
-  assert.equal(
-    calls[0]?.input,
-    'https://img.example.com/api/manage/delete/folder/%E5%9B%BE.jpg',
-  );
+  assert.equal(calls[0]?.input, 'https://img.example.com/api/manage/delete/folder/%E5%9B%BE.jpg');
   const folderDeleteUrl = new URL(calls[1]?.input ?? '');
   assert.equal(folderDeleteUrl.searchParams.get('folder'), 'true');
   assert.equal(folderDeleteUrl.searchParams.get('cursor'), 'next/1');
@@ -613,9 +605,7 @@ test('uploader uses the configured folder and randomly selected small channel fo
         uploadThread: 2,
       },
     });
-    const result = await client.uploader.put(
-      new File(['abc'], 'a.jpg', { type: 'image/jpeg' }),
-    );
+    const result = await client.uploader.put(new File(['abc'], 'a.jpg', { type: 'image/jpeg' }));
     assert.equal(result.mode, 'standard');
     assert.equal(result.path, 'img/test/a.jpg');
     assert.equal(result.publicUrl, 'https://cdn.example.com/a.jpg');
@@ -663,10 +653,10 @@ test('uploader chunks large files for telegram/cfr2/s3/discord channels', async 
       });
     }
     if (url.searchParams.get('chunked') === 'true') {
-      return new Response(
-        JSON.stringify({ success: true, uploadId: 'upload_1', chunkIndex: 0 }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      );
+      return new Response(JSON.stringify({ success: true, uploadId: 'upload_1', chunkIndex: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
     throw new Error(`unexpected upload request: ${value}`);
   }) as typeof fetch;
@@ -683,10 +673,10 @@ test('uploader chunks large files for telegram/cfr2/s3/discord channels', async 
         uploadThread: 2,
       },
     });
-    const result = await client.uploader.put(
-      new Uint8Array(20 * 1024 * 1024 + 1),
-      { filename: 'big.bin', contentType: 'application/octet-stream' },
-    );
+    const result = await client.uploader.put(new Uint8Array(20 * 1024 * 1024 + 1), {
+      filename: 'big.bin',
+      contentType: 'application/octet-stream',
+    });
     assert.equal(result.mode, 'chunked');
     assert.equal(result.path, 'videos/big.bin');
     assert.equal(result.size, 20 * 1024 * 1024 + 1);
@@ -767,10 +757,10 @@ test('uploader uses HuggingFace direct upload for large files', async () => {
         uploadThread: 2,
       },
     });
-    const result = await client.uploader.put(
-      new Uint8Array(20 * 1024 * 1024),
-      { filename: 'big.bin', contentType: 'video/mp4' },
-    );
+    const result = await client.uploader.put(new Uint8Array(20 * 1024 * 1024), {
+      filename: 'big.bin',
+      contentType: 'video/mp4',
+    });
     assert.equal(result.mode, 'huggingface');
     assert.equal(result.path, 'videos/big.bin');
     assert.equal(result.publicUrl, 'https://cdn.example.com/big.bin');
@@ -842,8 +832,5 @@ test('throws a timeout error when a request exceeds its timeout', async () => {
 
 test('requires WebDAV credentials before sending requests', async () => {
   const client = new CloudflareImageClient({ baseUrl: 'https://img.example.com' });
-  await assert.rejects(
-    () => client.webdav.options(),
-    /WebDAV credentials are required/,
-  );
+  await assert.rejects(() => client.webdav.options(), /WebDAV credentials are required/);
 });

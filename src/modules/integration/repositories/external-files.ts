@@ -301,9 +301,7 @@ export function listExistingSeriesIds(source: string, seriesIds: string[]): stri
   return db
     .select({ seriesId: externalFiles.seriesId })
     .from(externalFiles)
-    .where(
-      and(eq(externalFiles.source, source), inArray(externalFiles.seriesId, uniqueIds)),
-    )
+    .where(and(eq(externalFiles.source, source), inArray(externalFiles.seriesId, uniqueIds)))
     .groupBy(externalFiles.seriesId)
     .all()
     .map((row) => row.seriesId);

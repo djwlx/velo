@@ -34,7 +34,21 @@ export type ConfigValueKey =
   | 'cloudflareImageSmallChannelName'
   | 'cloudflareImageLargeChannelName'
   | 'cloudflareImageLargeChannelType'
-  | 'cloudflareImageUploadThread';
+  | 'cloudflareImageUploadThread'
+  | 'picacgEmail'
+  | 'picacgPassword'
+  | 'picacgUsername'
+  | 'picacgAvatar'
+  | 'ehentaiBaseUrl'
+  | 'ehentaiUsername'
+  | 'ehentaiCookie'
+  | 'jmcomicBaseUrl'
+  | 'jmcomicUsername'
+  | 'jmcomicPassword'
+  | 'jmcomicCookie'
+  | 'jmcomicUid'
+  | 'jmcomicDisplayName'
+  | 'jmcomicAvatar';
 
 export type ConfigValues = Record<ConfigValueKey, string>;
 

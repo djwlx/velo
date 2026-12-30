@@ -92,9 +92,9 @@ export function AuthPage() {
             ]}
           />
           <FormInput
+            mode="password"
             field="password"
             label="密码"
-            type="password"
             size="large"
             autoComplete={isRegister ? 'new-password' : 'current-password'}
             placeholder="请输入密码"

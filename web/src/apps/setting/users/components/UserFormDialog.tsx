@@ -144,9 +144,9 @@ export function UserFormDialog({
           ]}
         />
         <FormInput
+          mode="password"
           field="password"
           label="密码"
-          type="password"
           autoComplete="new-password"
           placeholder={isEdit ? '留空则不修改' : undefined}
           required={!isEdit}

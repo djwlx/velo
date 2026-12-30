@@ -1,5 +1,4 @@
 import type { HttpClient } from './http.js';
-import { appendFormFile, appendFormValue, withQuery } from './request.js';
 import type {
   CloudflareImageChunkInitQuery,
   CloudflareImageChunkInitRequest,
@@ -18,14 +17,10 @@ import type {
   CloudflareImageUploadOptions,
   CloudflareImageUploadResponse,
 } from './models.js';
-import type {
-  CloudflareImageRequestOptions,
-  CloudflareImageUploadInput,
-} from './types.js';
+import { appendFormFile, appendFormValue, withQuery } from './request.js';
+import type { CloudflareImageRequestOptions, CloudflareImageUploadInput } from './types.js';
 
-function toRequestOptions(
-  options: CloudflareImageRequestOptions,
-): CloudflareImageRequestOptions {
+function toRequestOptions(options: CloudflareImageRequestOptions): CloudflareImageRequestOptions {
   return {
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),

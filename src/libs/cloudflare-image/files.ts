@@ -1,9 +1,6 @@
 import type { HttpClient } from './http.js';
+import type { CloudflareImageFileQuery, CloudflareImageFileRequestOptions } from './models.js';
 import { encodePath, withQuery } from './request.js';
-import type {
-  CloudflareImageFileQuery,
-  CloudflareImageFileRequestOptions,
-} from './models.js';
 import type { CloudflareImageRequestOptions } from './types.js';
 
 function toRequestOptions(

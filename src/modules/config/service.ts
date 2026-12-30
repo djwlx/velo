@@ -12,6 +12,7 @@ import { validateAstrBotConfigValue } from './utils/astrbot.js';
 import { validateCloudflareImageConfigValue } from './utils/cloudflare-image.js';
 import { isConfigKey, isSensitive } from './utils/index.js';
 import { validateMailConfigValue } from './utils/mail.js';
+import { validateMangaConfigValue } from './utils/manga.js';
 
 export function getConfigValue(key: ConfigKey): string | undefined {
   const row = getConfig(key);
@@ -24,6 +25,22 @@ export function setConfigValue(key: ConfigKey, value: string): void {
   // 首次写入 115 Cookie 时补上代理开关默认值。
   if (key === ConfigKey.cookie115 && !getConfig(ConfigKey.proxy115)) {
     setConfig(ConfigKey.proxy115, 'false');
+  }
+  // 账号或密码变化后清掉缓存的 PicACG 用户名，等下次验证时重新获取。
+  if (key === ConfigKey.picacgEmail || key === ConfigKey.picacgPassword) {
+    if (getConfig(ConfigKey.picacgUsername)) deleteConfig(ConfigKey.picacgUsername);
+    if (getConfig(ConfigKey.picacgAvatar)) deleteConfig(ConfigKey.picacgAvatar);
+  }
+  // 禁漫账号或密码变化后清掉已缓存的登录会话和资料，等下次请求重新登录。
+  if (key === ConfigKey.jmcomicUsername || key === ConfigKey.jmcomicPassword) {
+    for (const profileKey of [
+      ConfigKey.jmcomicCookie,
+      ConfigKey.jmcomicUid,
+      ConfigKey.jmcomicDisplayName,
+      ConfigKey.jmcomicAvatar,
+    ]) {
+      if (getConfig(profileKey)) deleteConfig(profileKey);
+    }
   }
 }
 
@@ -83,7 +100,8 @@ export const setConfigHandler: Handler = async (c) => {
       validateMailConfigValue(key, value) ??
       validateAstrBotConfigValue(key, value) ??
       validateAiConfigValue(key, value) ??
-      validateCloudflareImageConfigValue(key, value);
+      validateCloudflareImageConfigValue(key, value) ??
+      validateMangaConfigValue(key, value);
     if (validationError) {
       return c.json(fail(validationError, ErrorCode.ValidationFailed), 400);
     }

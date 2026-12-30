@@ -175,7 +175,9 @@ const postCacheRequest = (path: string, directories: CacheDirectoryInput[]) =>
   request<{ cids: string[]; started: boolean }>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ directories: normalizeCacheDirectories(directories) }),
+    body: JSON.stringify({
+      directories: normalizeCacheDirectories(directories),
+    }),
   });
 
 export const cachePics = (directories: CacheDirectoryInput[]) =>

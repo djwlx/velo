@@ -6,14 +6,14 @@ import { ListAPI } from './list.js';
 import { MoveAPI } from './move.js';
 import { RandomAPI } from './random.js';
 import { TokensAPI } from './tokens.js';
-import { UploadAPI } from './upload.js';
-import { UploaderAPI } from './uploader.js';
-import { WebDavAPI } from './webdav.js';
 import type {
   CloudflareImageClientOptions,
   CloudflareImageConnectionResult,
   CloudflareImageRequestOptions,
 } from './types.js';
+import { UploadAPI } from './upload.js';
+import { UploaderAPI } from './uploader.js';
+import { WebDavAPI } from './webdav.js';
 
 /**
  * CloudFlare ImgBed SDK 主客户端。

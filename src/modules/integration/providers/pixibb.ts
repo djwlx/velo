@@ -453,8 +453,7 @@ export const pixibbProvider: PicProvider = {
         if (!post || !post.images.length) continue;
         const selected = post.images[0];
         if (!selected) continue;
-        const publishedAt =
-          post.publishedAt ?? dateStringToDate(entry.date ?? todayDateString());
+        const publishedAt = post.publishedAt ?? dateStringToDate(entry.date ?? todayDateString());
         items.push({
           id: post.seriesId,
           title: post.title,

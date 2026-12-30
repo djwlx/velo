@@ -1,5 +1,5 @@
-import { isCloudflareImageLargeFileChannelType } from '../../../libs/cloudflare-image/index.js';
 import type { MessageKey } from '../../../i18n/index.js';
+import { isCloudflareImageLargeFileChannelType } from '../../../libs/cloudflare-image/index.js';
 import { ConfigKey } from '../types.js';
 
 const CHANNEL_NAME_SEPARATOR = /[\r\n,，;；]+/;

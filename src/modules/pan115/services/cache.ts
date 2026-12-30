@@ -3,16 +3,19 @@ import type { Handler } from 'hono';
 
 import type { MessageKey } from '../../../i18n/index.js';
 import { fail, success } from '../../../utils/response.js';
+import { createTaskBatch, hasActiveTask } from '../../task/service.js';
+import { TASK_TYPE } from '../../task/types.js';
 import { clearFilesByClass } from '../repositories/files.js';
 import type { Pan115Env } from '../types.js';
 import { getPan115FileClassLabel } from '../utils/index.js';
 import { parseCacheDirectoriesRequest } from './cache-ids.js';
-import { createTaskBatch, hasActiveTask } from '../../task/service.js';
-import { TASK_TYPE } from '../../task/types.js';
 
 const PAN115_CACHE_TASK_TYPES = [TASK_TYPE.pan115Cache] as const;
 
-export function createCacheHandler(fileClass: string, runningMessage: MessageKey): Handler<Pan115Env> {
+export function createCacheHandler(
+  fileClass: string,
+  runningMessage: MessageKey,
+): Handler<Pan115Env> {
   return async (c) => {
     if (hasActiveTask(PAN115_CACHE_TASK_TYPES, fileClass)) {
       return c.json(fail(runningMessage, ErrorCode.ResourceConflict), 409);

@@ -28,6 +28,20 @@ export enum ConfigKey {
   cloudflareImageLargeChannelName = 'cloudflareImageLargeChannelName',
   cloudflareImageLargeChannelType = 'cloudflareImageLargeChannelType',
   cloudflareImageUploadThread = 'cloudflareImageUploadThread',
+  picacgEmail = 'picacgEmail',
+  picacgPassword = 'picacgPassword',
+  picacgUsername = 'picacgUsername',
+  picacgAvatar = 'picacgAvatar',
+  ehentaiBaseUrl = 'ehentaiBaseUrl',
+  ehentaiUsername = 'ehentaiUsername',
+  ehentaiCookie = 'ehentaiCookie',
+  jmcomicBaseUrl = 'jmcomicBaseUrl',
+  jmcomicUsername = 'jmcomicUsername',
+  jmcomicPassword = 'jmcomicPassword',
+  jmcomicCookie = 'jmcomicCookie',
+  jmcomicUid = 'jmcomicUid',
+  jmcomicDisplayName = 'jmcomicDisplayName',
+  jmcomicAvatar = 'jmcomicAvatar',
 }
 
 export const sensitiveConfigKeys = new Set<ConfigKey>([
@@ -36,4 +50,8 @@ export const sensitiveConfigKeys = new Set<ConfigKey>([
   ConfigKey.astrbotApiKey,
   ConfigKey.aiApiKey,
   ConfigKey.cloudflareImageApiToken,
+  ConfigKey.picacgPassword,
+  ConfigKey.ehentaiCookie,
+  ConfigKey.jmcomicPassword,
+  ConfigKey.jmcomicCookie,
 ]);

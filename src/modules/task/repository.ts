@@ -93,10 +93,7 @@ export function listRunnableTaskRows(): TaskRow[] {
     .all();
 }
 
-export function findActiveTaskRow(
-  types: readonly TaskType[],
-  scope?: string,
-): TaskRow | undefined {
+export function findActiveTaskRow(types: readonly TaskType[], scope?: string): TaskRow | undefined {
   const conditions: SQL[] = [
     inArray(tasks.type, [...types]),
     inArray(tasks.status, ['pending', 'running']),

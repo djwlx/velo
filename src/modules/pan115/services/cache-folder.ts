@@ -32,9 +32,7 @@ export async function cachePan115Folder(
     ({ parentCid, items }) => {
       const matched = items.filter(
         (item): item is FileItem =>
-          typeof item.fid === 'string' &&
-          item.class === input.fileClass &&
-          Boolean(item.pc),
+          typeof item.fid === 'string' && item.class === input.fileClass && Boolean(item.pc),
       );
       const rows = matched.map((item) => ({
         pc_code: item.pc,

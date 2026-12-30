@@ -2,6 +2,9 @@ import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
+import { createTaskBatch, hasActiveTask, summarizeTaskBatch } from '../../task/service.js';
+import { isTerminalTaskStatus, TASK_TYPE } from '../../task/types.js';
+import type { PicDownloadFolderExtra, TaskDto } from '../../task/types.js';
 import { findPicProvider } from '../providers/index.js';
 import {
   listExternalFileRowsBySeries,
@@ -9,13 +12,6 @@ import {
 } from '../repositories/external-files.js';
 import { ensureExternalFileLocal } from './external-file.js';
 import { localFileExists } from './local-files.js';
-import {
-  createTaskBatch,
-  hasActiveTask,
-  summarizeTaskBatch,
-} from '../../task/service.js';
-import { isTerminalTaskStatus, TASK_TYPE } from '../../task/types.js';
-import type { PicDownloadFolderExtra, TaskDto } from '../../task/types.js';
 
 export type LocalDownloadFolderInput = {
   provider?: string;
@@ -290,6 +286,9 @@ export function startLocalDownload(input: {
     })),
   });
 
-  rootLogger.info({ batchId: batch.batchId, folderCount: folders.length }, 'local download tasks created');
+  rootLogger.info(
+    { batchId: batch.batchId, folderCount: folders.length },
+    'local download tasks created',
+  );
   return { ok: true, job: mapDownloadJob(batch.tasks) };
 }

@@ -2,6 +2,8 @@ import { ErrorCode } from '@velo/shared';
 
 import type { MessageKey } from '../../../i18n/index.js';
 import { rootLogger } from '../../../libs/logger.js';
+import { createTaskBatch, hasActiveTask, waitForTask } from '../../task/service.js';
+import { TASK_TYPE } from '../../task/types.js';
 import { findPicProvider, picProviders } from '../providers/index.js';
 import {
   getExternalFileCounts,
@@ -10,12 +12,6 @@ import {
 } from '../repositories/external-files.js';
 import type { PicItem, PicProvider, ProviderPic } from '../types.js';
 import { dateStringToDate, todayDateString } from '../utils/cache-dates.js';
-import {
-  createTaskBatch,
-  hasActiveTask,
-  waitForTask,
-} from '../../task/service.js';
-import { TASK_TYPE } from '../../task/types.js';
 
 export type ProviderCacheStats = {
   provider: string;
@@ -101,7 +97,12 @@ export async function cacheProviderLatest(input: {
     if (!uniquePics.has(pic.id)) uniquePics.set(pic.id, pic);
   }
   const candidates = [...uniquePics.values()];
-  const existing = new Set(listExistingSeriesIds(provider.key, candidates.map((pic) => pic.id)));
+  const existing = new Set(
+    listExistingSeriesIds(
+      provider.key,
+      candidates.map((pic) => pic.id),
+    ),
+  );
   let saved = 0;
   for (const pic of candidates) {
     if (existing.has(pic.id)) continue;

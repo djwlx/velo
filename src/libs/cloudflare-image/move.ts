@@ -1,10 +1,10 @@
 import type { HttpClient } from './http.js';
-import { encodePath, withQuery } from './request.js';
 import type {
   CloudflareImageMoveBatchRequest,
   CloudflareImageMoveFileResponse,
   CloudflareImageMoveManyResponse,
 } from './models.js';
+import { encodePath, withQuery } from './request.js';
 import type { CloudflareImageRequestOptions } from './types.js';
 
 /** 移动 API：移动单个文件、文件夹和批量移动。 */

@@ -16,16 +16,8 @@ export type SendMailResult = {
 
 const SMTP_TIMEOUT_MS = 20_000;
 
-export async function sendMail(
-  options: SendMailOptions,
-  configOverride?: MailConfig,
-): Promise<SendMailResult> {
-  const config = configOverride ?? getMailConfig();
-  if (!config) {
-    throw new Error('Email configuration is incomplete');
-  }
-
-  const transporter = createTransport({
+export function createMailTransport(config: MailConfig) {
+  return createTransport({
     host: config.host,
     port: config.port,
     secure: config.secure,
@@ -37,6 +29,18 @@ export async function sendMail(
       ? { auth: { user: config.user, pass: config.password } }
       : {}),
   });
+}
+
+export async function sendMail(
+  options: SendMailOptions,
+  configOverride?: MailConfig,
+): Promise<SendMailResult> {
+  const config = configOverride ?? getMailConfig();
+  if (!config) {
+    throw new Error('Email configuration is incomplete');
+  }
+
+  const transporter = createMailTransport(config);
   try {
     const info = await transporter.sendMail({
       from: config.fromName ? { name: config.fromName, address: config.from } : config.from,

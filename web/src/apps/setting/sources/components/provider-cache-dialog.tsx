@@ -33,11 +33,7 @@ export function ProviderCacheDialog({
 
   const handleStartCache = async () => {
     if (startingCache) return;
-    if (
-      !Number.isSafeInteger(limit) ||
-      limit < 1 ||
-      limit > MAX_CACHE_LIMIT
-    ) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_CACHE_LIMIT) {
       toast.add({
         type: 'warning',
         title: `缓存系列数需为 1 到 ${MAX_CACHE_LIMIT} 的整数`,
@@ -102,8 +98,7 @@ export function ProviderCacheDialog({
             precision={0}
             value={limit}
             onChange={(value) => {
-              const parsed =
-                typeof value === 'number' ? value : Number(value);
+              const parsed = typeof value === 'number' ? value : Number(value);
               if (Number.isSafeInteger(parsed)) setLimit(parsed);
             }}
           />

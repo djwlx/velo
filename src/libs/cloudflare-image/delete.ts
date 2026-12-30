@@ -1,10 +1,10 @@
 import type { HttpClient } from './http.js';
-import { encodePath, withQuery } from './request.js';
 import type {
   CloudflareImageDeleteBatchRequest,
   CloudflareImageDeleteFileResponse,
   CloudflareImageDeleteManyResponse,
 } from './models.js';
+import { encodePath, withQuery } from './request.js';
 import type { CloudflareImageRequestOptions } from './types.js';
 
 /** 删除 API：删除单个文件、文件夹和批量删除。 */

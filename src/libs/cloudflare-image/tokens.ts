@@ -1,5 +1,4 @@
 import type { HttpClient } from './http.js';
-import { withQuery } from './request.js';
 import type {
   CloudflareImageSuccessResponse,
   CloudflareImageTokenCreateRequest,
@@ -8,6 +7,7 @@ import type {
   CloudflareImageTokenUpdateRequest,
   CloudflareImageTokenUpdateResponse,
 } from './models.js';
+import { withQuery } from './request.js';
 import type { CloudflareImageRequestOptions } from './types.js';
 
 /** Token 管理 API。 */

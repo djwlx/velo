@@ -136,7 +136,8 @@ export function CloudflareImageConfigModal({
         initValues={{
           cloudflareImageBaseUrl: values?.cloudflareImageBaseUrl ?? '',
           cloudflareImageApiToken: values?.cloudflareImageApiToken ?? '',
-          cloudflareImageUploadFolder: values?.cloudflareImageUploadFolder ?? '',
+          cloudflareImageUploadFolder:
+            values?.cloudflareImageUploadFolder ?? '',
           cloudflareImageSmallChannelName:
             values?.cloudflareImageSmallChannelName ?? '',
           cloudflareImageLargeChannelName:
@@ -167,9 +168,9 @@ export function CloudflareImageConfigModal({
           ]}
         />
         <FormInput
+          mode="password"
           field="cloudflareImageApiToken"
           label="API Token"
-          type="password"
           required
           autoComplete="new-password"
           placeholder="imgbed_..."
@@ -244,7 +245,11 @@ export function CloudflareImageConfigModal({
                 const raw = String(value ?? '').trim();
                 if (!raw) return true;
                 const thread = Number(raw);
-                if (!Number.isSafeInteger(thread) || thread < 1 || thread > 32) {
+                if (
+                  !Number.isSafeInteger(thread) ||
+                  thread < 1 ||
+                  thread > 32
+                ) {
                   return new Error('上传线程数范围应为 1-32');
                 }
                 return true;

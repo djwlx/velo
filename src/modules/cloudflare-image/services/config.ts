@@ -29,8 +29,7 @@ function getUploadConfig(): CloudflareImageUploadConfig {
     smallChannelNames: parseCloudflareImageChannelNames(
       getConfigValue(ConfigKey.cloudflareImageSmallChannelName) ?? '',
     ),
-    largeChannelName:
-      getConfigValue(ConfigKey.cloudflareImageLargeChannelName)?.trim() ?? '',
+    largeChannelName: getConfigValue(ConfigKey.cloudflareImageLargeChannelName)?.trim() ?? '',
     largeChannelType: getLargeChannelType(),
     uploadThread: getUploadThread(),
   };

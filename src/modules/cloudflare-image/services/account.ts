@@ -42,8 +42,7 @@ function resolveTestConfig(input: {
   baseUrl?: string;
   apiToken?: string;
 }): CloudflareImageClientOptions | null {
-  const baseUrl =
-    input.baseUrl ?? getConfigValue(ConfigKey.cloudflareImageBaseUrl)?.trim() ?? '';
+  const baseUrl = input.baseUrl ?? getConfigValue(ConfigKey.cloudflareImageBaseUrl)?.trim() ?? '';
   const apiToken =
     input.apiToken ?? getConfigValue(ConfigKey.cloudflareImageApiToken)?.trim() ?? '';
   const normalized = normalizeCloudflareImageBaseUrl(baseUrl);

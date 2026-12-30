@@ -5,6 +5,9 @@ import { rootLogger } from '../../../libs/logger.js';
 import { createAiChatCompletion } from '../../ai/provider.js';
 import type { AiChatContentPart, AiProviderConfig } from '../../ai/provider.js';
 import { getAiProviderConfig } from '../../ai/service.js';
+import { createTaskBatch, hasActiveTask, summarizeTaskBatch } from '../../task/service.js';
+import { isTerminalTaskStatus, TASK_TYPE } from '../../task/types.js';
+import type { PicTagFolderExtra, TaskDto } from '../../task/types.js';
 import { findPicProvider } from '../providers/index.js';
 import {
   getExternalFileById,
@@ -17,13 +20,6 @@ import { listTagNames } from '../tag-library/index.js';
 import { shuffled } from '../utils/providers.js';
 import { ensureExternalFileLocal } from './external-file.js';
 import { readLocalImage } from './local-files.js';
-import {
-  createTaskBatch,
-  hasActiveTask,
-  summarizeTaskBatch,
-} from '../../task/service.js';
-import { isTerminalTaskStatus, TASK_TYPE } from '../../task/types.js';
-import type { PicTagFolderExtra, TaskDto } from '../../task/types.js';
 
 export type PicTagJob = {
   id: string;

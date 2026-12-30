@@ -1,6 +1,6 @@
 import type { HttpClient } from './http.js';
-import { withQuery } from './request.js';
 import type { CloudflareImageChannelsResponse } from './models.js';
+import { withQuery } from './request.js';
 import type { CloudflareImageRequestOptions } from './types.js';
 
 /** 上传渠道列表 API。 */

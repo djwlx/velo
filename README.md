@@ -158,6 +158,21 @@ Covered date ranges are stored as JSON in the `velo_config` row `picCacheRanges`
 
 `GET /api/integration/pic/providers` checks each provider with its `isAvailable()` method and returns availability status.
 
+## Manga providers
+
+Manga provider adapters live in `src/modules/manga/providers/` for PicACG, E-Hentai/ExHentai, and 禁漫天堂 (JMComic). Each provider is configured separately from its own card in Settings → 提供商 and stored in `velo_config` (`picacgEmail`, encrypted `picacgPassword`, `ehentaiBaseUrl`, encrypted `ehentaiCookie`, `jmcomicBaseUrl`, `jmcomicUsername`, encrypted `jmcomicPassword`, encrypted auto-managed `jmcomicCookie`). The PicACG card displays the logged-in profile username (cached in `picacgUsername`) instead of the login account; JMComic optionally logs in with username/password and reuses the stored AVS session cookie.
+
+Admin endpoints under `/api/manga`:
+
+- `GET /providers`: configured status for each manga provider.
+- `POST /providers/:key/test`: connectivity/login test.
+- `GET /search?provider=&keyword=&page=`: search a provider (`picacg`, `ehentai`, `jmcomic`).
+- `GET /providers/:key/series/:id`: series metadata.
+- `GET /providers/:key/series/:id/chapters`: chapter list.
+- `GET /providers/:key/chapters/:id/pages`: image page list (JMComic pages include scramble metadata).
+
+E-Hentai uses `nw=1` thumbnails and supports ExHentai via Cookie; JMComic automatically refreshes available API domains and decrypts image segments during download.
+
 ## Permissions
 
 Roles can grant `file:read` and `file:write`. The built-in `admin` role has
