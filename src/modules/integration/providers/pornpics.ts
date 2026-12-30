@@ -70,6 +70,7 @@ function parseHtmlGalleries(html: string): Gallery[] {
 async function listGalleries(
   keyword: string | undefined,
   signal?: AbortSignal,
+  route = '/rating/',
 ): Promise<Gallery[]> {
   const headers = {
     Accept: 'application/json,text/html',
@@ -90,14 +91,14 @@ async function listGalleries(
     return data.map(parseGalleryItem).filter((gallery): gallery is Gallery => Boolean(gallery));
   }
 
-  // 与 Hentai-Park 一致优先使用评分页的 HTML 卡片，命中后无需再请求热门接口。
+  // 与 Hentai-Park 一致优先使用列表页的 HTML 卡片，命中后无需再请求热门接口。
   try {
-    const { text: ratingHtml } = await fetchText(`${PORN_PICS_BASE}/rating/`, {
+    const { text: listHtml } = await fetchText(`${PORN_PICS_BASE}${route}`, {
       headers: { Accept: 'text/html,application/xhtml+xml', Referer: PORN_PICS_REFERER },
       signal,
     });
-    const ratingGalleries = parseHtmlGalleries(ratingHtml);
-    if (ratingGalleries.length) return ratingGalleries;
+    const listingGalleries = parseHtmlGalleries(listHtml);
+    if (listingGalleries.length) return listingGalleries;
   } catch (error) {
     if (signal?.aborted) throw error;
   }
@@ -190,15 +191,12 @@ function extractGalleryTags(html: string): string[] {
   return [...tags];
 }
 
-async function listLatestGalleries(
-  limit: number,
-  signal?: AbortSignal,
-): Promise<Gallery[]> {
+async function listLatestGalleries(limit: number, signal?: AbortSignal): Promise<Gallery[]> {
   const headers = {
     Accept: 'text/html,application/xhtml+xml',
     Referer: PORN_PICS_REFERER,
   };
-  const { text: firstHtml } = await fetchText(`${PORN_PICS_BASE}/rating/`, {
+  const { text: firstHtml } = await fetchText(`${PORN_PICS_BASE}/recent/`, {
     headers,
     signal,
   });
@@ -244,7 +242,7 @@ async function listLatestGalleries(
   }
 
   if (!galleries.length) {
-    add(await listGalleries(undefined, signal));
+    add(await listGalleries(undefined, signal, '/recent/'));
   }
   return galleries.slice(0, limit);
 }
@@ -326,9 +324,9 @@ export const pornpicsProvider: PicProvider = {
     return items;
   },
   async listByDate(date, options = {}) {
-    // PornPics 页面未提供发布日期，只能按最新评分页缓存当天数据。
+    // PornPics 页面未提供发布日期，只能按最新列表页缓存当天数据。
     if (date !== todayDateString()) return [];
-    const galleries = (await listGalleries(undefined, options.signal)).slice(0, 12);
+    const galleries = (await listGalleries(undefined, options.signal, '/recent/')).slice(0, 12);
     const items: ProviderPic[] = [];
     const publishedAt = dateStringToDate(date);
     for (const gallery of galleries) {

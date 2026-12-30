@@ -1,6 +1,12 @@
 import type { PicProvider, PicRequestOptions, ProviderPic } from '../types.js';
 import { addDays, dateStringToDate } from '../utils/cache-dates.js';
-import { readHtmlAttribute, resolveHttpsUrl, shuffled, stripHtml } from '../utils/providers.js';
+import {
+  readHtmlAttribute,
+  resolveHttpsUrl,
+  shuffled,
+  stripHtml,
+  underscoreSearchPhrase,
+} from '../utils/providers.js';
 import { buildUrl, fetchText, probeUrl } from './http.js';
 
 const GELBOORU_BASE = 'https://gelbooru.com';
@@ -97,12 +103,43 @@ async function loadPostById(
   };
 }
 
-async function fetchListIds(
+type GelbooruListPage = {
+  ids: string[];
+  hasNext: boolean;
+};
+
+function paginatorHasNext(html: string, nextPid: number, count: number): boolean {
+  const startTag = /<div\b[^>]*\bid\s*=\s*["']paginator["'][^>]*>/i.exec(html);
+  if (!startTag) return count >= GELBOORU_PAGE_SIZE;
+  const end = html.indexOf('</div>', startTag.index + startTag[0].length);
+  const paginator = html.slice(startTag.index, end === -1 ? undefined : end);
+  const anchorPattern = /<a\b[^>]*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = anchorPattern.exec(paginator))) {
+    const href = readHtmlAttribute(match[0], 'href');
+    if (!href) continue;
+    try {
+      const url = new URL(href, `${GELBOORU_BASE}/`);
+      if (
+        url.searchParams.get('page') === 'post' &&
+        url.searchParams.get('s') === 'list' &&
+        Number(url.searchParams.get('pid')) === nextPid
+      ) {
+        return true;
+      }
+    } catch {
+      // Ignore malformed pagination links.
+    }
+  }
+  return false;
+}
+
+async function fetchListPage(
   headers: Record<string, string>,
   tags: string,
   pid: number,
   signal?: AbortSignal,
-): Promise<string[]> {
+): Promise<GelbooruListPage> {
   const listUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
     page: 'post',
     s: 'list',
@@ -110,7 +147,11 @@ async function fetchListIds(
     pid,
   });
   const { text } = await fetchText(listUrl, { headers, signal });
-  return extractPostIds(text);
+  const ids = extractPostIds(text);
+  return {
+    ids,
+    hasNext: paginatorHasNext(text, pid + GELBOORU_PAGE_SIZE, ids.length),
+  };
 }
 
 async function fetchPostedDate(
@@ -132,7 +173,7 @@ async function firstExistingIdAtOrAfter(
   headers: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<number | null> {
-  const ids = await fetchListIds(headers, `id:>=${id} sort:id:asc`, 0, signal);
+  const { ids } = await fetchListPage(headers, `id:>=${id} sort:id:asc`, 0, signal);
   const first = ids[0];
   return first ? Number(first) : null;
 }
@@ -141,7 +182,7 @@ async function latestPost(
   headers: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<{ id: number; date: string } | null> {
-  const ids = await fetchListIds(headers, 'sort:id:desc', 0, signal);
+  const { ids } = await fetchListPage(headers, 'sort:id:desc', 0, signal);
   const first = ids[0];
   if (!first) return null;
   const id = Number(first);
@@ -231,18 +272,13 @@ export const gelbooruProvider: PicProvider = {
       Accept: 'text/html,application/xhtml+xml',
       Referer: GELBOORU_REFERER,
     };
-    const listUrl = buildUrl(`${GELBOORU_BASE}/index.php`, {
-      page: 'post',
-      s: 'list',
-      tags: keyword || undefined,
-      pid: 0,
-    });
-    const { text: listHtml } = await fetchText(listUrl, {
-      headers,
-      signal: options.signal,
-    });
-    const ids = shuffled(extractPostIds(listHtml)).slice(0, 5);
-    for (const id of ids) {
+    let { ids } = await fetchListPage(headers, keyword || '', 0, options.signal);
+    const phrase = underscoreSearchPhrase(keyword);
+    if (!ids.length && phrase) {
+      ({ ids } = await fetchListPage(headers, phrase, 0, options.signal));
+    }
+    const selectedIds = shuffled(ids).slice(0, 5);
+    for (const id of selectedIds) {
       try {
         const item = await loadPostById(id, headers, options.signal);
         if (item) return item;
@@ -260,12 +296,13 @@ export const gelbooruProvider: PicProvider = {
     const items: ProviderPic[] = [];
     const seen = new Set<string>();
     for (let page = 0; page < GELBOORU_MAX_PAGES && items.length < limit; page += 1) {
-      const ids = await fetchListIds(
+      const list = await fetchListPage(
         headers,
         'sort:id:desc',
         page * GELBOORU_PAGE_SIZE,
         options.signal,
       );
+      const ids = list.ids;
       if (!ids.length) break;
       const freshIds = ids.filter((id) => {
         if (seen.has(id)) return false;
@@ -290,7 +327,7 @@ export const gelbooruProvider: PicProvider = {
           if (items.length >= limit) break;
         }
       }
-      if (ids.length < GELBOORU_PAGE_SIZE) break;
+      if (!list.hasNext) break;
     }
     return items.slice(0, limit);
   },
@@ -309,12 +346,13 @@ export const gelbooruProvider: PicProvider = {
     const seen = new Set<string>();
 
     for (let page = 0; page < GELBOORU_MAX_PAGES; page += 1) {
-      const ids = await fetchListIds(
+      const list = await fetchListPage(
         headers,
         `id:>=${minId} sort:id:asc`,
         page * GELBOORU_PAGE_SIZE,
         options.signal,
       );
+      const ids = list.ids;
       if (!ids.length) break;
       const matching: string[] = [];
       let reachedEnd = false;
@@ -346,7 +384,7 @@ export const gelbooruProvider: PicProvider = {
           if (item) items.push(item);
         }
       }
-      if (reachedEnd || ids.length < GELBOORU_PAGE_SIZE || !matching.length) break;
+      if (reachedEnd || !list.hasNext) break;
     }
     return items;
   },

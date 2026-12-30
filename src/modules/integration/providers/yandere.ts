@@ -6,6 +6,7 @@ import {
   shuffled,
   splitTags,
   stripHtml,
+  underscoreSearchPhrase,
 } from '../utils/providers.js';
 import { fetchJson, probeUrl } from './http.js';
 
@@ -80,17 +81,23 @@ export const yandereProvider: PicProvider = {
   },
   async random(options = {}) {
     const keyword = options.keyword?.trim();
-    const { data } = await fetchJson<unknown>(`${YANDERE_BASE}/post.json`, {
-      params: {
-        limit: 20,
-        tags: keyword || undefined,
-      },
-      headers: {
-        Accept: 'application/json',
-        Referer: YANDERE_REFERER,
-      },
-      signal: options.signal,
-    });
+    const load = (tags: string | undefined) =>
+      fetchJson<unknown>(`${YANDERE_BASE}/post.json`, {
+        params: {
+          limit: 20,
+          tags,
+        },
+        headers: {
+          Accept: 'application/json',
+          Referer: YANDERE_REFERER,
+        },
+        signal: options.signal,
+      });
+    let { data } = await load(keyword);
+    const phrase = underscoreSearchPhrase(keyword);
+    if (Array.isArray(data) && !data.length && phrase) {
+      ({ data } = await load(phrase));
+    }
     if (!Array.isArray(data)) return null;
     const items = shuffled(data as YanderePost[])
       .map(toItem)

@@ -63,6 +63,14 @@ export function splitTags(value: unknown): string[] {
     .filter(Boolean);
 }
 
+/** 多词普通关键词（不带布尔运算和标签前缀）在部分站点可用下划线合并为单个标签。 */
+export function underscoreSearchPhrase(value: unknown): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!/^[a-z0-9][a-z0-9-]*(?:\s+[a-z0-9][a-z0-9-]*)+$/i.test(text)) return '';
+  if (/\b(?:or|and|not)\b/i.test(text)) return '';
+  return text.replace(/\s+/g, '_');
+}
+
 export function shuffled<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let index = copy.length - 1; index > 0; index -= 1) {

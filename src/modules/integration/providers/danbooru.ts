@@ -6,8 +6,9 @@ import {
   shuffled,
   splitTags,
   stripHtml,
+  underscoreSearchPhrase,
 } from '../utils/providers.js';
-import { fetchJson, probeUrl } from './http.js';
+import { ProviderHttpError, fetchJson, probeUrl } from './http.js';
 
 const DANBOORU_API = 'https://danbooru.donmai.us';
 const DANBOORU_UA = 'HentaiPark (Danbooru image integration)';
@@ -99,17 +100,37 @@ export const danbooruProvider: PicProvider = {
   },
   async random(options = {}) {
     const keyword = options.keyword?.trim();
-    const { data } = await fetchJson<unknown>(`${DANBOORU_API}/posts.json`, {
-      params: {
-        limit: 20,
-        tags: keyword || undefined,
-      },
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': DANBOORU_UA,
-      },
-      signal: options.signal,
-    });
+    const phrase = underscoreSearchPhrase(keyword);
+    const load = (tags: string | undefined) =>
+      fetchJson<unknown>(`${DANBOORU_API}/posts.json`, {
+        params: {
+          limit: 20,
+          tags,
+        },
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': DANBOORU_UA,
+        },
+        signal: options.signal,
+      });
+
+    let data: unknown;
+    let usedPhrase = false;
+    let limitError: unknown;
+    try {
+      ({ data } = await load(keyword));
+    } catch (error) {
+      // 匿名搜索超过标签上限时，回退到把普通短语合并为单个下划线标签。
+      if (!phrase || !(error instanceof ProviderHttpError) || error.status !== 422) throw error;
+      limitError = error;
+      usedPhrase = true;
+      ({ data } = await load(phrase));
+    }
+    if (!usedPhrase && Array.isArray(data) && !data.length && phrase) {
+      usedPhrase = true;
+      ({ data } = await load(phrase));
+    }
+    if (limitError && Array.isArray(data) && !data.length) throw limitError;
     if (!Array.isArray(data)) return null;
     const items = shuffled(data as DanbooruPost[])
       .map(toItem)
