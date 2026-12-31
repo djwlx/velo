@@ -50,3 +50,24 @@ export function matchesChapterKeys(
   }
   return false;
 }
+
+export function buildChapterLinkMatches(
+  localChapters: ReadonlyArray<{ id: number; title: string; fileName: string }>,
+  providerChapters: ReadonlyArray<{ id: string; title: string }>,
+): Array<{ localChapterId: number; providerChapterId: string }> {
+  const usedProviderIds = new Set<string>();
+  const matches: Array<{ localChapterId: number; providerChapterId: string }> = [];
+  for (const local of localChapters) {
+    const keys = buildChapterMatchKeys([local.title, local.fileName]);
+    if (!keys.size) continue;
+    const candidates = providerChapters.filter((chapter) =>
+      matchesChapterKeys(keys, [chapter.title]),
+    );
+    if (candidates.length !== 1) continue;
+    const candidate = candidates[0]!;
+    if (usedProviderIds.has(candidate.id)) continue;
+    usedProviderIds.add(candidate.id);
+    matches.push({ localChapterId: local.id, providerChapterId: candidate.id });
+  }
+  return matches;
+}

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { listMangaLibrary } from '@/services/manga';
-import type { MangaLibrarySeries } from '@/services/manga';
+import type { MangaLibraryFilter, MangaLibrarySeries } from '@/services/manga';
 
 const PAGE_SIZE = 24;
 
 export function useMangaLibrary({
   keyword,
+  filter,
   refreshKey = 0,
   enabled = true,
 }: {
   keyword?: string;
+  filter?: MangaLibraryFilter;
   refreshKey?: number;
   enabled?: boolean;
 }) {
@@ -47,6 +49,7 @@ export function useMangaLibrary({
           page: 1,
           pageSize: PAGE_SIZE,
           ...(keyword?.trim() ? { keyword: keyword.trim() } : {}),
+          ...(filter ? { filter } : {}),
           signal: controller.signal,
         });
         if (controller.signal.aborted || requestId !== requestIdRef.current)
@@ -68,7 +71,7 @@ export function useMangaLibrary({
     })();
 
     return () => controller.abort();
-  }, [enabled, keyword, refreshKey]);
+  }, [enabled, filter, keyword, refreshKey]);
 
   const loadMore = useCallback(async () => {
     if (loading || loadingMoreRef.current || items.length >= total) return;
@@ -81,18 +84,15 @@ export function useMangaLibrary({
         page: pageRef.current + 1,
         pageSize: PAGE_SIZE,
         ...(keyword?.trim() ? { keyword: keyword.trim() } : {}),
+        ...(filter ? { filter } : {}),
       });
       if (requestId !== requestIdRef.current) return;
       pageRef.current = result.data.page;
       setTotal(result.data.total);
       setItems((current) => {
-        const seen = new Set(
-          current.map((item) => `${item.provider}:${item.seriesId}`)
-        );
+        const seen = new Set(current.map((item) => item.localSeriesId));
         return current.concat(
-          result.data.items.filter(
-            (item) => !seen.has(`${item.provider}:${item.seriesId}`)
-          )
+          result.data.items.filter((item) => !seen.has(item.localSeriesId))
         );
       });
     } catch (loadError) {
@@ -106,7 +106,7 @@ export function useMangaLibrary({
         setLoadingMore(false);
       }
     }
-  }, [items.length, keyword, loading, total]);
+  }, [filter, items.length, keyword, loading, total]);
 
   return {
     items,

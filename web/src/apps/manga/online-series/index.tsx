@@ -4,12 +4,18 @@ import {
   IconDownload,
   IconEyeOpened,
   IconLoading,
+  IconSync,
 } from '@douyinfe/semi-icons';
-import { Button, Tag, Typography } from '@douyinfe/semi-ui';
+import { Button, Space, Tag, Typography } from '@douyinfe/semi-ui';
 import { useLocation, useSearchParams } from 'wouter';
 
 import { withAuth } from '@/components/permission';
-import { getMangaChapters, getMangaSeries } from '@/services/manga';
+import { toast } from '@/lib/toast';
+import {
+  addMangaFollow,
+  getMangaChapters,
+  getMangaSeries,
+} from '@/services/manga';
 import type {
   MangaChapter,
   MangaProviderKey,
@@ -32,6 +38,7 @@ function OnlineSeriesPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [following, setFollowing] = useState(false);
   const autoPreviewOpenedRef = useRef(false);
 
   const seriesPagePath = useMemo(
@@ -129,6 +136,19 @@ function OnlineSeriesPageContent() {
     navigate(`/manga/download?${params.toString()}`);
   };
 
+  const handleFollow = async () => {
+    if (following || !provider || !seriesId) return;
+    setFollowing(true);
+    try {
+      await addMangaFollow({ provider, seriesId });
+      toast.add({ type: 'success', title: `已加入追更：${title}` });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setFollowing(false);
+    }
+  };
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -136,23 +156,32 @@ function OnlineSeriesPageContent() {
           <Button
             icon={<IconArrowLeft />}
             theme="borderless"
-            onClick={() => navigate('/manga')}
+            onClick={() => navigate('/manga/search')}
           >
             返回搜索
           </Button>
           <div>
             <h1>{title}</h1>
-            <p>查看该在线系列的全部书籍并选择下载</p>
+            <p>查看该在线系列的全部书籍，可加入追更或直接下载</p>
           </div>
         </div>
-        <Button
-          theme="solid"
-          type="primary"
-          icon={<IconDownload />}
-          onClick={handleDownload}
-        >
-          下载全部
-        </Button>
+        <Space wrap>
+          <Button
+            icon={<IconSync />}
+            loading={following}
+            onClick={() => void handleFollow()}
+          >
+            追更
+          </Button>
+          <Button
+            theme="solid"
+            type="primary"
+            icon={<IconDownload />}
+            onClick={handleDownload}
+          >
+            下载全部
+          </Button>
+        </Space>
       </header>
 
       <section className={styles.card}>

@@ -113,6 +113,41 @@
       "when": 1798649280523,
       "tag": "0015_tough_firebrand",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1799000000000,
+      "tag": "0016_manga_chapter_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1799000001000,
+      "tag": "0017_manga_update_pending",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1799000002000,
+      "tag": "0018_manga_chapter_link_title",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1799000003000,
+      "tag": "0019_manga_series_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1799000004000,
+      "tag": "0020_cleanup_local_manga_db",
+      "breakpoints": true
     }
   ]
 }

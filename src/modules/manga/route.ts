@@ -1,26 +1,35 @@
 import { Hono } from 'hono';
 
 import {
+  addMangaFollowHandler,
+  checkMangaFollowUpdatesHandler,
+  deleteMangaFollowHandler,
+  downloadMangaFollowHandler,
+  listMangaFollowHandler,
+  setMangaFollowChaptersHandler,
+  updateMangaFollowHandler,
+} from './services/follow-handlers.js';
+import {
+  compareMangaLibraryQualityHandler,
   generateMangaLibraryKomgaHandler,
+  generateMangaLibrarySeriesJsonHandler,
+  getMangaLibraryOrganizeOptionsHandler,
   getMangaLibraryRootsHandler,
   getMangaLibraryStructureHandler,
-  linkMangaLibrarySeriesHandler,
+  organizeMangaLibrarySeriesHandler,
   putMangaLibraryRootsHandler,
+  renameMangaLibraryChapterFilesHandler,
   scanMangaLibraryHandler,
-  scrapeMangaLibrarySeriesHandler,
-  unlinkMangaLibrarySeriesHandler,
+  updateMangaLibraryChapterComicInfoHandler,
   updateMangaLibraryCoverHandler,
 } from './services/local-library-handlers.js';
 import {
-  checkMangaLibrarySeriesUpdatesHandler,
-  checkMangaLibraryUpdatesHandler,
   deleteMangaLibraryChapterHandler,
   deleteMangaLibrarySeriesHandler,
-  downloadMangaLibraryHandler,
+  getMangaDownloadInfoHandler,
   getMangaLibraryChapterPageHandler,
   getMangaLibraryChapterPagesHandler,
   getMangaLibraryCoverHandler,
-  getMangaDownloadInfoHandler,
   getMangaLibrarySeriesHandler,
   getMangaProviderChaptersHandler,
   getMangaProviderPagesHandler,
@@ -29,18 +38,25 @@ import {
   getMangaQualitiesHandler,
   listMangaLibraryHandler,
   listMangaProvidersHandler,
-  reorderMangaLibraryChaptersHandler,
   searchMangaHandler,
   testMangaProviderHandler,
-  updateMangaLibraryChapterHandler,
+  updateMangaLibraryCoverFromChapterPageHandler,
   updateMangaLibraryMetadataHandler,
-  updateMangaLibrarySeriesHandler,
 } from './services/providers-handlers.js';
 
 export const mangaRoute = new Hono();
 
 mangaRoute.get('/qualities', getMangaQualitiesHandler);
 mangaRoute.get('/download-info', getMangaDownloadInfoHandler);
+
+mangaRoute.get('/follow', listMangaFollowHandler);
+mangaRoute.post('/follow', addMangaFollowHandler);
+mangaRoute.delete('/follow', deleteMangaFollowHandler);
+mangaRoute.put('/follow/chapters', setMangaFollowChaptersHandler);
+mangaRoute.post('/follow/check-updates', checkMangaFollowUpdatesHandler);
+mangaRoute.post('/follow/update', updateMangaFollowHandler);
+mangaRoute.post('/follow/download', downloadMangaFollowHandler);
+
 mangaRoute.get('/library', listMangaLibraryHandler);
 mangaRoute.get('/library/roots', getMangaLibraryRootsHandler);
 mangaRoute.put('/library/roots', putMangaLibraryRootsHandler);
@@ -49,21 +65,20 @@ mangaRoute.get('/library/series', getMangaLibrarySeriesHandler);
 mangaRoute.get('/library/series/structure', getMangaLibraryStructureHandler);
 mangaRoute.post('/library/series/cover', updateMangaLibraryCoverHandler);
 mangaRoute.post('/library/series/komga', generateMangaLibraryKomgaHandler);
-mangaRoute.post('/library/series/link', linkMangaLibrarySeriesHandler);
-mangaRoute.post('/library/series/scrape', scrapeMangaLibrarySeriesHandler);
-mangaRoute.delete('/library/series/association', unlinkMangaLibrarySeriesHandler);
+mangaRoute.post('/library/series/quality-compare', compareMangaLibraryQualityHandler);
+mangaRoute.get('/library/series/organize-options', getMangaLibraryOrganizeOptionsHandler);
+mangaRoute.post('/library/series/organize', organizeMangaLibrarySeriesHandler);
+mangaRoute.post('/library/series/json-from-chapter', generateMangaLibrarySeriesJsonHandler);
+mangaRoute.post('/library/series/rename-chapters', renameMangaLibraryChapterFilesHandler);
 mangaRoute.put('/library/series/metadata', updateMangaLibraryMetadataHandler);
-mangaRoute.put('/library/series/order', reorderMangaLibraryChaptersHandler);
 mangaRoute.delete('/library/series', deleteMangaLibrarySeriesHandler);
-mangaRoute.put('/library/chapter/:id', updateMangaLibraryChapterHandler);
+mangaRoute.put('/library/chapter/:id/comicinfo', updateMangaLibraryChapterComicInfoHandler);
+mangaRoute.post('/library/chapter/:id/cover', updateMangaLibraryCoverFromChapterPageHandler);
 mangaRoute.delete('/library/chapter/:id', deleteMangaLibraryChapterHandler);
-mangaRoute.post('/library/check-updates', checkMangaLibraryUpdatesHandler);
-mangaRoute.post('/library/series/check-updates', checkMangaLibrarySeriesUpdatesHandler);
-mangaRoute.post('/library/update', updateMangaLibrarySeriesHandler);
 mangaRoute.get('/library/cover', getMangaLibraryCoverHandler);
 mangaRoute.get('/library/chapter/:id/pages', getMangaLibraryChapterPagesHandler);
 mangaRoute.get('/library/chapter/:id/page/:index', getMangaLibraryChapterPageHandler);
-mangaRoute.post('/library/download', downloadMangaLibraryHandler);
+
 mangaRoute.get('/providers', listMangaProvidersHandler);
 mangaRoute.post('/providers/:key/test', testMangaProviderHandler);
 mangaRoute.get('/search', searchMangaHandler);

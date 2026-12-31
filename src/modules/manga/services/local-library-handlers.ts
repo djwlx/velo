@@ -4,15 +4,20 @@ import type { Handler } from 'hono';
 import { rootLogger } from '../../../libs/logger.js';
 import { readJsonRecord } from '../../../utils/request.js';
 import { fail, success } from '../../../utils/response.js';
-import { scanMangaLibrary } from './local-scan.js';
-import { generateMangaLibraryKomgaData, updateMangaLibraryCover } from './local-series-files.js';
-import { listMangaLibraryRoots, saveMangaLibraryRoots } from './roots.js';
 import {
-  linkMangaLibrarySeries,
-  scrapeMangaLibrarySeries,
-  unlinkMangaLibrarySeries,
-} from './scrape.js';
-import { getMangaLibraryStructure } from './structure.js';
+  getLocalStructure,
+  renameLocalChapterFiles,
+  scanLocalLibrary,
+  updateLocalChapterComicInfo,
+} from './local-library.js';
+import {
+  generateMangaLibraryKomgaData,
+  generateMangaLibrarySeriesJsonFromChapter,
+  updateMangaLibraryCover,
+} from './local-series-files.js';
+import { getMangaLibraryOrganizeOptions, organizeMangaLibrarySeries } from './organize.js';
+import { compareMangaLibraryQuality } from './quality-compare.js';
+import { listMangaLibraryRoots, saveMangaLibraryRoots } from './roots.js';
 
 function readRequiredString(
   record: Record<string, unknown>,
@@ -63,7 +68,7 @@ export const scanMangaLibraryHandler: Handler = async (c) => {
   }
   scanning = true;
   try {
-    const result = await scanMangaLibrary();
+    const result = await scanLocalLibrary();
     return c.json(success(result));
   } catch (error) {
     rootLogger.error({ err: error }, 'scan manga library failed');
@@ -73,84 +78,93 @@ export const scanMangaLibraryHandler: Handler = async (c) => {
   }
 };
 
-export const linkMangaLibrarySeriesHandler: Handler = async (c) => {
+export const getMangaLibraryOrganizeOptionsHandler: Handler = async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const localSeriesId = c.req.query('localSeriesId')?.trim() ?? '';
+  if (!localSeriesId || localSeriesId.length > 500) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  try {
+    const result = await getMangaLibraryOrganizeOptions(localSeriesId);
+    if (!result.ok) {
+      return c.json(fail(result.message, result.code), result.status);
+    }
+    return c.json(success(result.options));
+  } catch (error) {
+    rootLogger.error({ err: error, localSeriesId }, 'read manga organize options failed');
+    return c.json(fail('internalError', ErrorCode.InternalError), 500);
+  }
+};
+
+export const organizeMangaLibrarySeriesHandler: Handler = async (c) => {
   c.header('Cache-Control', 'no-store');
   const record = await readJsonRecord(c.req);
   if (!record) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
   const localSeriesId = readRequiredString(record, 'localSeriesId');
-  const provider = readRequiredString(record, 'provider', 32);
-  const seriesId = readRequiredString(record, 'seriesId');
-  if (!localSeriesId || !provider || !seriesId) {
+  const category = readRequiredString(record, 'category', 120);
+  if (!localSeriesId || !category) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
   try {
-    const result = await linkMangaLibrarySeries({ localSeriesId, provider, seriesId });
+    const result = await organizeMangaLibrarySeries({ localSeriesId, category });
     if (!result.ok) {
       return c.json(fail(result.message, result.code), result.status);
     }
     return c.json(success(result.detail));
   } catch (error) {
-    rootLogger.error({ err: error, localSeriesId, provider, seriesId }, 'link manga series failed');
-    return c.json(fail('mangaMetadataSyncFailed', ErrorCode.InternalError), 500);
+    rootLogger.error({ err: error, localSeriesId }, 'organize manga series failed');
+    return c.json(fail('internalError', ErrorCode.InternalError), 500);
   }
 };
 
-export const scrapeMangaLibrarySeriesHandler: Handler = async (c) => {
+export const compareMangaLibraryQualityHandler: Handler = async (c) => {
   c.header('Cache-Control', 'no-store');
   const record = await readJsonRecord(c.req);
   if (!record) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
   const localSeriesId = readRequiredString(record, 'localSeriesId');
-  if (!localSeriesId) {
+  const localChapterId =
+    typeof record.localChapterId === 'number' &&
+    Number.isSafeInteger(record.localChapterId) &&
+    record.localChapterId > 0
+      ? record.localChapterId
+      : undefined;
+  const provider = readRequiredString(record, 'provider', 32)?.toLowerCase();
+  const remoteChapterId = readRequiredString(record, 'remoteChapterId');
+  const quality =
+    typeof record.quality === 'string' && record.quality.trim() ? record.quality.trim() : undefined;
+  if (
+    !localSeriesId ||
+    !localChapterId ||
+    !provider ||
+    !remoteChapterId ||
+    (record.quality !== undefined && typeof record.quality !== 'string')
+  ) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
-  const provider =
-    typeof record.provider === 'string' && record.provider.trim()
-      ? record.provider.trim()
-      : undefined;
-  const seriesId =
-    typeof record.seriesId === 'string' && record.seriesId.trim()
-      ? record.seriesId.trim()
-      : undefined;
   try {
-    const result = await scrapeMangaLibrarySeries({
+    const result = await compareMangaLibraryQuality({
       localSeriesId,
-      ...(provider ? { provider } : {}),
-      ...(seriesId ? { seriesId } : {}),
+      localChapterId,
+      provider,
+      remoteChapterId,
+      ...(quality ? { quality } : {}),
     });
     if (!result.ok) {
       return c.json(fail(result.message, result.code), result.status);
     }
-    return c.json(success(result.detail));
+    return c.json(success(result.compare));
   } catch (error) {
-    rootLogger.error({ err: error, localSeriesId }, 'scrape manga series failed');
-    return c.json(fail('mangaMetadataSyncFailed', ErrorCode.InternalError), 500);
+    rootLogger.error(
+      { err: error, localSeriesId, localChapterId, remoteChapterId },
+      'compare manga quality failed',
+    );
+    return c.json(fail('mangaProviderRequestFailed', ErrorCode.ExternalServiceFailed), 502);
   }
 };
-
-export const unlinkMangaLibrarySeriesHandler: Handler = async (c) => {
-  c.header('Cache-Control', 'no-store');
-  const record = await readJsonRecord(c.req);
-  if (!record) {
-    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
-  const localSeriesId = readRequiredString(record, 'localSeriesId');
-  const provider = readRequiredString(record, 'provider', 32);
-  const seriesId = readRequiredString(record, 'seriesId');
-  if (!localSeriesId || !provider || !seriesId) {
-    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
-  const result = unlinkMangaLibrarySeries({ localSeriesId, provider, seriesId });
-  if (!result.ok) {
-    return c.json(fail(result.message, result.code), result.status);
-  }
-  return c.json(success({ deleted: result.deleted }));
-};
-
-const MAX_COVER_SIZE = 10 * 1024 * 1024;
 
 export const getMangaLibraryStructureHandler: Handler = async (c) => {
   c.header('Cache-Control', 'no-store');
@@ -159,7 +173,7 @@ export const getMangaLibraryStructureHandler: Handler = async (c) => {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
   }
   try {
-    const structure = await getMangaLibraryStructure(localSeriesId);
+    const structure = await getLocalStructure(localSeriesId);
     if (!structure) {
       return c.json(fail('mangaLibrarySeriesNotFound', ErrorCode.ResourceNotFound), 404);
     }
@@ -182,9 +196,6 @@ export const updateMangaLibraryCoverHandler: Handler = async (c) => {
   const file = body.file;
   if (!localSeriesId || localSeriesId.length > 500 || !(file instanceof File) || file.size <= 0) {
     return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
-  }
-  if (file.size > MAX_COVER_SIZE) {
-    return c.json(fail('mangaLibraryCoverInvalid', ErrorCode.ValidationFailed), 400);
   }
   try {
     const data = new Uint8Array(await file.arrayBuffer());
@@ -224,6 +235,79 @@ export const generateMangaLibraryKomgaHandler: Handler = async (c) => {
     );
   } catch (error) {
     rootLogger.error({ err: error, localSeriesId }, 'generate manga komga data failed');
+    return c.json(fail('mangaMetadataSyncFailed', ErrorCode.InternalError), 500);
+  }
+};
+
+export const generateMangaLibrarySeriesJsonHandler: Handler = async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const record = await readJsonRecord(c.req);
+  if (!record) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const localSeriesId = readRequiredString(record, 'localSeriesId');
+  const chapterId =
+    typeof record.chapterId === 'number' &&
+    Number.isSafeInteger(record.chapterId) &&
+    record.chapterId > 0
+      ? record.chapterId
+      : undefined;
+  if (!localSeriesId || !chapterId) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  try {
+    const result = await generateMangaLibrarySeriesJsonFromChapter(localSeriesId, chapterId);
+    if (!result.ok) {
+      return c.json(fail(result.message, result.code), result.status);
+    }
+    return c.json(success(result.detail));
+  } catch (error) {
+    rootLogger.error({ err: error, localSeriesId, chapterId }, 'generate manga series.json failed');
+    return c.json(fail('mangaMetadataSyncFailed', ErrorCode.InternalError), 500);
+  }
+};
+
+export const updateMangaLibraryChapterComicInfoHandler: Handler = async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const rawId = c.req.param('id');
+  const chapterId = rawId && /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+  if (!Number.isSafeInteger(chapterId) || chapterId <= 0) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const record = await readJsonRecord(c.req);
+  if (!record || typeof record.xml !== 'string') {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  try {
+    const result = await updateLocalChapterComicInfo(chapterId, record.xml);
+    if (!result.ok) {
+      return c.json(fail(result.message, result.code), result.status);
+    }
+    return c.json(success(result.detail));
+  } catch (error) {
+    rootLogger.error({ err: error, chapterId }, 'update manga chapter ComicInfo failed');
+    return c.json(fail('mangaMetadataSyncFailed', ErrorCode.InternalError), 500);
+  }
+};
+
+export const renameMangaLibraryChapterFilesHandler: Handler = async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const record = await readJsonRecord(c.req);
+  if (!record) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  const localSeriesId = readRequiredString(record, 'localSeriesId');
+  if (!localSeriesId) {
+    return c.json(fail('invalidRequest', ErrorCode.ValidationFailed), 400);
+  }
+  try {
+    const result = await renameLocalChapterFiles(localSeriesId);
+    if (!result.ok) {
+      return c.json(fail(result.message, result.code), result.status);
+    }
+    return c.json(success(result.detail));
+  } catch (error) {
+    rootLogger.error({ err: error, localSeriesId }, 'rename manga chapter files failed');
     return c.json(fail('mangaMetadataSyncFailed', ErrorCode.InternalError), 500);
   }
 };

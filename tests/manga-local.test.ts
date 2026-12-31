@@ -6,8 +6,14 @@ import path from 'node:path';
 
 import { ConfigKey } from '../src/modules/config/types.js';
 import { validateMangaConfigValue } from '../src/modules/config/utils/manga.js';
-import { createCbz, readCbzComicInfo, updateCbzComicInfo } from '../src/modules/manga/utils/cbz.js';
 import {
+  createCbz,
+  readCbzComicInfo,
+  replaceCbzComicInfo,
+  updateCbzComicInfo,
+} from '../src/modules/manga/utils/cbz.js';
+import {
+  buildChapterLinkMatches,
   buildChapterMatchKeys,
   extractChapterNumber,
   matchesChapterKeys,
@@ -162,6 +168,48 @@ test('reads and updates ComicInfo inside CBZ', async () => {
     assert.equal(updatedParsed.publisher, '出版社');
     assert.deepEqual(updatedParsed.authors, ['作者甲']);
     assert.deepEqual(updatedParsed.tags, ['新标签']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('matches local chapters to unique provider chapters for persistent mapping', () => {
+  const matches = buildChapterLinkMatches(
+    [
+      { id: 1, title: '第1話', fileName: '第1話.cbz' },
+      { id: 2, title: '第2話', fileName: '第2話.cbz' },
+      { id: 3, title: '番外', fileName: '番外.cbz' },
+    ],
+    [
+      { id: 'c1', title: '第1话 正确标题' },
+      { id: 'c2', title: '第2话' },
+      { id: 'c3', title: '第3话' },
+    ],
+  );
+  assert.deepEqual(matches, [
+    { localChapterId: 1, providerChapterId: 'c1' },
+    { localChapterId: 2, providerChapterId: 'c2' },
+  ]);
+});
+
+test('replaces whole ComicInfo inside CBZ', async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'velo-cbz-replace-'));
+  try {
+    const image = new Uint8Array([9, 8, 7]);
+    const cbz = createCbz([
+      { name: '001.jpg', data: image },
+      { name: 'ComicInfo.xml', data: Buffer.from('<ComicInfo><Series>旧</Series></ComicInfo>') },
+    ]);
+    const file = path.join(directory, 'chapter.cbz');
+    const updated = replaceCbzComicInfo(
+      cbz,
+      '<ComicInfo><Series>新系列</Series><Title>新标题</Title><Number>5</Number></ComicInfo>',
+    );
+    writeFileSync(file, Buffer.from(updated));
+    const parsed = parseComicInfoXml((await readCbzComicInfo(file)) ?? '');
+    assert.equal(parsed.series, '新系列');
+    assert.equal(parsed.title, '新标题');
+    assert.equal(parsed.number, 5);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

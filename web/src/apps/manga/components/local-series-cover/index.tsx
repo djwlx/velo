@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IconImage, IconUpload } from '@douyinfe/semi-icons';
 import { Button, Upload } from '@douyinfe/semi-ui';
 
@@ -14,32 +14,25 @@ import styles from './index.module.scss';
 export function LocalSeriesCover({
   localSeriesId,
   coverPath,
-  coverUrl,
   disabled = false,
   onUpdated,
 }: {
   localSeriesId: string;
   coverPath?: string;
-  coverUrl?: string;
   disabled?: boolean;
   onUpdated: (detail: MangaLibrarySeriesDetail) => void;
 }) {
   const [version, setVersion] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [useRemote, setUseRemote] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [coverPath]);
   const localUrl = coverPath
     ? `${getMangaLocalCoverUrl(localSeriesId)}&v=${version}`
     : undefined;
-  const src = !useRemote && localUrl ? localUrl : coverUrl;
-
-  const handleError = () => {
-    if (!useRemote && localUrl && coverUrl) {
-      setUseRemote(true);
-      return;
-    }
-    setFailed(true);
-  };
+  const src = failed ? undefined : localUrl;
 
   return (
     <div className={styles.coverColumn}>
@@ -51,7 +44,7 @@ export function LocalSeriesCover({
             alt="漫画封面"
             className={styles.coverImage}
             referrerPolicy="no-referrer"
-            onError={handleError}
+            onError={() => setFailed(true)}
           />
         ) : (
           <div className={styles.coverFallback} aria-hidden="true">
@@ -69,7 +62,6 @@ export function LocalSeriesCover({
           void updateMangaLibraryCover(localSeriesId, fileInstance)
             .then((response) => {
               setFailed(false);
-              setUseRemote(false);
               setVersion((value) => value + 1);
               toast.add({
                 type: 'success',

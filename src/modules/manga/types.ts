@@ -109,3 +109,121 @@ export type MangaProviderSummary = {
   avatarUrl?: string;
   detail: string;
 };
+
+export type MangaLibraryProvider = MangaProviderKey | 'local';
+
+export type MangaLibraryDownloadedChapter = {
+  id: string;
+  title: string;
+  index: number;
+};
+
+export type MangaLibrarySource = {
+  provider: MangaLibraryProvider;
+  providerName: string;
+  seriesId: string;
+  title: string;
+};
+
+export type MangaLibrarySeries = {
+  localSeriesId: string;
+  provider: MangaLibraryProvider;
+  providerName: string;
+  seriesId: string;
+  title: string;
+  seriesUrl: string;
+  coverUrl?: string;
+  localCoverPath?: string;
+  description: string;
+  tags: string[];
+  authors: string[];
+  status: string;
+  publisher: string;
+  sources: MangaLibrarySource[];
+  chapterCount: number;
+  localChapterCount: number;
+  downloadedCount: number;
+  failedCount: number;
+  lastError: string;
+  metadataMissing: boolean;
+  organized: boolean;
+  downloadedChapters: MangaLibraryDownloadedChapter[];
+  updatePending: boolean;
+  updatedAt: number;
+};
+
+export type MangaLibraryChapterComicInfo = {
+  hasComicInfo: boolean;
+  rawXml?: string;
+  series?: string;
+  title?: string;
+  number?: number;
+  summary?: string;
+  tags: string[];
+  authors: string[];
+  publisher?: string;
+  status?: string;
+};
+
+export type MangaLibraryChapter = {
+  id: number;
+  provider: MangaLibraryProvider;
+  seriesId: string;
+  chapterId: string;
+  title: string;
+  index: number;
+  pageCount?: number;
+  quality: string;
+  localPath?: string;
+  localCoverPath?: string;
+  downloadStatus: string;
+  downloadError: string;
+  origin: 'managed' | 'local';
+  fileSize?: number;
+  downloadedAt?: number;
+  comicInfo?: MangaLibraryChapterComicInfo;
+};
+
+export type MangaLibraryListResult = {
+  items: MangaLibrarySeries[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type MangaLibrarySeriesDetail = {
+  series: MangaLibrarySeries;
+  chapters: MangaLibraryChapter[];
+};
+
+export type MangaLibraryFilter = 'organized' | 'unorganized';
+
+export type MangaLibraryStructureChapter = {
+  id: number;
+  index: number;
+  title: string;
+  localPath: string;
+  kind: 'cbz' | 'folder' | 'missing';
+  exists: boolean;
+  hasComicInfo: boolean;
+  pageCount: number;
+};
+
+export type MangaLibraryStructureEntry = {
+  name: string;
+  kind: 'file' | 'directory';
+  size?: number;
+  role: 'seriesJson' | 'cover' | 'chapter' | 'other';
+  chapterId?: number;
+};
+
+export type MangaLibraryStructure = {
+  localSeriesId: string;
+  directory?: string;
+  directoryExists: boolean;
+  seriesJson: { exists: boolean; valid: boolean };
+  cover: { exists: boolean; fileName?: string };
+  chapters: MangaLibraryStructureChapter[];
+  entries: MangaLibraryStructureEntry[];
+  komgaReady: boolean;
+};

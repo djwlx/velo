@@ -9,20 +9,6 @@ import styles from './index.module.scss';
 
 const MAX_VISIBLE_TAGS = 3;
 
-function progressStatus(series: MangaLibrarySeries) {
-  if (series.downloadedCount >= series.chapterCount) return 'green';
-  if (series.failedCount > 0 && series.downloadedCount === 0) return 'red';
-  if (series.downloadedCount > 0) return 'blue';
-  return 'grey';
-}
-
-function progressLabel(series: MangaLibrarySeries) {
-  if (series.downloadedCount >= series.chapterCount) return '已保存';
-  if (series.failedCount > 0 && series.downloadedCount === 0) return '下载失败';
-  if (series.downloadedCount > 0) return '部分保存';
-  return '等待下载';
-}
-
 export function LocalSeriesCard({
   series,
   onOpen,
@@ -32,17 +18,14 @@ export function LocalSeriesCard({
 }) {
   const localUrl = getMangaLocalCoverUrl(series.localSeriesId);
   const [coverSrc, setCoverSrc] = useState<string | undefined>(() =>
-    series.localCoverPath ? localUrl : series.coverUrl
+    series.localCoverPath ? localUrl : undefined
   );
   const [coverFailed, setCoverFailed] = useState(false);
   const visibleTags = series.tags.slice(0, MAX_VISIBLE_TAGS);
   const hiddenTagCount = Math.max(0, series.tags.length - visibleTags.length);
 
   const handleCoverError = () => {
-    if (coverSrc === localUrl && series.coverUrl) {
-      setCoverSrc(series.coverUrl);
-      return;
-    }
+    setCoverSrc(undefined);
     setCoverFailed(true);
   };
 
@@ -69,9 +52,7 @@ export function LocalSeriesCard({
             <IconImage />
           </div>
         )}
-        <span className={styles.chapterCount}>
-          {series.downloadedCount}/{series.chapterCount} 话
-        </span>
+        <span className={styles.chapterCount}>{series.chapterCount} 话</span>
       </div>
       <div className={styles.info}>
         <Typography.Text
@@ -82,25 +63,27 @@ export function LocalSeriesCard({
           {series.title}
         </Typography.Text>
         <div className={styles.meta}>
-          {series.localChapterCount > 0 ? (
-            <Tag size="small" color="green">
-              本地
-            </Tag>
-          ) : null}
-          {series.sources.length > 0 || series.localChapterCount === 0 ? (
-            <Tag size="small" color="blue">
-              {series.sources[0]?.providerName ?? series.providerName}
-            </Tag>
-          ) : null}
-          {series.sources.length > 1 ? (
-            <Tag size="small" color="cyan">
-              {series.sources.length} 个来源
-            </Tag>
-          ) : null}
-          <Tag size="small" color={progressStatus(series)}>
-            {progressLabel(series)}
+          <Tag size="small" color="green">
+            本地
           </Tag>
+          <Tag size="small" color={series.organized ? 'green' : 'orange'}>
+            {series.organized ? '已整理' : '未整理'}
+          </Tag>
+          {series.metadataMissing ? (
+            <Tag size="small" color="grey">
+              缺少 series.json
+            </Tag>
+          ) : null}
         </div>
+        {series.authors.length > 0 ? (
+          <Typography.Text
+            type="tertiary"
+            size="small"
+            ellipsis={{ showTooltip: true }}
+          >
+            {series.authors.join('、')}
+          </Typography.Text>
+        ) : null}
         {visibleTags.length > 0 ? (
           <div className={styles.tags}>
             {visibleTags.map((tag) => (

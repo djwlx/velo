@@ -78,14 +78,22 @@ export function buildMangaSeriesDirectory(options: {
   return ['downloads', 'manga', year, month, day, seriesFolder].join('/');
 }
 
+function formatMangaChapterNumber(value: number): string {
+  const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
+  const text = String(safe);
+  if (!text.includes('.')) return text.padStart(3, '0');
+  const [integerPart = '0', decimalPart = ''] = text.split('.');
+  return `${integerPart.padStart(3, '0')}.${decimalPart}`;
+}
+
 export function buildMangaChapterPath(
   seriesDirectory: string,
   chapterIndex: number,
   chapterTitle?: string,
 ): string {
-  const index = String(Math.max(1, chapterIndex)).padStart(3, '0');
+  const index = formatMangaChapterNumber(chapterIndex);
   const cleanedTitle = chapterTitle ? sanitizeMangaPathSegment(chapterTitle, '').slice(0, 80) : '';
-  const suffix = cleanedTitle && !/^\d+$/.test(cleanedTitle) ? `-${cleanedTitle}` : '';
+  const suffix = cleanedTitle && !/^\d+$/.test(cleanedTitle) ? ` - ${cleanedTitle}` : '';
   return `${seriesDirectory}/${index}${suffix}.cbz`;
 }
 

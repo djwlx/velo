@@ -1,65 +1,41 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useLocation } from 'wouter';
+import { Redirect, Route, Switch } from 'wouter';
 
+import { withAuth } from '@/components/permission';
+import { NotFound } from '@/components/states/not-found';
+
+import { FollowPanel } from './components/follow-panel';
+import { LocalPanel } from './components/local-panel';
+import { MangaLayout } from './components/layout';
+import { SearchPanel } from './components/search-panel';
 import { MangaDownloadPage } from './download';
-import MangaManagementPage from './index';
 import { OnlineSeriesPage } from './online-series';
 import { MangaPreviewPage } from './preview';
-import styles from './routes.module.scss';
 import { LocalSeriesPage } from './series';
 
-const SERIES_PATH = '/manga/series';
-const DOWNLOAD_PATH = '/manga/download';
-const ONLINE_SERIES_PATH = '/manga/online-series';
-const PREVIEW_PATH = '/manga/preview';
+const LocalMangaPage = withAuth(LocalPanel, { permission: 'admin' });
+const SearchMangaPage = withAuth(SearchPanel, { permission: 'admin' });
+const FollowMangaPage = withAuth(FollowPanel, { permission: 'admin' });
 
 export function MangaRoutes() {
-  const [location] = useLocation();
-  const isSeries =
-    location === SERIES_PATH || location.startsWith(`${SERIES_PATH}/`);
-  const isDownload =
-    location === DOWNLOAD_PATH || location.startsWith(`${DOWNLOAD_PATH}/`);
-  const isOnlineSeries =
-    location === ONLINE_SERIES_PATH ||
-    location.startsWith(`${ONLINE_SERIES_PATH}/`);
-  const isPreview =
-    location === PREVIEW_PATH || location.startsWith(`${PREVIEW_PATH}/`);
-  const isSubPage = isSeries || isDownload || isOnlineSeries || isPreview;
-  const savedScrollTopRef = useRef(0);
-
-  // 返回漫画主页时恢复离开前的滚动位置。
-  useLayoutEffect(() => {
-    if (isSubPage) return;
-    const scrollRoot =
-      document.querySelector<HTMLElement>('[data-scroll-root]');
-    if (!scrollRoot) return;
-    scrollRoot.scrollTop = savedScrollTopRef.current;
-  }, [isSubPage]);
-
-  useEffect(() => {
-    if (isSubPage) return;
-    const scrollRoot =
-      document.querySelector<HTMLElement>('[data-scroll-root]');
-    if (!scrollRoot) return;
-    const saveScrollTop = () => {
-      savedScrollTopRef.current = scrollRoot.scrollTop;
-    };
-    scrollRoot.addEventListener('scroll', saveScrollTop, { passive: true });
-    return () => scrollRoot.removeEventListener('scroll', saveScrollTop);
-  }, [isSubPage]);
-
   return (
-    <>
-      <div
-        className={isSubPage ? styles.hidden : undefined}
-        aria-hidden={isSubPage || undefined}
-      >
-        <MangaManagementPage />
-      </div>
-      {isSeries ? <LocalSeriesPage /> : null}
-      {isDownload ? <MangaDownloadPage /> : null}
-      {isOnlineSeries ? <OnlineSeriesPage /> : null}
-      {isPreview ? <MangaPreviewPage /> : null}
-    </>
+    <Switch>
+      <Route path="/manga/series" component={LocalSeriesPage} />
+      <Route path="/manga/preview" component={MangaPreviewPage} />
+      <Route path="/manga/online-series" component={OnlineSeriesPage} />
+      <Route path="/manga/download" component={MangaDownloadPage} />
+      <Route>
+        <MangaLayout>
+          <Switch>
+            <Route path="/manga">
+              <Redirect to="/manga/local" />
+            </Route>
+            <Route path="/manga/local" component={LocalMangaPage} />
+            <Route path="/manga/search" component={SearchMangaPage} />
+            <Route path="/manga/follow" component={FollowMangaPage} />
+            <Route component={NotFound} />
+          </Switch>
+        </MangaLayout>
+      </Route>
+    </Switch>
   );
 }

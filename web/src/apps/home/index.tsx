@@ -74,9 +74,9 @@ const SECTIONS: ShortcutSection[] = [
         permission: 'admin',
       },
       {
-        href: '/manga',
+        href: '/manga/local',
         title: '漫画管理',
-        description: '搜索、下载并管理本地漫画',
+        description: '整理本地漫画、搜索在线并追更下载',
         icon: <IconBook />,
         tone: 'green',
         permission: 'admin',
@@ -120,20 +120,20 @@ export function Home() {
 
   return (
     <main className={styles.page}>
-      {visibleSections.length > 0 ? (
-        visibleSections.map((section) => (
-          <section key={section.title} className={styles.section}>
-            <Typography.Title heading={5} className={styles.sectionTitle}>
-              {section.title}
-            </Typography.Title>
-            <div className={styles.grid}>
-              {section.items.map((item) => (
-                <AppCard key={item.href} {...item} />
-              ))}
-            </div>
-          </section>
-        ))
-      ) : null}
+      {visibleSections.length > 0
+        ? visibleSections.map((section) => (
+            <section key={section.title} className={styles.section}>
+              <Typography.Title heading={5} className={styles.sectionTitle}>
+                {section.title}
+              </Typography.Title>
+              <div className={styles.grid}>
+                {section.items.map((item) => (
+                  <AppCard key={item.href} {...item} />
+                ))}
+              </div>
+            </section>
+          ))
+        : null}
     </main>
   );
 }

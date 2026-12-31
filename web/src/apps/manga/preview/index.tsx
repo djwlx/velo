@@ -3,16 +3,19 @@ import {
   IconArrowLeft,
   IconChevronLeft,
   IconChevronRight,
+  IconImage,
   IconLoading,
 } from '@douyinfe/semi-icons';
 import { Button, Typography } from '@douyinfe/semi-ui';
 import { useLocation, useSearchParams } from 'wouter';
 
 import { withAuth } from '@/components/permission';
+import { toast } from '@/lib/toast';
 import {
   getMangaLibraryChapterPageUrl,
   getMangaLibraryChapterPages,
   getMangaPages,
+  setMangaLibraryCoverFromChapterPage,
 } from '@/services/manga';
 import type { MangaProviderKey } from '@/services/manga';
 
@@ -27,7 +30,7 @@ function MangaPreviewPageContent() {
   const chapterId = searchParams.get('chapterId')?.trim() ?? '';
   const title = searchParams.get('title')?.trim() ?? '漫画预览';
   const fromParam = searchParams.get('from')?.trim() ?? '';
-  const backPath = fromParam.startsWith('/manga') ? fromParam : '/manga';
+  const backPath = fromParam.startsWith('/manga') ? fromParam : '/manga/local';
   const isLocal = Number.isSafeInteger(localChapterId) && localChapterId > 0;
   const [pageUrls, setPageUrls] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,6 +38,7 @@ function MangaPreviewPageContent() {
   const [pageIndex, setPageIndex] = useState(0);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [settingCover, setSettingCover] = useState(false);
   const pageCount = pageUrls.length;
 
   useEffect(() => {
@@ -111,6 +115,22 @@ function MangaPreviewPageContent() {
 
   const currentUrl = pageCount > 0 ? pageUrls[pageIndex] : undefined;
 
+  const handleSetCover = async () => {
+    if (!isLocal || !pageCount || settingCover) return;
+    setSettingCover(true);
+    try {
+      await setMangaLibraryCoverFromChapterPage(localChapterId, pageIndex + 1);
+      toast.add({
+        type: 'success',
+        title: '已将当前页设为封面并写入 cover.jpg',
+      });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setSettingCover(false);
+    }
+  };
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -157,6 +177,16 @@ function MangaPreviewPageContent() {
             >
               下一页
             </Button>
+            {isLocal ? (
+              <Button
+                size="small"
+                icon={<IconImage />}
+                loading={settingCover}
+                onClick={() => void handleSetCover()}
+              >
+                设为封面
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </header>

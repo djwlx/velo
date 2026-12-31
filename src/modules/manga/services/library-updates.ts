@@ -2,15 +2,14 @@ import { t } from '../../../i18n/index.js';
 import { hasActiveTask } from '../../task/service.js';
 import { TASK_TYPE } from '../../task/types.js';
 import {
-  listMangaAssociations,
-  listMangaLibraryUpdateSources,
+  getMangaSeriesByLocalSeriesId,
   listMangaRowsByLocalSeries,
-  listMangaRowsByLocalSeriesSource,
+  listMangaSeriesLinks,
+  parseMangaDownloadedChapters,
+  updateMangaSeriesUpdatePending,
 } from '../repositories/library.js';
-import type { MangaRow } from '../schema.js';
+import type { MangaRow, MangaSeriesRow } from '../schema.js';
 import type { MangaProviderKey } from '../types.js';
-import { buildChapterMatchKeys, matchesChapterKeys } from '../utils/chapter-match.js';
-import { selectCanonicalMangaRow } from '../utils/series.js';
 import {
   createMangaDownloadTask,
   mangaSeriesTaskScope,
@@ -26,7 +25,7 @@ import {
   isSupportedMangaQuality,
 } from './providers.js';
 
-export type MangaLibraryUpdateChapter = {
+export type MangaFollowUpdateChapter = {
   id: string;
   title: string;
   index: number;
@@ -35,47 +34,48 @@ export type MangaLibraryUpdateChapter = {
   seriesId: string;
 };
 
-export type MangaLibraryUpdateSource = {
+export type MangaFollowUpdateSource = {
   provider: MangaProviderKey;
   providerName: string;
   seriesId: string;
   newChapterCount: number;
 };
 
-export type MangaLibraryUpdateCheckItem = {
-  localSeriesId: string;
+export type MangaFollowUpdateCheckItem = {
+  followId: string;
   provider: MangaProviderKey;
   providerName: string;
   seriesId: string;
   title: string;
   quality: string;
   newChapterCount: number;
-  newChapters: MangaLibraryUpdateChapter[];
-  sources: MangaLibraryUpdateSource[];
+  newChapters: MangaFollowUpdateChapter[];
+  sources: MangaFollowUpdateSource[];
 };
 
-export type MangaLibraryUpdateFailure = {
-  localSeriesId: string;
+export type MangaFollowUpdateFailure = {
+  followId: string;
   provider: string;
   seriesId: string;
   title: string;
   message: string;
 };
 
-export type MangaLibraryUpdateCheckResult = {
+export type MangaFollowUpdateCheckResult = {
   checked: number;
   skipped: number;
-  updates: MangaLibraryUpdateCheckItem[];
-  failures: MangaLibraryUpdateFailure[];
+  updates: MangaFollowUpdateCheckItem[];
+  failures: MangaFollowUpdateFailure[];
 };
 
-export type MangaLibraryUpdateTarget = {
-  localSeriesId: string;
+export type MangaFollowUpdateTarget = {
+  followId: string;
+  chapterIds?: string[];
 };
 
-export type MangaLibraryUpdateStartResult = {
+export type MangaFollowUpdateStartResult = {
   started: Array<{
-    localSeriesId: string;
+    followId: string;
     provider: MangaProviderKey;
     seriesId: string;
     title: string;
@@ -83,7 +83,7 @@ export type MangaLibraryUpdateStartResult = {
     taskId: string;
   }>;
   failed: Array<{
-    localSeriesId: string;
+    followId: string;
     provider: string;
     seriesId: string;
     title: string;
@@ -113,7 +113,23 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-function preferredQuality(provider: MangaProviderKey, rows: readonly MangaRow[]): string {
+function storedFollowQuality(series: MangaSeriesRow): string | undefined {
+  try {
+    const parsed = JSON.parse(series.metadata) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    const value = (parsed as Record<string, unknown>).followQuality;
+    return typeof value === 'string' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function preferredQuality(provider: MangaProviderKey, series: MangaSeriesRow): string {
+  const rows = listMangaRowsByLocalSeries(series.localSeriesId).filter(
+    (row) => row.origin !== 'local' && row.provider !== 'local',
+  );
+  const stored = storedFollowQuality(series);
+  if (stored && isSupportedMangaQuality(provider, stored)) return stored;
   const doneRow = rows.find(
     (row) => row.downloadStatus === 'done' && isSupportedMangaQuality(provider, row.quality),
   );
@@ -123,11 +139,17 @@ function preferredQuality(provider: MangaProviderKey, rows: readonly MangaRow[])
   return getMangaDownloadQualities(provider)[0]?.value ?? 'original';
 }
 
-export async function checkMangaLibraryUpdates(
-  options: { signal?: AbortSignal; localSeriesId?: string } = {},
-): Promise<MangaLibraryUpdateCheckResult> {
-  const { signal, localSeriesId } = options;
-  const sourceList = listMangaLibraryUpdateSources(localSeriesId);
+function managedRowsOf(series: MangaSeriesRow): MangaRow[] {
+  return listMangaRowsByLocalSeries(series.localSeriesId).filter(
+    (row) => row.origin !== 'local' && row.provider !== 'local',
+  );
+}
+
+export async function checkMangaFollowUpdates(
+  options: { signal?: AbortSignal; followId?: string } = {},
+): Promise<MangaFollowUpdateCheckResult> {
+  const { signal, followId } = options;
+  const sourceList = listMangaSeriesLinks(followId);
   const results = await mapWithConcurrency(sourceList, CHECK_CONCURRENCY, async (item) => {
     if (!isMangaProviderKey(item.provider)) {
       return { skipped: true };
@@ -136,7 +158,7 @@ export async function checkMangaLibraryUpdates(
     if (!isProviderReady(provider)) {
       return {
         failure: {
-          localSeriesId: item.localSeriesId,
+          followId: item.localSeriesId,
           provider,
           seriesId: item.seriesId,
           title: item.title,
@@ -145,36 +167,30 @@ export async function checkMangaLibraryUpdates(
       };
     }
     try {
-      const rows = listMangaRowsByLocalSeriesSource(item.localSeriesId, provider, item.seriesId);
-      const allRows = listMangaRowsByLocalSeries(item.localSeriesId);
-      const existingChapterIds = new Set(rows.map((row) => row.chapterId));
-      const localRows = allRows.filter((row) => row.origin === 'local' || row.provider === 'local');
-      const localMatchKeys = buildChapterMatchKeys(
-        localRows.flatMap((row) => [
-          row.chapterTitle,
-          row.localPath ? (row.localPath.replaceAll('\\', '/').split('/').at(-1) ?? '') : '',
-        ]),
+      const series = getMangaSeriesByLocalSeriesId(item.localSeriesId);
+      if (!series) return { skipped: true };
+      const downloadedIds = new Set(
+        parseMangaDownloadedChapters(series.downloadedChapters).map((chapter) => chapter.id),
       );
+      for (const row of managedRowsOf(series)) {
+        if (row.downloadStatus === 'done') downloadedIds.add(row.chapterId);
+      }
       const chapters = await getMangaProviderChapters(provider, item.seriesId, {
         ...(signal ? { signal } : {}),
       });
       const newChapters = chapters
-        .filter(
-          (chapter) =>
-            !existingChapterIds.has(chapter.id) &&
-            !(localMatchKeys.size > 0 && matchesChapterKeys(localMatchKeys, [chapter.title])),
-        )
+        .filter((chapter) => !downloadedIds.has(chapter.id))
         .sort((a, b) => a.index - b.index || a.id.localeCompare(b.id));
       if (!newChapters.length) return {};
-      const providerName = rows[0]?.providerName || getMangaProviderName(provider);
+      const providerName = getMangaProviderName(provider);
       return {
         contribution: {
-          localSeriesId: item.localSeriesId,
+          followId: item.localSeriesId,
           provider,
           providerName,
           seriesId: item.seriesId,
-          title: rows[0]?.seriesTitle || item.title,
-          quality: preferredQuality(provider, rows),
+          title: series.seriesTitle || item.title,
+          quality: preferredQuality(provider, series),
           newChapterCount: newChapters.length,
           newChapters: newChapters.map((chapter) => ({
             id: chapter.id,
@@ -189,7 +205,7 @@ export async function checkMangaLibraryUpdates(
     } catch (error) {
       return {
         failure: {
-          localSeriesId: item.localSeriesId,
+          followId: item.localSeriesId,
           provider,
           seriesId: item.seriesId,
           title: item.title,
@@ -199,18 +215,22 @@ export async function checkMangaLibraryUpdates(
     }
   });
 
-  const updatesBySeries = new Map<string, MangaLibraryUpdateCheckItem>();
-  const failures: MangaLibraryUpdateFailure[] = [];
+  const updatesByFollow = new Map<string, MangaFollowUpdateCheckItem>();
+  const failures: MangaFollowUpdateFailure[] = [];
+  const failedFollows = new Set<string>();
   let skipped = 0;
   for (const result of results) {
     if (result.skipped) skipped += 1;
-    if (result.failure) failures.push(result.failure);
+    if (result.failure) {
+      failures.push(result.failure);
+      failedFollows.add(result.failure.followId);
+    }
     if (!result.contribution) continue;
     const contribution = result.contribution;
-    let item = updatesBySeries.get(contribution.localSeriesId);
+    let item = updatesByFollow.get(contribution.followId);
     if (!item) {
       item = {
-        localSeriesId: contribution.localSeriesId,
+        followId: contribution.followId,
         provider: contribution.provider,
         providerName: contribution.providerName,
         seriesId: contribution.seriesId,
@@ -220,7 +240,7 @@ export async function checkMangaLibraryUpdates(
         newChapters: [],
         sources: [],
       };
-      updatesBySeries.set(contribution.localSeriesId, item);
+      updatesByFollow.set(contribution.followId, item);
     }
     item.newChapterCount += contribution.newChapterCount;
     item.newChapters.push(...contribution.newChapters);
@@ -231,121 +251,107 @@ export async function checkMangaLibraryUpdates(
       newChapterCount: contribution.newChapterCount,
     });
   }
+  for (const source of sourceList) {
+    if (failedFollows.has(source.localSeriesId)) continue;
+    updateMangaSeriesUpdatePending(source.localSeriesId, updatesByFollow.has(source.localSeriesId));
+  }
   return {
     checked: sourceList.length,
     skipped,
-    updates: [...updatesBySeries.values()],
+    updates: [...updatesByFollow.values()],
     failures,
   };
 }
 
-export async function startMangaLibraryUpdates(
-  targets: readonly MangaLibraryUpdateTarget[],
-): Promise<MangaLibraryUpdateStartResult> {
+export async function startMangaFollowUpdates(
+  targets: readonly MangaFollowUpdateTarget[],
+): Promise<MangaFollowUpdateStartResult> {
   const results = await mapWithConcurrency(targets, UPDATE_CONCURRENCY, async (target) => {
-    const rows = listMangaRowsByLocalSeries(target.localSeriesId);
-    const firstRow = rows[0];
-    if (!firstRow) {
+    const series = getMangaSeriesByLocalSeriesId(target.followId);
+    if (!series) {
       return {
         failed: {
-          localSeriesId: target.localSeriesId,
+          followId: target.followId,
           provider: 'local',
-          seriesId: target.localSeriesId,
-          title: target.localSeriesId,
+          seriesId: target.followId,
+          title: target.followId,
           message: t('mangaLibrarySeriesNotFound'),
         },
       };
     }
-    const canonical = selectCanonicalMangaRow(rows) ?? firstRow;
-    const title = canonical.seriesTitle || canonical.seriesId;
-    const providerKey: string = canonical.provider;
-    if (hasActiveTask(TASK_TYPE.mangaDownloadSeries, mangaSeriesTaskScope(target.localSeriesId))) {
+    const title = series.seriesTitle || series.localSeriesId;
+    const providerKey: string = series.linkProvider ?? 'local';
+    if (hasActiveTask(TASK_TYPE.mangaDownloadSeries, mangaSeriesTaskScope(target.followId))) {
       return {
         failed: {
-          localSeriesId: target.localSeriesId,
+          followId: target.followId,
           provider: providerKey,
-          seriesId: canonical.seriesId,
+          seriesId: series.linkSeriesId ?? target.followId,
           title,
           message: t('mangaDownloadRunning'),
         },
       };
     }
-    const sourceMap = new Map<string, { provider: MangaProviderKey; seriesId: string }>();
-    for (const association of listMangaAssociations(target.localSeriesId)) {
-      if (!isMangaProviderKey(association.provider)) continue;
-      const key = `${association.provider}:${association.providerSeriesId}`;
-      if (!sourceMap.has(key)) {
-        sourceMap.set(key, {
-          provider: association.provider,
-          seriesId: association.providerSeriesId,
-        });
-      }
-    }
-    if (!sourceMap.size) {
+    if (!series.linkProvider || !series.linkSeriesId || !isMangaProviderKey(series.linkProvider)) {
       return {
         failed: {
-          localSeriesId: target.localSeriesId,
+          followId: target.followId,
           provider: providerKey,
-          seriesId: canonical.seriesId,
+          seriesId: series.linkSeriesId ?? target.followId,
           title,
           message: t('mangaSourceNotLinked'),
         },
       };
     }
-    let preparedCount = 0;
-    let lastError = '';
-    let firstSource = sourceMap.values().next().value as
-      | { provider: MangaProviderKey; seriesId: string }
-      | undefined;
-    for (const source of sourceMap.values()) {
-      if (!firstSource) firstSource = source;
-      if (!isProviderReady(source.provider)) {
-        lastError ||= t('mangaProviderNotConfigured');
-        continue;
-      }
-      const sourceRows = listMangaRowsByLocalSeriesSource(
-        target.localSeriesId,
-        source.provider,
-        source.seriesId,
-      );
-      try {
-        await prepareMangaSourceDownload({
-          provider: source.provider,
-          seriesId: source.seriesId,
-          quality: preferredQuality(source.provider, sourceRows),
-          targetLocalSeriesId: target.localSeriesId,
-        });
-        preparedCount += 1;
-      } catch (error) {
-        lastError ||=
-          error instanceof MangaDownloadPreparationError
-            ? t(error.messageKey)
-            : error instanceof Error
-              ? error.message.slice(0, 300)
-              : '启动更新任务失败';
-      }
-    }
-    if (!preparedCount) {
+    const provider = series.linkProvider;
+    const seriesId = series.linkSeriesId;
+    if (!isProviderReady(provider)) {
       return {
         failed: {
-          localSeriesId: target.localSeriesId,
-          provider: firstSource?.provider ?? providerKey,
-          seriesId: firstSource?.seriesId ?? canonical.seriesId,
+          followId: target.followId,
+          provider,
+          seriesId,
           title,
-          message: lastError || '启动更新任务失败',
+          message: t('mangaProviderNotConfigured'),
         },
       };
     }
+    const quality = preferredQuality(provider, series);
+    try {
+      await prepareMangaSourceDownload({
+        provider,
+        seriesId,
+        quality,
+        targetLocalSeriesId: target.followId,
+        ...(target.chapterIds?.length ? { chapterIds: target.chapterIds } : {}),
+      });
+    } catch (error) {
+      return {
+        failed: {
+          followId: target.followId,
+          provider,
+          seriesId,
+          title,
+          message:
+            error instanceof MangaDownloadPreparationError
+              ? t(error.messageKey)
+              : error instanceof Error
+                ? error.message.slice(0, 300)
+                : '启动更新任务失败',
+        },
+      };
+    }
+    updateMangaSeriesUpdatePending(target.followId, false);
     const task = createMangaDownloadTask({
-      localSeriesId: target.localSeriesId,
+      localSeriesId: target.followId,
       seriesTitle: title,
-      quality: 'original',
+      quality,
     });
     return {
       started: {
-        localSeriesId: target.localSeriesId,
-        provider: firstSource?.provider ?? 'jmcomic',
-        seriesId: firstSource?.seriesId ?? canonical.seriesId,
+        followId: target.followId,
+        provider,
+        seriesId,
         title,
         batchId: task.batchId,
         taskId: task.taskId,
@@ -353,8 +359,8 @@ export async function startMangaLibraryUpdates(
     };
   });
 
-  const started: MangaLibraryUpdateStartResult['started'] = [];
-  const failed: MangaLibraryUpdateStartResult['failed'] = [];
+  const started: MangaFollowUpdateStartResult['started'] = [];
+  const failed: MangaFollowUpdateStartResult['failed'] = [];
   for (const result of results) {
     if (result.started) started.push(result.started);
     if (result.failed) failed.push(result.failed);

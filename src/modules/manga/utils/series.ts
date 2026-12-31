@@ -18,11 +18,3 @@ export function resolveLocalSeriesDirectory(rows: readonly MangaRow[]): string |
   }
   return undefined;
 }
-
-export function selectCanonicalMangaRow(rows: readonly MangaRow[]): MangaRow | undefined {
-  if (!rows.length) return undefined;
-  const canonical = rows.find(
-    (row) => row.localSeriesId === buildMangaLocalSeriesId(row.provider, row.seriesId),
-  );
-  return canonical ?? rows[0];
-}

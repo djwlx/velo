@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import {
   IconArrowLeft,
   IconDelete,
-  IconDownload,
   IconEdit,
-  IconLink,
+  IconFile,
+  IconImage,
   IconLoading,
-  IconSync,
+  IconSave,
+  IconSearch,
 } from '@douyinfe/semi-icons';
 import {
   Button,
@@ -24,30 +25,29 @@ import { useLocation, useSearchParams } from 'wouter';
 import { withAuth } from '@/components/permission';
 import { toast } from '@/lib/toast';
 import {
-  checkMangaLibrarySeriesUpdates,
   deleteMangaLibraryChapter,
   deleteMangaLibrarySeries,
   generateMangaLibraryKomgaData,
+  generateMangaLibrarySeriesJson,
   getMangaLibrarySeries,
   getMangaLibraryStructure,
-  reorderMangaLibraryChapters,
-  scrapeMangaLibrarySeries,
-  startMangaLibraryUpdates,
-  unlinkMangaLibrarySeries,
-  updateMangaLibraryChapter,
+  renameMangaLibraryChapterFiles,
+  updateMangaLibraryChapterComicInfo,
   updateMangaLibraryMetadata,
 } from '@/services/manga';
 import type {
   MangaLibraryChapter,
   MangaLibrarySeriesDetail,
   MangaLibraryStructure,
-  MangaLibraryUpdateCheckResult,
 } from '@/services/manga';
 
 import { LocalChapterList } from '../components/local-chapter-list';
 import { LocalSeriesCover } from '../components/local-series-cover';
 import { LocalSeriesStructure } from '../components/local-series-structure';
-import { ScrapeModal } from '../components/scrape-modal';
+import { MetadataLookupModal } from '../components/metadata-lookup-modal';
+import type { MangaMetadataSuggestion } from '../components/metadata-lookup-modal';
+import { OrganizeModal } from '../components/organize-modal';
+import { QualityCompareModal } from '../components/quality-compare-modal';
 import { notifyMangaLibraryChanged } from '../events';
 import styles from './index.module.scss';
 
@@ -65,6 +65,7 @@ function LocalSeriesPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [lookupOpen, setLookupOpen] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editTags, setEditTags] = useState<string[]>([]);
@@ -72,20 +73,15 @@ function LocalSeriesPageContent() {
   const [editStatus, setEditStatus] = useState('');
   const [editPublisher, setEditPublisher] = useState('');
   const [saving, setSaving] = useState(false);
-  const [reordering, setReordering] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [updating, setUpdating] = useState(false);
   const [structure, setStructure] = useState<MangaLibraryStructure | null>(
     null
   );
   const [structureLoading, setStructureLoading] = useState(false);
   const [generatingKomga, setGeneratingKomga] = useState(false);
-  const [updateCheck, setUpdateCheck] =
-    useState<MangaLibraryUpdateCheckResult | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [scrapeOpen, setScrapeOpen] = useState(false);
-  const [scrapingSource, setScrapingSource] = useState<string | null>(null);
-  const [unlinkingSource, setUnlinkingSource] = useState<string | null>(null);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const [renamingFiles, setRenamingFiles] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<
     | { type: 'series' }
     | { type: 'chapter'; chapter: MangaLibraryChapter }
@@ -112,7 +108,7 @@ function LocalSeriesPageContent() {
       .catch((loadError) => {
         if (controller.signal.aborted) return;
         setError(
-          loadError instanceof Error ? loadError.message : '加载章节失败'
+          loadError instanceof Error ? loadError.message : '加载本地漫画失败'
         );
       })
       .finally(() => {
@@ -158,125 +154,54 @@ function LocalSeriesPageContent() {
     setEditing(false);
   };
 
+  const applyMetadataSuggestion = (suggestion: MangaMetadataSuggestion) => {
+    setEditTitle(suggestion.title);
+    setEditDescription(suggestion.description);
+    setEditTags(suggestion.tags);
+    setEditAuthors(suggestion.authors);
+    if (suggestion.status) setEditStatus(suggestion.status);
+    toast.add({
+      type: 'success',
+      title: '已填入在线元数据，保存后写入本地文件',
+    });
+  };
+
   const closeDeleteConfirm = () => {
     if (!deleting) setDeleteTarget(null);
   };
 
-  const handleScrapeSource = async (
-    source: MangaLibrarySeriesDetail['series']['sources'][number]
-  ) => {
-    if (!localSeriesId || source.provider === 'local' || scrapingSource) return;
-    const key = `${source.provider}:${source.seriesId}`;
-    setScrapingSource(key);
+  const handleRenameChapterFiles = async () => {
+    if (!localSeriesId || renamingFiles) return;
+    setRenamingFiles(true);
     try {
-      const response = await scrapeMangaLibrarySeries({
-        localSeriesId,
-        provider: source.provider,
-        seriesId: source.seriesId,
-      });
+      const response = await renameMangaLibraryChapterFiles(localSeriesId);
       setDetail(response.data);
-      setUpdateCheck(null);
-      toast.add({ type: 'success', title: '已重新刮削并同步到本地文件' });
-      notifyMangaLibraryChanged();
-    } catch {
-      // 请求层已经提示错误。
-    } finally {
-      setScrapingSource(null);
-    }
-  };
-
-  const handleUnlinkSource = async (
-    source: MangaLibrarySeriesDetail['series']['sources'][number]
-  ) => {
-    if (!localSeriesId || source.provider === 'local' || unlinkingSource)
-      return;
-    const key = `${source.provider}:${source.seriesId}`;
-    setUnlinkingSource(key);
-    try {
-      await unlinkMangaLibrarySeries({
-        localSeriesId,
-        provider: source.provider,
-        seriesId: source.seriesId,
-      });
-      toast.add({ type: 'success', title: '已取消关联，不再自动检查更新' });
-      setUpdateCheck(null);
       setReloadKey((value) => value + 1);
+      toast.add({
+        type: 'success',
+        title: '已按 ComicInfo 的 Number 修改章节文件名',
+      });
       notifyMangaLibraryChanged();
     } catch {
       // 请求层已经提示错误。
     } finally {
-      setUnlinkingSource(null);
+      setRenamingFiles(false);
     }
   };
 
-  const handleCheckUpdates = async () => {
-    if (!localSeriesId || checking || updating) return;
-    setChecking(true);
-    try {
-      const response = await checkMangaLibrarySeriesUpdates(localSeriesId);
-      const result = response.data;
-      setUpdateCheck(result);
-      const newChapterCount = result.updates.reduce(
-        (sum, item) => sum + item.newChapterCount,
-        0
-      );
-      if (newChapterCount > 0) {
-        toast.add({
-          type: 'success',
-          title: `检测到 ${newChapterCount} 话更新`,
-        });
-      } else if (result.failures.length > 0) {
-        toast.add({
-          type: 'warning',
-          title: `检查完成，但有 ${result.failures.length} 个来源检查失败`,
-        });
-      } else if (result.skipped > 0) {
-        toast.add({
-          type: 'success',
-          title: '检查完成，本地来源已跳过在线检查',
-        });
-      } else {
-        toast.add({ type: 'success', title: '该漫画已是最新' });
-      }
-    } catch {
-      // 请求层已经提示错误。
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  const handleUpdate = async () => {
-    if (
-      !localSeriesId ||
-      updating ||
-      checking ||
-      !updateCheck?.updates.length
-    ) {
-      return;
-    }
-    setUpdating(true);
-    try {
-      const response = await startMangaLibraryUpdates([{ localSeriesId }]);
-      const { started, failed } = response.data;
-      if (failed.length > 0) {
-        toast.add({
-          type: 'warning',
-          title: `启动更新失败${failed[0] ? `：${failed[0].message}` : ''}`,
-        });
-      }
-      if (started.length > 0) {
-        toast.add({ type: 'success', title: '已创建更新任务' });
-        notifyMangaLibraryChanged();
-        setReloadKey((value) => value + 1);
-        setUpdateCheck((current) =>
-          current ? { ...current, updates: [] } : current
-        );
-      }
-    } catch {
-      // 请求层已经提示错误。
-    } finally {
-      setUpdating(false);
-    }
+  const handleGenerateSeriesJson = async (chapter: MangaLibraryChapter) => {
+    if (!localSeriesId) return;
+    const response = await generateMangaLibrarySeriesJson(
+      localSeriesId,
+      chapter.id
+    );
+    setDetail(response.data);
+    setReloadKey((value) => value + 1);
+    toast.add({
+      type: 'success',
+      title: '已根据 ComicInfo.xml 生成 series.json',
+    });
+    notifyMangaLibraryChanged();
   };
 
   const handleConfirmDelete = async () => {
@@ -291,7 +216,7 @@ function LocalSeriesPageContent() {
         });
         setDeleteTarget(null);
         notifyMangaLibraryChanged();
-        navigate('/manga');
+        navigate('/manga/local');
       } else {
         const chapter = deleteTarget.chapter;
         await deleteMangaLibraryChapter(chapter.id);
@@ -300,10 +225,9 @@ function LocalSeriesPageContent() {
           title: `已删除：${chapter.title}`,
         });
         setDeleteTarget(null);
-        setUpdateCheck(null);
         notifyMangaLibraryChanged();
         if (detail.chapters.length <= 1) {
-          navigate('/manga');
+          navigate('/manga/local');
         } else {
           setReloadKey((value) => value + 1);
         }
@@ -315,45 +239,18 @@ function LocalSeriesPageContent() {
     }
   };
 
-  const handleUpdateChapter = async (
+  const handleSaveComicInfo = async (
     chapter: MangaLibraryChapter,
-    input: { title: string; index: number }
+    xml: string
   ) => {
-    if (!detail) return;
-    await updateMangaLibraryChapter(chapter.id, input);
+    const response = await updateMangaLibraryChapterComicInfo(chapter.id, xml);
+    setDetail(response.data);
     setReloadKey((value) => value + 1);
-    setUpdateCheck(null);
-    toast.add({ type: 'success', title: '章节信息已更新' });
+    toast.add({
+      type: 'success',
+      title: 'ComicInfo.xml 已保存，已同步本地文件名和顺序',
+    });
     notifyMangaLibraryChanged();
-  };
-
-  const handleReorderChapters = async (nextChapters: MangaLibraryChapter[]) => {
-    if (!detail || reordering) return;
-    const previous = detail.chapters;
-    const normalized = nextChapters.map((chapter, index) => ({
-      ...chapter,
-      index: index + 1,
-    }));
-    setDetail((current) =>
-      current ? { ...current, chapters: normalized } : current
-    );
-    setReordering(true);
-    try {
-      await reorderMangaLibraryChapters(
-        detail.series.localSeriesId,
-        normalized.map((chapter) => chapter.id)
-      );
-      setReloadKey((value) => value + 1);
-      setUpdateCheck(null);
-      toast.add({ type: 'success', title: '章节顺序已保存' });
-      notifyMangaLibraryChanged();
-    } catch {
-      setDetail((current) =>
-        current ? { ...current, chapters: previous } : current
-      );
-    } finally {
-      setReordering(false);
-    }
   };
 
   const handleSave = async () => {
@@ -397,6 +294,20 @@ function LocalSeriesPageContent() {
     notifyMangaLibraryChanged();
   };
 
+  const handleOrganized = (nextDetail: MangaLibrarySeriesDetail) => {
+    setDetail(nextDetail);
+    setOrganizeOpen(false);
+    notifyMangaLibraryChanged();
+    if (nextDetail.series.localSeriesId !== localSeriesId) {
+      navigate(
+        `/manga/series?localSeriesId=${encodeURIComponent(nextDetail.series.localSeriesId)}`,
+        { replace: true }
+      );
+      return;
+    }
+    setReloadKey((value) => value + 1);
+  };
+
   const handleGenerateKomga = async () => {
     if (!localSeriesId || generatingKomga) return;
     setGeneratingKomga(true);
@@ -428,16 +339,17 @@ function LocalSeriesPageContent() {
     navigate(`/manga/preview?${params.toString()}`);
   };
 
-  const busy = saving || deleting || reordering;
+  const busy = saving || deleting || renamingFiles;
 
   return (
     <main className={styles.page}>
       <header className={styles.header}>
         <div className={styles.heading}>
           <Button
+            className={styles.backButton}
             icon={<IconArrowLeft />}
             theme="borderless"
-            onClick={() => navigate('/manga')}
+            onClick={() => navigate('/manga/local')}
           >
             返回本地漫画
           </Button>
@@ -445,20 +357,14 @@ function LocalSeriesPageContent() {
             <h1>{detail?.series.title ?? '本地漫画'}</h1>
             {detail ? (
               <div className={styles.meta}>
-                <Tag color="blue">{detail.series.providerName}</Tag>
-                {detail.series.localChapterCount > 0 ? (
-                  <Tag color="green">
-                    本地文件 {detail.series.localChapterCount}/
-                    {detail.series.chapterCount}
-                  </Tag>
-                ) : null}
-                {detail.series.sources.length > 1 ? (
-                  <Tag color="cyan">{detail.series.sources.length} 个来源</Tag>
+                <Tag color="green">本地</Tag>
+                <Tag color={detail.series.organized ? 'green' : 'orange'}>
+                  {detail.series.organized ? '已整理' : '未整理'}
+                </Tag>
+                {detail.series.metadataMissing ? (
+                  <Tag color="orange">缺少 series.json</Tag>
                 ) : null}
                 <Tag>共 {detail.series.chapterCount} 话</Tag>
-                {detail.series.failedCount > 0 ? (
-                  <Tag color="red">{detail.series.failedCount} 话失败</Tag>
-                ) : null}
               </div>
             ) : null}
           </div>
@@ -466,43 +372,23 @@ function LocalSeriesPageContent() {
         {detail ? (
           <Space wrap>
             <Button
-              icon={<IconLink />}
-              disabled={
-                busy ||
-                editing ||
-                checking ||
-                updating ||
-                Boolean(scrapingSource) ||
-                Boolean(unlinkingSource)
-              }
-              onClick={() => setScrapeOpen(true)}
+              icon={<IconSave />}
+              disabled={busy || editing}
+              onClick={() => setOrganizeOpen(true)}
             >
-              刮削 / 关联来源
+              整理完成
             </Button>
             <Button
               icon={<IconEdit />}
-              disabled={busy || editing || checking || updating}
+              disabled={busy || editing}
               onClick={startEditing}
             >
               编辑元信息
             </Button>
             <Button
-              icon={<IconSync />}
-              loading={checking}
-              disabled={
-                busy ||
-                editing ||
-                updating ||
-                detail.series.sources.length === 0
-              }
-              onClick={() => void handleCheckUpdates()}
-            >
-              检查更新
-            </Button>
-            <Button
               icon={<IconDelete />}
               type="danger"
-              disabled={busy || editing || checking || updating}
+              disabled={busy || editing}
               onClick={() => setDeleteTarget({ type: 'series' })}
             >
               删除整部
@@ -514,7 +400,7 @@ function LocalSeriesPageContent() {
       {loading ? (
         <div className={styles.statusState}>
           <IconLoading spin />
-          <span>正在加载章节…</span>
+          <span>正在读取本地漫画…</span>
         </div>
       ) : null}
       {error ? <div className={styles.errorState}>{error}</div> : null}
@@ -525,13 +411,16 @@ function LocalSeriesPageContent() {
             <LocalSeriesCover
               localSeriesId={detail.series.localSeriesId}
               coverPath={detail.series.localCoverPath}
-              coverUrl={detail.series.coverUrl}
-              disabled={
-                busy || editing || checking || updating || generatingKomga
-              }
+              disabled={busy || editing || generatingKomga}
               onUpdated={handleCoverUpdated}
             />
             <div className={styles.overviewInfo}>
+              {!detail.series.organized ? (
+                <Typography.Text type="warning" size="small">
+                  未整理：缺少封面或 series.json，可上传封面、编辑元信息或生成
+                  Komga 数据。
+                </Typography.Text>
+              ) : null}
               {detail.series.description ? (
                 <Typography.Paragraph
                   type="tertiary"
@@ -578,78 +467,22 @@ function LocalSeriesPageContent() {
                   ))}
                 </div>
               ) : null}
-              <div className={styles.sources}>
-                <Typography.Text type="tertiary" size="small">
-                  在线来源
-                </Typography.Text>
-                {detail.series.sources.length > 0 ? (
-                  detail.series.sources.map((source) => {
-                    const key = `${source.provider}:${source.seriesId}`;
-                    if (source.provider === 'local') {
-                      return (
-                        <Tag key={key} size="small" color="green">
-                          {source.providerName || '本地'}
-                        </Tag>
-                      );
-                    }
-                    return (
-                      <div key={key} className={styles.sourceItem}>
-                        <Tag size="small" color="blue">
-                          {source.providerName}
-                        </Tag>
-                        <Typography.Text
-                          type="tertiary"
-                          size="small"
-                          ellipsis={{ showTooltip: true }}
-                          className={styles.sourceTitle}
-                        >
-                          {source.title}
-                        </Typography.Text>
-                        <Button
-                          size="small"
-                          theme="borderless"
-                          loading={scrapingSource === key}
-                          disabled={
-                            Boolean(scrapingSource) ||
-                            Boolean(unlinkingSource) ||
-                            checking ||
-                            updating ||
-                            editing
-                          }
-                          onClick={() => void handleScrapeSource(source)}
-                        >
-                          重新刮削
-                        </Button>
-                        <Button
-                          size="small"
-                          theme="borderless"
-                          type="danger"
-                          loading={unlinkingSource === key}
-                          disabled={
-                            Boolean(scrapingSource) ||
-                            Boolean(unlinkingSource) ||
-                            checking ||
-                            updating ||
-                            editing
-                          }
-                          onClick={() => void handleUnlinkSource(source)}
-                        >
-                          取消关联
-                        </Button>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <Typography.Text type="tertiary" size="small">
-                    尚未关联在线来源，关联并刮削后才会检查更新与自动追更
-                  </Typography.Text>
-                )}
-              </div>
             </div>
           </section>
 
           {editing ? (
             <section className={styles.editorCard}>
+              <div className={styles.editorHeader}>
+                <Typography.Text strong>编辑元信息</Typography.Text>
+                <Button
+                  icon={<IconSearch />}
+                  size="small"
+                  disabled={saving}
+                  onClick={() => setLookupOpen(true)}
+                >
+                  查询在线元数据
+                </Button>
+              </div>
               <div className={styles.editorField}>
                 <Typography.Text type="tertiary" size="small">
                   标题
@@ -749,7 +582,7 @@ function LocalSeriesPageContent() {
                   loading={saving}
                   onClick={() => void handleSave()}
                 >
-                  保存
+                  保存到本地文件
                 </Button>
               </div>
             </section>
@@ -759,105 +592,46 @@ function LocalSeriesPageContent() {
             structure={structure}
             loading={structureLoading}
             generating={generatingKomga}
-            disabled={busy || editing || checking || updating}
+            disabled={busy || editing}
             onRefresh={() => setReloadKey((value) => value + 1)}
             onGenerate={() => void handleGenerateKomga()}
           />
 
-          {updateCheck &&
-          (updateCheck.updates.length > 0 ||
-            updateCheck.failures.length > 0) ? (
-            <section className={styles.updatePanel}>
-              <div className={styles.updateHeader}>
-                <div className={styles.updateTitle}>
-                  <Typography.Text strong>
-                    {updateCheck.updates.length > 0
-                      ? `发现 ${updateCheck.updates.reduce(
-                          (sum, item) => sum + item.newChapterCount,
-                          0
-                        )} 话更新`
-                      : '没有发现可更新的章节'}
-                  </Typography.Text>
-                  {updateCheck.failures.length > 0 ? (
-                    <Typography.Text type="warning" size="small">
-                      {updateCheck.failures.length} 个来源检查失败
-                    </Typography.Text>
-                  ) : null}
-                </div>
-                <div className={styles.updateActions}>
-                  {updateCheck.updates.length > 0 ? (
-                    <Button
-                      theme="solid"
-                      type="primary"
-                      icon={<IconDownload />}
-                      loading={updating}
-                      onClick={() => void handleUpdate()}
-                    >
-                      更新
-                    </Button>
-                  ) : null}
-                  <Button
-                    disabled={updating}
-                    onClick={() => setUpdateCheck(null)}
-                  >
-                    关闭
-                  </Button>
-                </div>
-              </div>
-              {updateCheck.updates.length > 0 ? (
-                <div className={styles.updateList}>
-                  {updateCheck.updates.flatMap((item) =>
-                    item.sources.map((source) => (
-                      <div
-                        key={`${source.provider}:${source.seriesId}`}
-                        className={styles.updateItem}
-                      >
-                        <Typography.Text
-                          ellipsis={{ showTooltip: true }}
-                          className={styles.updateItemTitle}
-                        >
-                          {source.providerName}
-                        </Typography.Text>
-                        <Tag size="small" color="green">
-                          新增 {source.newChapterCount} 话
-                        </Tag>
-                      </div>
-                    ))
-                  )}
-                </div>
-              ) : null}
-              {updateCheck.failures.length > 0 ? (
-                <div className={styles.updateFailures}>
-                  {updateCheck.failures.map((item) => (
-                    <Typography.Text
-                      key={`${item.provider}:${item.seriesId}`}
-                      type="danger"
-                      size="small"
-                    >
-                      {item.provider}：{item.message}
-                    </Typography.Text>
-                  ))}
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-
           <section className={styles.chapterSection}>
             <div className={styles.chapterHeader}>
               <Typography.Text strong>章节列表</Typography.Text>
-              <Typography.Text type="tertiary" size="small">
-                拖动左侧手柄调整顺序，点击“编辑”修改章节序号和名称
-              </Typography.Text>
+              <Space wrap>
+                <Button
+                  size="small"
+                  icon={<IconFile />}
+                  loading={renamingFiles}
+                  disabled={busy || editing}
+                  onClick={() => void handleRenameChapterFiles()}
+                >
+                  一键修改文件名
+                </Button>
+                <Button
+                  size="small"
+                  icon={<IconImage />}
+                  disabled={busy || editing || detail.chapters.length === 0}
+                  onClick={() => setQualityOpen(true)}
+                >
+                  画质对比
+                </Button>
+                <Typography.Text type="tertiary" size="small">
+                  点击 ComicInfo 编辑 XML，保存后同步本地文件、文件名和章节顺序
+                </Typography.Text>
+              </Space>
             </div>
             <LocalChapterList
               chapters={detail.chapters}
-              disabled={busy || checking || updating}
+              disabled={busy || editing}
               onPreview={handlePreviewChapter}
               onDelete={(chapter) =>
                 setDeleteTarget({ type: 'chapter', chapter })
               }
-              onUpdate={handleUpdateChapter}
-              onReorder={(chapters) => void handleReorderChapters(chapters)}
+              onSaveComicInfo={handleSaveComicInfo}
+              onGenerateSeriesJson={handleGenerateSeriesJson}
             />
           </section>
         </>
@@ -868,9 +642,7 @@ function LocalSeriesPageContent() {
         centered
         width="min(92vw, 420px)"
         title={
-          deleteTarget?.type === 'series'
-            ? '删除整部本地漫画'
-            : '删除本地漫画章节'
+          deleteTarget?.type === 'series' ? '删除本地漫画' : '删除本地漫画章节'
         }
         okText="删除"
         cancelText="取消"
@@ -881,30 +653,40 @@ function LocalSeriesPageContent() {
       >
         {deleteTarget?.type === 'series' ? (
           <Typography.Paragraph>
-            {detail && detail.series.localChapterCount > 0
-              ? `确定从本地库移除《${detail.series.title}》吗？只移除库中记录与来源关联，不会删除磁盘上的本地文件。`
-              : `确定删除《${detail?.series.title ?? ''}》的本地记录和已下载文件吗？删除后不可恢复。`}
+            确定删除《{detail?.series.title ?? ''}
+            》吗？将直接删除磁盘上的整个系列目录，删除后不可恢复。
           </Typography.Paragraph>
         ) : deleteTarget?.type === 'chapter' ? (
           <Typography.Paragraph>
-            {deleteTarget.chapter.origin === 'local'
-              ? `确定从本地库移除“${deleteTarget.chapter.title}”吗？不会删除磁盘上的本地文件。`
-              : `确定删除“${deleteTarget.chapter.title}”的本地记录和文件吗？删除后不可恢复。`}
+            确定删除“{deleteTarget.chapter.title}
+            ”吗？将直接删除磁盘上的章节文件，删除后不可恢复。
           </Typography.Paragraph>
         ) : null}
       </Modal>
 
-      {scrapeOpen && detail ? (
-        <ScrapeModal
+      {organizeOpen && detail ? (
+        <OrganizeModal
           localSeriesId={detail.series.localSeriesId}
           defaultTitle={detail.series.title}
-          onClose={() => setScrapeOpen(false)}
-          onLinked={(nextDetail) => {
-            setDetail(nextDetail);
-            setScrapeOpen(false);
-            setUpdateCheck(null);
-            notifyMangaLibraryChanged();
-          }}
+          onClose={() => setOrganizeOpen(false)}
+          onOrganized={handleOrganized}
+        />
+      ) : null}
+
+      {qualityOpen && detail ? (
+        <QualityCompareModal
+          localSeriesId={detail.series.localSeriesId}
+          defaultTitle={detail.series.title}
+          chapters={detail.chapters}
+          onClose={() => setQualityOpen(false)}
+        />
+      ) : null}
+
+      {lookupOpen && detail ? (
+        <MetadataLookupModal
+          defaultTitle={editTitle || detail.series.title}
+          onClose={() => setLookupOpen(false)}
+          onApply={applyMetadataSuggestion}
         />
       ) : null}
     </main>

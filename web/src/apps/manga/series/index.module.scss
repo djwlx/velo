@@ -24,6 +24,10 @@
   min-inline-size: 0;
 }
 
+.backButton {
+  align-self: flex-start;
+}
+
 .titleBlock {
   display: flex;
   flex-direction: column;
@@ -85,6 +89,14 @@
   flex-direction: column;
   gap: 10px;
   min-inline-size: 0;
+}
+
+.editorHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .editorField {

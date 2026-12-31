@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { IconDownload, IconEyeOpened, IconImage } from '@douyinfe/semi-icons';
+import {
+  IconDownload,
+  IconEyeOpened,
+  IconImage,
+  IconSync,
+} from '@douyinfe/semi-icons';
 import { Button, Tag, Typography } from '@douyinfe/semi-ui';
 
 import type { MangaSearchItem } from '../../hooks/useMangaSearch';
@@ -91,12 +96,16 @@ function MangaCardContent({ item }: { item: MangaSearchItem }) {
 
 export function SearchCard({
   item,
+  following = false,
   onDownload,
+  onFollow,
   onViewAll,
   onPreview,
 }: {
   item: MangaSearchItem;
+  following?: boolean;
   onDownload: (item: MangaSearchItem) => void;
+  onFollow: (item: MangaSearchItem) => void;
   onViewAll: (item: MangaSearchItem) => void;
   onPreview: (item: MangaSearchItem) => void;
 }) {
@@ -130,6 +139,15 @@ export function SearchCard({
               : '查看全部'}
           </Button>
         ) : null}
+        <Button
+          size="small"
+          theme="borderless"
+          icon={<IconSync />}
+          loading={following}
+          onClick={() => onFollow(item)}
+        >
+          追更
+        </Button>
         <Button
           size="small"
           theme="borderless"

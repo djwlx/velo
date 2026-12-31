@@ -1,31 +1,13 @@
-import { useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import {
   IconDelete,
   IconEdit,
   IconEyeOpened,
-  IconHandle,
+  IconFile,
+  IconSave,
 } from '@douyinfe/semi-icons';
-import { Button, Input, InputNumber, Tag, Typography } from '@douyinfe/semi-ui';
-import {
-  DndContext,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import type { DragEndEvent } from '@dnd-kit/core';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import {
-  SortableContext,
-  arrayMove,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS as dndKitCss } from '@dnd-kit/utilities';
-import { clsx } from 'clsx';
+import { Button, Modal, Tag, TextArea, Typography } from '@douyinfe/semi-ui';
 
-import { toast } from '@/lib/toast';
 import type { MangaLibraryChapter } from '@/services/manga';
 
 import styles from './index.module.scss';
@@ -64,142 +46,27 @@ function chapterStatusLabel(status: string) {
   return '等待';
 }
 
-function SortableChapterRow({
+function ChapterRow({
   chapter,
-  chapterCount,
   disabled,
   onPreview,
   onDelete,
-  onUpdate,
+  onShowComicInfo,
 }: {
   chapter: MangaLibraryChapter;
-  chapterCount: number;
   disabled: boolean;
   onPreview: (chapter: MangaLibraryChapter) => void;
   onDelete: (chapter: MangaLibraryChapter) => void;
-  onUpdate: (
-    chapter: MangaLibraryChapter,
-    input: { title: string; index: number }
-  ) => Promise<void>;
+  onShowComicInfo: (chapter: MangaLibraryChapter) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState('');
-  const [editIndex, setEditIndex] = useState(chapter.index);
-  const [saving, setSaving] = useState(false);
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: chapter.id, disabled: disabled || editing || saving });
-  const dragStyle = {
-    ...(transform
-      ? { '--chapter-transform': dndKitCss.Transform.toString(transform) }
-      : {}),
-    ...(transition ? { '--chapter-transition': transition } : {}),
-  } as CSSProperties;
-
-  const startEditing = () => {
-    if (disabled) return;
-    setEditTitle(chapter.title);
-    setEditIndex(chapter.index);
-    setEditing(true);
-  };
-
-  const cancelEditing = () => {
-    if (saving) return;
-    setEditing(false);
-  };
-
-  const handleSave = async () => {
-    if (saving) return;
-    const title = editTitle.trim();
-    if (!title) {
-      toast.add({ type: 'warning', title: '章节名称不能为空' });
-      return;
-    }
-    if (
-      !Number.isSafeInteger(editIndex) ||
-      editIndex < 1 ||
-      editIndex > chapterCount
-    ) {
-      toast.add({
-        type: 'warning',
-        title: `章节序号需在 1 到 ${chapterCount} 之间`,
-      });
-      return;
-    }
-    if (title === chapter.title && editIndex === chapter.index) {
-      setEditing(false);
-      return;
-    }
-    setSaving(true);
-    try {
-      await onUpdate(chapter, { title, index: editIndex });
-      setEditing(false);
-    } catch {
-      // 请求层已经提示错误。
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <div
-      ref={setNodeRef}
-      className={clsx(styles.row, isDragging && styles.dragging)}
-      style={dragStyle}
-    >
+    <div className={styles.row}>
       <div className={styles.main}>
-        <Button
-          className={styles.dragHandle}
-          size="small"
-          theme="borderless"
-          icon={<IconHandle />}
-          disabled={disabled}
-          aria-label={`拖动调整 ${chapter.title} 的顺序`}
-          {...attributes}
-          {...listeners}
-        />
-        {editing ? (
-          <InputNumber
-            className={styles.indexInput}
-            size="small"
-            min={1}
-            max={chapterCount}
-            precision={0}
-            value={editIndex}
-            disabled={saving}
-            aria-label="章节序号"
-            onChange={(value) => {
-              const parsed = typeof value === 'number' ? value : Number(value);
-              if (Number.isFinite(parsed)) setEditIndex(Math.trunc(parsed));
-            }}
-          />
-        ) : (
-          <span className={styles.index}>{chapter.index}</span>
-        )}
+        <span className={styles.index}>{chapter.index}</span>
         <div className={styles.text}>
-          {editing ? (
-            <Input
-              className={styles.titleInput}
-              size="small"
-              value={editTitle}
-              maxLength={300}
-              disabled={saving}
-              autoFocus
-              placeholder="章节名称"
-              aria-label="章节名称"
-              onChange={setEditTitle}
-              onEnterPress={() => void handleSave()}
-            />
-          ) : (
-            <Typography.Text strong ellipsis={{ showTooltip: true }}>
-              {chapter.title}
-            </Typography.Text>
-          )}
+          <Typography.Text strong ellipsis={{ showTooltip: true }}>
+            {chapter.title}
+          </Typography.Text>
           <Typography.Text
             type="tertiary"
             size="small"
@@ -215,6 +82,31 @@ function SortableChapterRow({
               .filter(Boolean)
               .join(' · ')}
           </Typography.Text>
+          {chapter.comicInfo ? (
+            <Typography.Text
+              type="tertiary"
+              size="small"
+              ellipsis={{ showTooltip: true }}
+              className={styles.meta}
+            >
+              {chapter.comicInfo.hasComicInfo
+                ? [
+                    chapter.comicInfo.series
+                      ? `Series: ${chapter.comicInfo.series}`
+                      : '',
+                    chapter.comicInfo.number !== undefined
+                      ? `#${chapter.comicInfo.number}`
+                      : '',
+                    chapter.comicInfo.title ?? '',
+                    chapter.comicInfo.authors.length
+                      ? chapter.comicInfo.authors.join(', ')
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'ComicInfo.xml 内容为空'
+                : '缺少 ComicInfo.xml'}
+            </Typography.Text>
+          ) : null}
           {chapter.downloadError ? (
             <Typography.Text
               type="danger"
@@ -228,62 +120,42 @@ function SortableChapterRow({
         </div>
       </div>
       <div className={styles.actions}>
-        {editing ? (
-          <>
-            <Button size="small" disabled={saving} onClick={cancelEditing}>
-              取消
-            </Button>
-            <Button
-              size="small"
-              theme="solid"
-              loading={saving}
-              onClick={() => void handleSave()}
-            >
-              保存
-            </Button>
-          </>
-        ) : (
-          <>
-            {chapter.downloadStatus === 'done' && chapter.localPath ? (
-              <Button
-                size="small"
-                theme="borderless"
-                icon={<IconEyeOpened />}
-                disabled={disabled}
-                onClick={() => onPreview(chapter)}
-              >
-                预览
-              </Button>
-            ) : null}
-            <Button
-              size="small"
-              theme="borderless"
-              icon={<IconEdit />}
-              disabled={disabled}
-              aria-label={`编辑 ${chapter.title}`}
-              onClick={startEditing}
-            >
-              编辑
-            </Button>
-            <Button
-              size="small"
-              theme="borderless"
-              type="danger"
-              icon={<IconDelete />}
-              disabled={disabled}
-              aria-label={`删除 ${chapter.title}`}
-              onClick={() => onDelete(chapter)}
-            >
-              删除
-            </Button>
-            <Tag
-              size="small"
-              color={chapterStatusColor(chapter.downloadStatus)}
-            >
-              {chapterStatusLabel(chapter.downloadStatus)}
-            </Tag>
-          </>
-        )}
+        {chapter.downloadStatus === 'done' && chapter.localPath ? (
+          <Button
+            size="small"
+            theme="borderless"
+            icon={<IconEyeOpened />}
+            disabled={disabled}
+            onClick={() => onPreview(chapter)}
+          >
+            预览
+          </Button>
+        ) : null}
+        {chapter.localPath ? (
+          <Button
+            size="small"
+            theme="borderless"
+            icon={<IconFile />}
+            disabled={disabled}
+            onClick={() => onShowComicInfo(chapter)}
+          >
+            ComicInfo
+          </Button>
+        ) : null}
+        <Button
+          size="small"
+          theme="borderless"
+          type="danger"
+          icon={<IconDelete />}
+          disabled={disabled}
+          aria-label={`删除 ${chapter.title}`}
+          onClick={() => onDelete(chapter)}
+        >
+          删除
+        </Button>
+        <Tag size="small" color={chapterStatusColor(chapter.downloadStatus)}>
+          {chapterStatusLabel(chapter.downloadStatus)}
+        </Tag>
       </div>
     </div>
   );
@@ -294,62 +166,145 @@ export function LocalChapterList({
   disabled = false,
   onPreview,
   onDelete,
-  onUpdate,
-  onReorder,
+  onSaveComicInfo,
+  onGenerateSeriesJson,
 }: {
   chapters: MangaLibraryChapter[];
   disabled?: boolean;
   onPreview: (chapter: MangaLibraryChapter) => void;
   onDelete: (chapter: MangaLibraryChapter) => void;
-  onUpdate: (
-    chapter: MangaLibraryChapter,
-    input: { title: string; index: number }
-  ) => Promise<void>;
-  onReorder: (chapters: MangaLibraryChapter[]) => void;
+  onSaveComicInfo: (chapter: MangaLibraryChapter, xml: string) => Promise<void>;
+  onGenerateSeriesJson: (chapter: MangaLibraryChapter) => Promise<void>;
 }) {
-  const sensors = useSensors(
-    useSensor(MouseSensor, {
-      activationConstraint: { distance: 4 },
-    }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 200, tolerance: 5 },
-    })
-  );
+  const [comicInfoChapter, setComicInfoChapter] =
+    useState<MangaLibraryChapter | null>(null);
+  const [xml, setXml] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [generatingJson, setGeneratingJson] = useState(false);
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = chapters.findIndex((chapter) => chapter.id === active.id);
-    const newIndex = chapters.findIndex((chapter) => chapter.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-    onReorder(arrayMove(chapters, oldIndex, newIndex));
+  useEffect(() => {
+    if (!comicInfoChapter) {
+      setXml('');
+      return;
+    }
+    setXml(comicInfoChapter.comicInfo?.rawXml ?? '');
+  }, [comicInfoChapter]);
+
+  const originalXml = comicInfoChapter?.comicInfo?.rawXml ?? '';
+  const dirty = xml !== originalXml;
+  const busy = saving || generatingJson;
+
+  const handleSaveComicInfo = async () => {
+    if (!comicInfoChapter || busy || !dirty) return;
+    setSaving(true);
+    try {
+      await onSaveComicInfo(comicInfoChapter, xml);
+      setComicInfoChapter(null);
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleGenerateSeriesJson = async () => {
+    if (!comicInfoChapter || busy) return;
+    setGeneratingJson(true);
+    try {
+      await onGenerateSeriesJson(comicInfoChapter);
+      setComicInfoChapter(null);
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setGeneratingJson(false);
+    }
   };
 
   return (
-    <DndContext
-      autoScroll
-      sensors={sensors}
-      modifiers={[restrictToVerticalAxis]}
-      onDragEnd={handleDragEnd}
-    >
-      <SortableContext
-        items={chapters.map((chapter) => chapter.id)}
-        strategy={verticalListSortingStrategy}
+    <div className={styles.list}>
+      {chapters.map((chapter) => (
+        <ChapterRow
+          key={chapter.id}
+          chapter={chapter}
+          disabled={disabled}
+          onPreview={onPreview}
+          onDelete={onDelete}
+          onShowComicInfo={setComicInfoChapter}
+        />
+      ))}
+      <Modal
+        visible={Boolean(comicInfoChapter)}
+        centered
+        width="min(92vw, 760px)"
+        title={`编辑 ComicInfo.xml - ${comicInfoChapter?.title ?? ''}`}
+        okText="保存并同步本地"
+        cancelText="关闭"
+        confirmLoading={saving}
+        okButtonProps={{ icon: <IconEdit />, disabled: busy || !dirty }}
+        onOk={() => void handleSaveComicInfo()}
+        onCancel={() => {
+          if (!busy) setComicInfoChapter(null);
+        }}
       >
-        <div className={styles.list}>
-          {chapters.map((chapter) => (
-            <SortableChapterRow
-              key={chapter.id}
-              chapter={chapter}
-              chapterCount={chapters.length}
-              disabled={disabled}
-              onPreview={onPreview}
-              onDelete={onDelete}
-              onUpdate={onUpdate}
-            />
-          ))}
+        <div className={styles.comicInfoModal}>
+          {comicInfoChapter?.comicInfo?.hasComicInfo ? (
+            <>
+              <div className={styles.comicInfoFields}>
+                {comicInfoChapter.comicInfo.series ? (
+                  <Tag size="small">
+                    Series: {comicInfoChapter.comicInfo.series}
+                  </Tag>
+                ) : null}
+                {comicInfoChapter.comicInfo.title ? (
+                  <Tag size="small">
+                    Title: {comicInfoChapter.comicInfo.title}
+                  </Tag>
+                ) : null}
+                {comicInfoChapter.comicInfo.number !== undefined ? (
+                  <Tag size="small">
+                    Number: {comicInfoChapter.comicInfo.number}
+                  </Tag>
+                ) : null}
+                {comicInfoChapter.comicInfo.authors.length > 0 ? (
+                  <Tag size="small" color="cyan">
+                    Writer: {comicInfoChapter.comicInfo.authors.join(', ')}
+                  </Tag>
+                ) : null}
+                {comicInfoChapter.comicInfo.status ? (
+                  <Tag size="small" color="blue">
+                    Status: {comicInfoChapter.comicInfo.status}
+                  </Tag>
+                ) : null}
+              </div>
+              <div className={styles.comicInfoToolbar}>
+                <Typography.Text type="tertiary" size="small">
+                  保存后会写回 cbz，并按 Number 重新排序、同步更新本地文件名。
+                </Typography.Text>
+                <Button
+                  size="small"
+                  icon={<IconSave />}
+                  disabled={busy || dirty}
+                  loading={generatingJson}
+                  onClick={() => void handleGenerateSeriesJson()}
+                >
+                  生成 series.json
+                </Button>
+              </div>
+              <TextArea
+                value={xml}
+                onChange={setXml}
+                disabled={busy}
+                autosize={{ minRows: 12, maxRows: 24 }}
+                className={styles.comicInfoXml}
+              />
+            </>
+          ) : (
+            <Typography.Paragraph type="tertiary">
+              该章节缺少 ComicInfo.xml
+            </Typography.Paragraph>
+          )}
         </div>
-      </SortableContext>
-    </DndContext>
+      </Modal>
+    </div>
   );
 }

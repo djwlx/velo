@@ -163,36 +163,53 @@ Covered date ranges are stored as JSON in the `velo_config` row `picCacheRanges`
 
 Manga provider adapters live in `src/modules/manga/providers/` for PicACG, E-Hentai/ExHentai, and 禁漫天堂 (JMComic). Each provider is configured separately from its own card in Settings → 提供商 and stored in `velo_config` (`picacgEmail`, encrypted `picacgPassword`, `ehentaiBaseUrl`, encrypted `ehentaiCookie`, `jmcomicBaseUrl`, `jmcomicUsername`, encrypted `jmcomicPassword`, encrypted auto-managed `jmcomicCookie`). The PicACG card displays the logged-in profile username (cached in `picacgUsername`) instead of the login account; JMComic optionally logs in with username/password and reuses the stored AVS session cookie.
 
-Admin endpoints under `/api/manga`:
+漫画管理页面采用设置 / 外部图库同款侧边栏布局，分为本地漫画、搜索在线和追更三个模块。本地漫画和搜索在线接口只读取磁盘或在线提供商，不读写漫画数据库表。
+
+Provider endpoints under `/api/manga`:
 
 - `GET /providers`: configured status for each manga provider.
 - `POST /providers/:key/test`: connectivity/login test.
-- `GET /search?provider=&keyword=&page=`: search a provider (`picacg`, `ehentai`, `jmcomic`).
+- `GET /search?provider=&keyword=&page=`: search a provider (`picacg`, `ehentai`, `jmcomic`), no database write.
 - `GET /providers/:key/series/:id`: series metadata.
 - `GET /providers/:key/series/:id/chapters`: chapter list.
 - `GET /providers/:key/chapters/:id/pages`: image page list (JMComic pages include scramble metadata).
-- `GET /library?keyword=&page=&pageSize=`: list local manga series from `velo_manga`.
-- `GET /library/series?provider=&seriesId=`: local manga series chapters.
-- `GET /library/cover?provider=&seriesId=`: local series cover image.
 - `GET /qualities?provider=`: provider-specific download quality options (PicACG: `original/high/medium/low`; E-Hentai: `original/2560/1920/1280/800`; JMComic: `original`).
 - `GET /download-info?provider=&seriesId=&quality=`: E-Hentai login status, remaining GP/Credits, required GP for the selected quality, and remaining image viewing quota from `home.php`.
-- `POST /library/download`: start an async manga download task with `{ provider, seriesId, quality }`.
-
-Each provider can enable `picacgLocalProxy`, `ehentaiLocalProxy`, or `jmcomicLocalProxy` (default enabled) to proxy returned cover and page images through `GET /api/manga/image`. Downloaded manga is stored per chapter in `velo_manga` and packed as Komga-compatible CBZ files directly inside `downloads/manga/YYYY/MM/DD/<series title>/<chapter index>-<chapter title>.cbz` (non-numeric chapter titles are preserved; numeric-only titles use `<index>.cbz`) with `series.json` and `cover.jpg`. Downloads run as background tasks (`manga.download.series`). E-Hentai uses `nw=1` thumbnails and supports ExHentai via Cookie; JMComic automatically refreshes available API domains and decrypts image segments during download.
+- `GET /image`: proxy provider cover/page images when local proxy is enabled (`picacgLocalProxy`, `ehentaiLocalProxy`, `jmcomicLocalProxy`, default enabled).
 
 ### Local manga library
 
-The local-only library scans configured absolute directories stored in config key `mangaLibraryRoots` (JSON array, max 50). Each root contains series directories with chapter CBZ/ZIP archives or image folders; `series.json` and `ComicInfo.xml` metadata is read during scanning, and generated covers are cached under `downloads/manga/.covers`. Scanning indexes files in place without renaming or deleting source files and removes stale index rows for missing files under available roots.
+Local manga is a filesystem-only editing and organizing tool backed by configured absolute directories (`mangaLibraryRoots` config, max 50). Each root contains series directories with chapter CBZ/ZIP archives or image folders. The server derives deterministic series/chapter IDs from paths and reads `series.json` and `ComicInfo.xml` directly on demand; no local rows are written to `velo_manga` or `velo_manga_series`. Local series are never linked to online sources.
 
 - `GET /api/manga/library/roots`, `PUT /api/manga/library/roots`: list or replace root directories (`{ "roots": ["/absolute/path"] }`).
-- `POST /api/manga/library/scan`: scan configured roots and update `velo_manga` (`origin = 'local'`), returning scan counts and per-path errors.
-- `GET /api/manga/library/series/structure?localSeriesId=`: inspect the local series directory layout and Komga readiness (`series.json`, cover image, chapter files, per-chapter `ComicInfo.xml`).
+- `POST /api/manga/library/scan`: re-read configured roots and return current series/chapter counts plus per-path errors without writing an index.
+- `GET /api/manga/library?keyword=&filter=&page=&pageSize=`: list local series discovered from disk.
+- `GET /api/manga/library/series?localSeriesId=`: read a local series with chapters and `ComicInfo.xml`.
+- `GET /api/manga/library/cover?localSeriesId=`: read the local series cover image.
+- `PUT /api/manga/library/series/metadata`: overwrite local metadata (`title`, `description`, `tags`, `authors`, `status`, `publisher`), writing `series.json` and every chapter's `ComicInfo.xml` / CBZ metadata. The editor can query online provider metadata and fill the form before saving.
 - `POST /api/manga/library/series/cover`: upload a replacement cover image (`multipart/form-data` with `localSeriesId` and `file`), normalized to JPEG and written to the series `cover.jpg`.
+- `GET /api/manga/library/series/structure?localSeriesId=`: inspect the local series directory layout and Komga readiness (`series.json`, cover image, chapter files, per-chapter `ComicInfo.xml`).
 - `POST /api/manga/library/series/komga`: generate Komga-compatible metadata for the series, writing `series.json`, `cover.jpg` (if missing), and `ComicInfo.xml` into every chapter archive or image folder.
-- `POST /api/manga/library/series/link`: link a local series to a provider series (`{ localSeriesId, provider, seriesId }`) and scrape metadata/cover back into DB, `series.json`, and chapter `ComicInfo.xml` files.
-- `POST /api/manga/library/series/scrape`: re-scrape metadata for an already linked series.
-- `DELETE /api/manga/library/series/association`: unlink a provider source; linked sources are stored in `velo_manga_source` and only linked series participate in update checks and automatic downloads.
-- Local chapter pages are served from both CBZ archives and image folders via the existing `/library/chapter/:id/pages` endpoints; updating metadata writes back to CBZ `ComicInfo.xml`, folder `ComicInfo.xml`, and `series.json`. Metadata editing covers title, description, tags, authors, status, and publisher.
+- `POST /api/manga/library/series/json-from-chapter`: generate `series.json` from a chapter's `ComicInfo.xml`.
+- `POST /api/manga/library/series/rename-chapters`: rename archive chapters from `ComicInfo.xml` numbers.
+- `GET /api/manga/library/series/organize-options`, `POST /api/manga/library/series/organize`: move a series directory under `star/<category>/<series>/`.
+- `PUT /api/manga/library/chapter/:id/comicinfo`: edit a chapter's `ComicInfo.xml` in place and reorder/rename archive chapters.
+- `POST /api/manga/library/chapter/:id/cover`: set the series cover from a chapter page.
+- `DELETE /api/manga/library/chapter/:id`, `DELETE /api/manga/library/series`: delete the local chapter / series directory from disk.
+- `POST /api/manga/library/series/quality-compare`: compare a local chapter's first-page image with a searched remote provider chapter (`localSeriesId`, `localChapterId`, `provider`, `remoteChapterId`, `quality`).
+- `GET /api/manga/library/chapter/:id/pages`, `GET /api/manga/library/chapter/:id/page/:index`: preview local chapter pages from CBZ archives or image folders.
+
+### Follow updates（追更）
+
+追更 is the only manga module backed by `velo_manga_series` / `velo_manga`. Explicit follow/download actions store followed provider series, download chapters as Komga-compatible CBZ files under `downloads/manga/YYYY/MM/DD/<series title>/<chapter index>-<chapter title>.cbz` with `series.json` and `cover.jpg`, and run background `manga.download.series` tasks.
+
+- `GET /api/manga/follow?keyword=&filter=&page=&pageSize=`: list followed series with local-included counts, downloaded counts and pending update state.
+- `POST /api/manga/follow`: add a followed series (`{ provider, seriesId, quality? }`) after fetching provider metadata.
+- `PUT /api/manga/follow/chapters`: replace the locally included chapter selection (`{ followId, chapterIds }`) for a follow; included chapters are skipped when downloading or checking updates, and remote chapters beyond the local included set set the `updatePending` badge.
+- `DELETE /api/manga/follow`: remove a follow (`{ followId }`) and its managed download files.
+- `POST /api/manga/follow/check-updates`: check all followed series for remote chapters not yet included locally.
+- `POST /api/manga/follow/update`: start download tasks for new chapters (`{ items: [{ followId, chapterIds? }] }`).
+- `POST /api/manga/follow/download`: download selected or all undownloaded chapters (`{ followId, quality?, chapterIds? }`) or add and download in one step (`{ provider, seriesId, quality, chapterIds? }`); `chapterIds` supports partial downloads.
 
 ## Permissions
 

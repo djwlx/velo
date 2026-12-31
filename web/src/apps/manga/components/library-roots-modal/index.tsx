@@ -88,7 +88,7 @@ export function LibraryRootsModal({
       <div className={styles.body}>
         <Typography.Text type="tertiary" size="small">
           每行填写一个绝对路径。每个目录下按“系列目录 / 章节 CBZ
-          或图片目录”组织；保存后可扫描并自动写入元信息。
+          或图片目录”组织；本地漫画只直接读取和整理磁盘文件，不会写入数据库。
         </Typography.Text>
         <TextArea
           value={value}

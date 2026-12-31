@@ -4,6 +4,7 @@ import { Button, Input, Select, Tag } from '@douyinfe/semi-ui';
 import { useLocation } from 'wouter';
 
 import { toast } from '@/lib/toast';
+import { addMangaFollow } from '@/services/manga';
 import type { MangaProviderKey } from '@/services/manga';
 
 import {
@@ -69,6 +70,7 @@ export function SearchPanel() {
   const [providerFilter, setProviderFilter] = useState<MangaProviderKey | ''>(
     ''
   );
+  const [followingKey, setFollowingKey] = useState<string | null>(null);
   const { items, statuses, hasSearched, isSearching, search } =
     useMangaSearch();
   const visibleStatuses = providerFilter
@@ -81,6 +83,20 @@ export function SearchPanel() {
       return;
     }
     search(trimmed, providerFilter || undefined);
+  };
+
+  const handleFollow = async (item: MangaSearchItem) => {
+    const key = `${item.provider}:${item.id}`;
+    if (followingKey) return;
+    setFollowingKey(key);
+    try {
+      await addMangaFollow({ provider: item.provider, seriesId: item.id });
+      toast.add({ type: 'success', title: `已加入追更：${item.title}` });
+    } catch {
+      // 请求层已经提示错误。
+    } finally {
+      setFollowingKey(null);
+    }
   };
 
   return (
@@ -133,7 +149,7 @@ export function SearchPanel() {
       {!hasSearched ? (
         <div className={styles.emptyState}>
           <IconBook className={styles.emptyIcon} aria-hidden="true" />
-          <p>输入关键词开始搜索，悬停封面可下载到本地</p>
+          <p>输入关键词开始搜索，可预览、追更或下载到本地</p>
         </div>
       ) : null}
 
@@ -150,7 +166,9 @@ export function SearchPanel() {
             <SearchCard
               key={`${item.provider}-${item.id}`}
               item={item}
+              following={followingKey === `${item.provider}:${item.id}`}
               onDownload={(selected) => navigate(downloadPagePath(selected))}
+              onFollow={(selected) => void handleFollow(selected)}
               onViewAll={(selected) => navigate(onlineSeriesPagePath(selected))}
               onPreview={(selected) =>
                 navigate(onlineSeriesPagePath(selected, true))

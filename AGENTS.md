@@ -29,6 +29,7 @@
 
 ## 样式
 
+- Modal 底部按钮优先使用 Semi Modal 自带配置（`okText`、`cancelText`、`onOk`、`onCancel`、`confirmLoading`、`okButtonProps`、`cancelButtonProps`）；需要自定义底部时可以直接使用 `footer`，Semi 默认已带按钮间距，直接把 Semi `Button` 放进 `footer` 即可，不要额外包 `Space` 或覆盖 footer 布局导致挤压。
 - 页面和组件样式只能使用 CSS Modules（`*.module.scss`），并在组件中通过 `styles.xxx` 引用。
 - 不要新增全局 CSS 文件，也不要使用内联 `style`、`imgStyle` 等直接写视觉样式（颜色、间距、布局、尺寸等）。
 - `web/src/styles/reset.css` 仅用于全局 reset，不得写入业务组件样式。

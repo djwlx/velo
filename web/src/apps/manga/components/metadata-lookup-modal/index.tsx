@@ -15,16 +15,14 @@ import {
 } from '@douyinfe/semi-ui';
 
 import { toast } from '@/lib/toast';
-import { linkMangaLibrarySeries } from '@/services/manga';
-import type {
-  MangaLibrarySeriesDetail,
-  MangaProviderKey,
-} from '@/services/manga';
+import { getMangaSeries } from '@/services/manga';
+import type { MangaProviderKey } from '@/services/manga';
 
 import {
   MANGA_SEARCH_PROVIDERS,
   useMangaSearch,
 } from '../../hooks/useMangaSearch';
+import type { MangaProviderSearchStatus } from '../../hooks/useMangaSearch';
 import styles from './index.module.scss';
 
 const PROVIDER_OPTIONS = [
@@ -35,42 +33,47 @@ const PROVIDER_OPTIONS = [
   })),
 ];
 
-function statusColor(state: 'idle' | 'searching' | 'done' | 'error') {
-  if (state === 'searching') return 'blue';
-  if (state === 'done') return 'green';
-  if (state === 'error') return 'red';
+export type MangaMetadataSuggestion = {
+  title: string;
+  description: string;
+  tags: string[];
+  authors: string[];
+  status: string;
+};
+
+function statusColor(status: MangaProviderSearchStatus) {
+  if (status.state === 'searching') return 'blue';
+  if (status.state === 'done') return 'green';
+  if (status.state === 'error') return 'red';
   return 'grey';
 }
 
-export function ScrapeModal({
-  localSeriesId,
+export function MetadataLookupModal({
   defaultTitle,
   onClose,
-  onLinked,
+  onApply,
 }: {
-  localSeriesId: string;
   defaultTitle: string;
   onClose: () => void;
-  onLinked: (detail: MangaLibrarySeriesDetail) => void;
+  onApply: (suggestion: MangaMetadataSuggestion) => void;
 }) {
   const [keyword, setKeyword] = useState(defaultTitle);
   const [providerFilter, setProviderFilter] = useState<MangaProviderKey | ''>(
     ''
   );
-  const [linkingKey, setLinkingKey] = useState<string | null>(null);
+  const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const { items, statuses, hasSearched, isSearching, search } =
     useMangaSearch();
+  const visibleStatuses = providerFilter
+    ? statuses.filter((status) => status.key === providerFilter)
+    : statuses;
 
   useEffect(() => {
     const initial = defaultTitle.trim();
     if (initial) search(initial);
-    // 打开弹窗时按当前标题自动搜索一次。
+    // 打开弹窗时只初始化一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const visibleStatuses = providerFilter
-    ? statuses.filter((status) => status.key === providerFilter)
-    : statuses;
 
   const handleSearch = () => {
     const trimmed = keyword.trim();
@@ -81,22 +84,38 @@ export function ScrapeModal({
     search(trimmed, providerFilter || undefined);
   };
 
-  const handleLink = async (provider: MangaProviderKey, seriesId: string) => {
-    if (linkingKey) return;
+  const handleApply = async (provider: MangaProviderKey, seriesId: string) => {
     const key = `${provider}:${seriesId}`;
-    setLinkingKey(key);
+    if (applyingKey) return;
+    setApplyingKey(key);
     try {
-      const response = await linkMangaLibrarySeries({
-        localSeriesId,
-        provider,
-        seriesId,
+      const response = await getMangaSeries(provider, seriesId);
+      const series = response.data;
+      const status =
+        series.status === 'completed' || series.status === 'ended'
+          ? 'completed'
+          : series.status === 'ongoing' ||
+              series.status === 'continuing' ||
+              series.status === 'serializing'
+            ? 'ongoing'
+            : '';
+      const authors = series.authors?.length
+        ? series.authors
+        : series.author
+          ? [series.author]
+          : [];
+      onApply({
+        title: series.title,
+        description: series.description ?? '',
+        tags: series.tags,
+        authors,
+        status,
       });
-      toast.add({ type: 'success', title: '已关联在线来源并刮削元信息' });
-      onLinked(response.data);
+      onClose();
     } catch {
       // 请求层已经提示错误。
     } finally {
-      setLinkingKey(null);
+      setApplyingKey(null);
     }
   };
 
@@ -105,16 +124,19 @@ export function ScrapeModal({
       visible
       centered
       width="min(94vw, 860px)"
-      title="关联在线来源并刮削"
-      footer={null}
+      title="查询在线元数据"
+      footer={<Button onClick={onClose}>关闭</Button>}
       onCancel={onClose}
     >
       <div className={styles.body}>
+        <Typography.Text type="tertiary" size="small">
+          查询在线漫画元数据并覆盖到当前编辑表单，保存后才会写入本地文件。
+        </Typography.Text>
         <div className={styles.searchBar}>
           <Select
             value={providerFilter}
             optionList={PROVIDER_OPTIONS}
-            aria-label="刮削提供商"
+            aria-label="搜索提供商"
             onChange={(value) =>
               setProviderFilter(
                 typeof value === 'string' && value
@@ -128,7 +150,7 @@ export function ScrapeModal({
             showClear
             prefix={<IconSearch />}
             placeholder="输入漫画名称"
-            aria-label="刮削搜索关键词"
+            aria-label="元数据搜索关键词"
             onChange={setKeyword}
             onEnterPress={handleSearch}
           />
@@ -144,11 +166,7 @@ export function ScrapeModal({
         </div>
         <div className={styles.statuses}>
           {visibleStatuses.map((status) => (
-            <Tag
-              key={status.key}
-              size="small"
-              color={statusColor(status.state)}
-            >
+            <Tag key={status.key} size="small" color={statusColor(status)}>
               {status.name}
               {status.state === 'searching'
                 ? ' 搜索中'
@@ -170,13 +188,7 @@ export function ScrapeModal({
         {hasSearched && !isSearching && items.length === 0 ? (
           <div className={styles.state}>
             <IconBook />
-            <span>没有找到可关联的在线结果</span>
-          </div>
-        ) : null}
-        {!hasSearched ? (
-          <div className={styles.state}>
-            <IconBook />
-            <span>输入关键词搜索并选择要关联的来源</span>
+            <span>没有找到相关结果</span>
           </div>
         ) : null}
 
@@ -184,7 +196,6 @@ export function ScrapeModal({
           <div className={styles.results}>
             {items.map((item) => {
               const key = `${item.provider}:${item.id}`;
-              const linking = linkingKey === key;
               return (
                 <div key={key} className={styles.result}>
                   <div className={styles.cover}>
@@ -232,11 +243,11 @@ export function ScrapeModal({
                     theme="solid"
                     type="primary"
                     icon={<IconTick />}
-                    loading={linking}
-                    disabled={Boolean(linkingKey)}
-                    onClick={() => void handleLink(item.provider, item.id)}
+                    loading={applyingKey === key}
+                    disabled={Boolean(applyingKey)}
+                    onClick={() => void handleApply(item.provider, item.id)}
                   >
-                    关联并刮削
+                    使用
                   </Button>
                 </div>
               );

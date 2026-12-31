@@ -229,6 +229,22 @@ function buildComicInfoXml(update: CbzMetadataUpdate, imageCount: number): strin
   ].join('\n');
 }
 
+/** 整体替换 CBZ 内的 ComicInfo.xml，保持其余条目内容和顺序不变。 */
+export function replaceCbzComicInfo(buffer: Uint8Array, xml: string): Uint8Array {
+  const entries = readZipEntries(Buffer.from(buffer));
+  if (!entries) throw new Error('invalid cbz archive');
+  const index = entries.findIndex(
+    (entry) => entry.name.split('/').at(-1)?.toLowerCase() === 'comicinfo.xml',
+  );
+  const data = Buffer.from(xml, 'utf8');
+  if (index >= 0) {
+    entries[index] = { name: entries[index]!.name, data };
+  } else {
+    entries.push({ name: 'ComicInfo.xml', data });
+  }
+  return createCbz(entries);
+}
+
 /** 重写 CBZ 内的 ComicInfo.xml，保持其余条目内容和顺序不变。 */
 export function updateCbzComicInfo(buffer: Uint8Array, update: CbzMetadataUpdate): Uint8Array {
   const entries = readZipEntries(Buffer.from(buffer));
