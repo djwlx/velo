@@ -122,5 +122,5 @@ function File115() {
 }
 
 export const FileList115 = withAuth(File115, {
-  permission: 'file:read',
+  permission: 'admin',
 });

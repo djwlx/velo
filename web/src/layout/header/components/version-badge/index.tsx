@@ -1,3 +1,5 @@
+import { Dropdown, Typography } from '@douyinfe/semi-ui';
+
 import { useRequestQuery } from '@/hooks/useRequestQuery';
 import { getVersion } from '@/services/config';
 
@@ -7,5 +9,11 @@ export function VersionBadge() {
 
   if (!version) return null;
 
-  return <div>v{version}</div>;
+  return (
+    <Dropdown.Item disabled>
+      <Typography.Text type="tertiary" size="small">
+        版本 v{version}
+      </Typography.Text>
+    </Dropdown.Item>
+  );
 }

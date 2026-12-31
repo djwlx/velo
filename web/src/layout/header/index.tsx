@@ -6,14 +6,16 @@ import { useAvatarSrc } from '@/hooks/useAvatarSrc';
 import { useSidebar } from '@/stores/sidebar';
 import { useUser } from '@/stores/user';
 import { getInitials } from '../utils';
+import { VersionBadge } from './components/version-badge';
 import styles from './index.module.scss';
 
 export function Header() {
   const signOut = useUser((state) => state.signOut);
   const user = useUser((state) => state.user);
+  const initialized = useUser((state) => state.initialized);
   const activeSidebar = useSidebar((state) => state.current);
   const openSidebar = useSidebar((state) => state.openSidebar);
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const userInitials = getInitials(user?.nickname || user?.email || '');
   const avatarSrc = useAvatarSrc(user?.avatar ?? '');
 
@@ -45,7 +47,7 @@ export function Header() {
         </>
       }
       footer={
-        user && (
+        !initialized ? null : user ? (
           <Dropdown
             trigger="click"
             clickToHide
@@ -57,6 +59,7 @@ export function Header() {
                 >
                   设置
                 </Dropdown.Item>
+                <VersionBadge />
                 <Dropdown.Item icon={<IconExit />} onClick={signOut}>
                   退出登录
                 </Dropdown.Item>
@@ -72,6 +75,15 @@ export function Header() {
               {userInitials}
             </Avatar>
           </Dropdown>
+        ) : (
+          <Button
+            type="primary"
+            onClick={() =>
+              setLocation(`/login?redirect=${encodeURIComponent(location)}`)
+            }
+          >
+            登录
+          </Button>
         )
       }
     />

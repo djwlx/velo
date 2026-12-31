@@ -10,7 +10,6 @@ import {
 } from '@douyinfe/semi-icons';
 import { Nav, SideSheet } from '@douyinfe/semi-ui';
 import { useLocation } from 'wouter';
-import { VersionBadge } from '../version';
 
 import styles from './index.module.scss';
 
@@ -94,7 +93,6 @@ function SettingNav({ className, onNavigate }: SettingNavProps) {
           onNavigate?.();
         }
       }}
-      footer={<VersionBadge />}
     />
   );
 }
