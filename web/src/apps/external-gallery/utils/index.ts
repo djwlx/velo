@@ -5,6 +5,12 @@ import type {
 
 export type ViewMode = 'images' | 'folders' | 'favorites';
 
+export const VIEW_LABELS: Record<ViewMode, string> = {
+  images: '图片模式',
+  folders: '相册模式',
+  favorites: '我喜欢',
+};
+
 const AI_TAG_COLORS = [
   'amber',
   'blue',
@@ -50,12 +56,6 @@ export function buildFolderDisplayTags(
   return displayTags;
 }
 
-export const VIEW_OPTIONS = [
-  { label: '图片模式', value: 'images' },
-  { label: '相册模式', value: 'folders' },
-  { label: '我喜欢', value: 'favorites' },
-];
-
 export type AlbumDateGroup = {
   date: string;
   folders: ExternalGalleryFolder[];
@@ -67,6 +67,11 @@ const dateHeadingFormatter = new Intl.DateTimeFormat('zh-CN', {
   day: 'numeric',
   weekday: 'short',
 });
+
+export function buildAlbumPath(provider: string, seriesId: string): string {
+  const params = new URLSearchParams({ provider, seriesId });
+  return `/external-gallery/album?${params.toString()}`;
+}
 
 export function folderKey(
   folder: Pick<ExternalGalleryFolder, 'provider' | 'seriesId'>

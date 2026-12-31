@@ -3,8 +3,8 @@ import { Checkbox, Tag } from '@douyinfe/semi-ui';
 
 import type { ExternalGalleryFolder } from '@/services/integration';
 
-import { folderKey, formatDateHeading } from '../../utils';
-import type { AlbumDateGroup } from '../../utils';
+import { folderKey, formatDateHeading } from '../../../utils';
+import type { AlbumDateGroup } from '../../../utils';
 import { FolderCard } from '../folder-card';
 import styles from './index.module.scss';
 

@@ -5,7 +5,7 @@ import { useInView } from '@/hooks/useInView';
 import { getExternalGalleryImageUrl } from '@/services/integration';
 import type { ExternalGalleryFolder } from '@/services/integration';
 
-import { buildFolderDisplayTags, getAiTagColor } from '../../utils';
+import { buildFolderDisplayTags, getAiTagColor } from '../../../utils';
 import styles from './index.module.scss';
 
 const MAX_VISIBLE_TAGS = 3;

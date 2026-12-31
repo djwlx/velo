@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 /** 拥有侧边栏菜单的页面标识，新增页面菜单时在此扩展 */
-export type SidebarKey = 'setting';
+export type SidebarKey = 'setting' | 'external-gallery';
 
 interface SidebarState {
   /** 当前页面注册的 sidebar；null 表示当前页面没有菜单，全局 Header 不展示入口按钮 */
